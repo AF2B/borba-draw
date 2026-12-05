@@ -69,7 +69,8 @@ package-windows: ## Windows (MSVC + Qt): build, test and zip the app with its Qt
 	cmake --build --preset windows
 	ctest --preset windows
 	rm -rf dist && mkdir -p dist/BorbaDraw
-	cp build/windows/src/app/borbadraw.exe dist/BorbaDraw/
+	cmake --install build/windows --prefix dist/stage
+	cp dist/stage/bin/borbadraw.exe dist/BorbaDraw/
 	windeployqt --release --compiler-runtime dist/BorbaDraw/borbadraw.exe
 	cd dist && cmake -E tar cf BorbaDraw-windows-x64.zip --format=zip BorbaDraw
 
