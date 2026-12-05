@@ -22,6 +22,6 @@ std::expected<domain::Shape, FileError> load_image(const QString& path);
 /// The ink of an image: pixels darker than `threshold` and not transparent.
 /// @param data the encoded image
 /// @param threshold luminance limit, 0 to 255
-domain::Bitmap bitmap_of(const domain::ImageData& data, int threshold);
+domain::Bitmap bitmap_of(const std::shared_ptr<const domain::ImageData>& data, int threshold);
 
 } // namespace borba::draw::infra

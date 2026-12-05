@@ -340,7 +340,11 @@ void PropertiesPanel::build_gradient_row(QWidget* page, QVBoxLayout* layout) {
         pick(gradient_to_color_, gradient_to_);
     });
     connect(gradient_kind_, &QComboBox::activated, this, [this] { apply_gradient(); });
-    connect(gradient_angle_, &QDoubleSpinBox::valueChanged, this, [this] { apply_gradient(); });
+    connect(gradient_angle_, &QDoubleSpinBox::valueChanged, this, [this] {
+        if (gradient_kind_->currentIndex() != FLAT_FILL_INDEX) {
+            apply_gradient();
+        }
+    });
 }
 
 void PropertiesPanel::build_stroke_options(QWidget* page, QVBoxLayout* layout) {

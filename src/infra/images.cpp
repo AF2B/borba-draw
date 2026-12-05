@@ -47,7 +47,7 @@ std::expected<domain::Shape, FileError> load_image(const QString& path) {
     return shape;
 }
 
-domain::Bitmap bitmap_of(const domain::ImageData& data, int threshold) {
+domain::Bitmap bitmap_of(const std::shared_ptr<const domain::ImageData>& data, int threshold) {
     const QImage image = decoded(data).convertToFormat(QImage::Format_ARGB32);
     domain::Bitmap bitmap{image.width(), image.height(), {}};
     bitmap.ink.resize(

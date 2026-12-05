@@ -3,6 +3,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
+#include <memory>
 
 #include "borba/draw/domain/document.hpp"
 
@@ -36,7 +37,7 @@ QPainterPath shape_outline(const domain::Shape& shape);
 
 /// The pixels of an image, decoded once and kept while the image is alive.
 /// @param data the encoded image
-QImage decoded(const domain::ImageData& data);
+QImage decoded(const std::shared_ptr<const domain::ImageData>& data);
 
 /// Label of a dimension: its length in millimetres, one decimal.
 /// @param dimension the dimension

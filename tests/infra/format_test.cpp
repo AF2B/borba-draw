@@ -142,7 +142,8 @@ TEST_CASE("version 1 files still open as a single page", "[format]") {
     const auto document = infra::decode(version_one);
     REQUIRE(document.has_value());
     REQUIRE(document->sheets().size() == 1);
-    const auto& shape = document->layers().front().shapes.front();
+    const auto layers = document->layers();
+    const auto& shape = layers.front().shapes.front();
     REQUIRE(domain::solid_color(shape.style.fill) == domain::brand::ELECTRIC_BLUE);
     REQUIRE(shape.style.stroke->dash == domain::DashStyle::Solid);
 }

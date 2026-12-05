@@ -17,6 +17,8 @@ using domain::ShapeId;
 
 /// Fewest shapes a boolean operation or a spread needs.
 constexpr std::size_t MIN_COMBINED = 2;
+/// No history revision has this number: the document differs from every saved state.
+constexpr std::uint64_t NEVER_SAVED = 0;
 
 EditResult<> lift(std::expected<void, DocumentError> outcome) {
     if (!outcome) {
@@ -97,6 +99,10 @@ bool Editor::modified() const {
 
 void Editor::mark_saved() {
     saved_revision_ = history_.revision();
+}
+
+void Editor::mark_unsaved() {
+    saved_revision_ = NEVER_SAVED;
 }
 
 void Editor::reset(domain::Document document) {

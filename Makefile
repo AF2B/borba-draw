@@ -7,7 +7,7 @@ SOURCES := $(shell find include src tests -name '*.cpp' -o -name '*.hpp' 2>/dev/
 TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
 JOBS ?= $(shell nproc)
 EXECUTABLE := ./build/$(PRESET)/src/app/borbadraw
-VERSION := $(shell sed -n 's/^ *VERSION \([0-9.]*\)$$/\1/p' CMakeLists.txt)
+VERSION := $(shell sed -n 's/^ *VERSION \([0-9.]*\).*$$/\1/p' CMakeLists.txt)
 
 .DEFAULT_GOAL := help
 

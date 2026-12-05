@@ -1,9 +1,11 @@
 #pragma once
 
+#include <QLockFile>
 #include <QMainWindow>
 #include <QStringList>
 #include <array>
 #include <cstdint>
+#include <memory>
 
 #include "borba/draw/infra/qt_engines.hpp"
 #include "borba/draw/ui/canvas.hpp"
@@ -130,6 +132,7 @@ private:
     QMenu* view_menu_ = nullptr;
     QTimer* autosave_timer_ = nullptr;
     QString recovery_file_;
+    std::unique_ptr<QLockFile> recovery_lock_;
 };
 
 } // namespace borba::draw::ui

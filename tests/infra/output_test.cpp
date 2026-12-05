@@ -73,7 +73,7 @@ TEST_CASE("images load at their physical size and trace into ink outlines", "[im
     REQUIRE(shape.has_value());
     const auto& geometry = std::get<domain::ImageGeometry>(shape->geometry);
     REQUIRE_THAT(geometry.bounds.width(), WithinAbs(20 * 25.4 / 96.0, 0.01));
-    const domain::Bitmap bitmap = infra::bitmap_of(*geometry.data, infra::DEFAULT_TRACE_THRESHOLD);
+    const domain::Bitmap bitmap = infra::bitmap_of(geometry.data, infra::DEFAULT_TRACE_THRESHOLD);
     const domain::Path traced = domain::trace(bitmap, 1.0, 0.5);
     REQUIRE(traced.subpaths.size() == 1);
     REQUIRE(domain::bounds(traced)->min == domain::Point{2, 2});

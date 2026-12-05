@@ -31,8 +31,6 @@ constexpr auto DIMENSION_FONT = "Inter";
 constexpr int LABEL_DECIMALS = 1;
 /// Decoded images kept at most; the cache is cleared beyond.
 constexpr qsizetype IMAGE_CACHE_LIMIT = 64;
-/// Bytes of an encoded image hashed to tell it apart from an image freed at the same address.
-constexpr std::size_t FINGERPRINT_BYTES = 4096;
 
 Qt::PenJoinStyle qt_join(domain::LineJoin join) {
     switch (join) {
@@ -255,7 +253,7 @@ void paint_geometry(QPainter& painter, const domain::Shape& shape) {
             [&](const domain::GroupGeometry& group) { paint_group(painter, group); },
             [&](const domain::ImageGeometry& image) {
                 if (image.data) {
-                    painter.drawImage(infra::to_qt(image.bounds), decoded(*image.data));
+                    painter.drawImage(infra::to_qt(image.bounds), decoded(image.data));
                 }
             },
             [&](const domain::DimensionGeometry& dimension) {
@@ -324,26 +322,25 @@ QPainterPath shape_outline(const domain::Shape& shape) {
     return infra::to_qt(shape.transform).map(outline);
 }
 
-QImage decoded(const domain::ImageData& data) {
+QImage decoded(const std::shared_ptr<const domain::ImageData>& data) {
     struct Entry {
+        std::weak_ptr<const domain::ImageData> owner;
         QImage image;
-        std::size_t fingerprint = 0;
     };
     static QHash<const domain::ImageData*, Entry> cache;
-    const auto sample =
-        static_cast<qsizetype>(std::min<std::size_t>(data.encoded.size(), FINGERPRINT_BYTES));
-    const std::size_t fingerprint =
-        qHashBits(data.encoded.data(), static_cast<std::size_t>(sample)) ^ data.encoded.size();
-    if (const auto found = cache.constFind(&data);
-        found != cache.constEnd() && found->fingerprint == fingerprint) {
+    if (!data) {
+        return {};
+    }
+    if (const auto found = cache.constFind(data.get());
+        found != cache.constEnd() && found->owner.lock() == data) {
         return found->image;
     }
     if (cache.size() >= IMAGE_CACHE_LIMIT) {
         cache.clear();
     }
     QImage image;
-    image.loadFromData(data.encoded.data(), static_cast<int>(data.encoded.size()));
-    cache.insert(&data, Entry{image, fingerprint});
+    image.loadFromData(data->encoded.data(), static_cast<int>(data->encoded.size()));
+    cache.insert(data.get(), Entry{data, image});
     return image;
 }
 

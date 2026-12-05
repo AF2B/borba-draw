@@ -268,7 +268,8 @@ EditResult<> Editor::outline_to_object() {
     auto outcome = commit(EditAction::OutlineToObject, [&](Document& next) -> EditResult<> {
         for (const ShapeId id : ids) {
             const auto found = next.find(id);
-            if (!found || !found->get().style.stroke) {
+            if (!found || !found->get().style.stroke ||
+                domain::kind_of(found->get().geometry) == domain::ShapeKind::Group) {
                 continue;
             }
             const Shape source = found->get();

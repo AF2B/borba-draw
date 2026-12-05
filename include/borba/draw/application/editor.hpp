@@ -69,6 +69,9 @@ public:
     /// Records that the current state is on disk.
     void mark_saved();
 
+    /// Records that the current state is not on disk (a recovered drawing).
+    void mark_unsaved();
+
     /// Starts over with another document (new or opened); history is dropped.
     /// @param document the document now edited
     void reset(domain::Document document);

@@ -5,6 +5,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QInputDialog>
+#include <QLockFile>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -40,6 +41,7 @@ constexpr auto PNG_EXTENSION = "png";
 constexpr auto PDF_EXTENSION = "pdf";
 constexpr auto RECOVERY_FOLDER = "recovery";
 constexpr auto RECOVERY_SUFFIX = ".recovery.bdraw";
+constexpr auto LOCK_SUFFIX = ".lock";
 constexpr auto IMAGE_FILTER = "*.png *.jpg *.jpeg *.webp *.bmp *.gif";
 /// Margin kept around a selection exported alone, in millimetres.
 constexpr double SELECTION_MARGIN_MM = 2.0;
@@ -322,7 +324,7 @@ void MainWindow::trace_image() {
         return;
     }
     const domain::Path traced =
-        domain::trace(infra::bitmap_of(*image.data, threshold), 1.0, TRACE_TOLERANCE_PX);
+        domain::trace(infra::bitmap_of(image.data, threshold), 1.0, TRACE_TOLERANCE_PX);
     if (traced.empty()) {
         show_failure(tr("Nothing dark enough to trace."));
         return;
@@ -435,6 +437,9 @@ void MainWindow::autosave() {
             recovery_folder(),
             QString::number(QApplication::applicationPid()),
             QString::fromLatin1(RECOVERY_SUFFIX));
+        recovery_lock_ =
+            std::make_unique<QLockFile>(recovery_file_ + QString::fromLatin1(LOCK_SUFFIX));
+        static_cast<void>(recovery_lock_->tryLock(0));
     }
     if (!infra::save_document(controller_.document(), recovery_file_)) {
         controller_.inform(tr("The recovery copy could not be written."));
@@ -443,8 +448,18 @@ void MainWindow::autosave() {
 
 void MainWindow::offer_recovery() {
     const QDir folder{recovery_folder()};
-    const QStringList found = folder.entryList(
-        {QStringLiteral("*") + QString::fromLatin1(RECOVERY_SUFFIX)}, QDir::Files, QDir::Time);
+    QStringList found;
+    for (const QString& name : folder.entryList(
+             {QStringLiteral("*") + QString::fromLatin1(RECOVERY_SUFFIX)},
+             QDir::Files,
+             QDir::Time)) {
+        // A copy whose lock is still held belongs to another BorbaDraw that is running.
+        QLockFile owner{folder.filePath(name) + QString::fromLatin1(LOCK_SUFFIX)};
+        if (owner.tryLock(0)) {
+            owner.unlock();
+            found << name;
+        }
+    }
     if (found.isEmpty()) {
         return;
     }
@@ -459,6 +474,8 @@ void MainWindow::offer_recovery() {
         auto document = infra::load_document(newest);
         if (document) {
             controller_.open(std::move(*document), {});
+            controller_.editor().mark_unsaved();
+            controller_.touch();
             canvas_->fit_page();
             controller_.inform(tr("Drawing recovered; save it to keep it."));
         }
@@ -472,6 +489,8 @@ void MainWindow::forget_recovery() {
     if (!recovery_file_.isEmpty()) {
         QFile::remove(recovery_file_);
     }
+    recovery_lock_.reset();
+    recovery_file_.clear();
 }
 
 } // namespace borba::draw::ui
