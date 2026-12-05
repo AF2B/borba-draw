@@ -34,6 +34,15 @@ enum class EditAction : std::uint8_t {
     Layers,
     Guides,
     Page,
+    Styles,
+    PowerClip,
+    Array,
+    Knife,
+    Erase,
+    OutlineToObject,
+    Offset,
+    Trace,
+    Pages,
 };
 
 /// Linear undo and redo over whole document states.
@@ -77,6 +86,10 @@ public:
     /// Forgets every step and starts again from `initial`.
     /// @param initial the new base state
     void reset(domain::Document initial);
+
+    /// Replaces the current state without adding a step (view changes such as the active page).
+    /// @param current the new current state
+    void amend(domain::Document current);
 
 private:
     struct Revision {

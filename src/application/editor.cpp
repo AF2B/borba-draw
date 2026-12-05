@@ -53,7 +53,7 @@ void measure_texts(Shape& shape, const domain::TextEngine& engine) {
     }
     if (auto* text = std::get_if<domain::TextGeometry>(&shape.geometry)) {
         text->font.size_pt = std::clamp(text->font.size_pt, MIN_FONT_SIZE_PT, MAX_FONT_SIZE_PT);
-        text->extent = engine.measure(text->content, text->font);
+        text->extent = engine.measure(text->content, text->font, text->layout);
     }
 }
 
@@ -165,7 +165,7 @@ EditResult<domain::ShapeId> Editor::add(domain::Shape draft) {
         if (!valid_font(text->font)) {
             return fail(EditFailure::InvalidFontSize);
         }
-        text->extent = text_.measure(text->content, text->font);
+        text->extent = text_.measure(text->content, text->font, text->layout);
     }
     ShapeId added{};
     auto outcome = commit(EditAction::Draw, [&](Document& next) {
@@ -444,7 +444,10 @@ EditResult<> Editor::set_text(domain::ShapeId id, std::string content, domain::F
     if (!valid_font(font)) {
         return fail(EditFailure::InvalidFontSize);
     }
-    const domain::Size extent = text_.measure(content, font);
+    const auto* current_text = std::get_if<domain::TextGeometry>(&shape->get().geometry);
+    const domain::TextLayout layout =
+        current_text != nullptr ? current_text->layout : domain::TextLayout{};
+    const domain::Size extent = text_.measure(content, font, layout);
     return commit(EditAction::EditText, [&](Document& next) {
         return lift(next.update(id, [&](Shape& edited) {
             auto& text = std::get<domain::TextGeometry>(edited.geometry);

@@ -1,0 +1,153 @@
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "borba/draw/application/editor.hpp"
+
+#include "support/fake_engines.hpp"
+#include "support/shapes.hpp"
+
+using namespace borba::draw;
+using application::EditAction;
+using application::EditFailure;
+using application::Editor;
+using testing::rectangle;
+
+namespace {
+
+struct Fixture {
+    testing::JoiningAlgebra algebra;
+    testing::BoxTextEngine text;
+    Editor editor{algebra, text, domain::Document::create(domain::PageSize::a4(), "Layer 1")};
+
+    domain::ShapeId draw(domain::Point min, domain::Point max) {
+        auto added = editor.add(rectangle(min, max));
+        REQUIRE(added.has_value());
+        return *added;
+    }
+
+    [[nodiscard]] std::size_t count() const {
+        return editor.document().layers().front().shapes.size();
+    }
+
+    [[nodiscard]] const domain::Shape& shape(domain::ShapeId id) const {
+        return editor.document().find(id)->get();
+    }
+};
+
+bool is_failure(const application::EditError& error, EditFailure failure) {
+    const auto* found = std::get_if<EditFailure>(&error);
+    return found != nullptr && *found == failure;
+}
+
+} // namespace
+
+TEST_CASE("gradients and dashes reach the selection", "[editor][paint]") {
+    Fixture fixture;
+    const auto id = fixture.draw({0, 0}, {10, 10});
+    REQUIRE(fixture.editor.set_fill_gradient(domain::Gradient{}));
+    REQUIRE(std::holds_alternative<domain::Gradient>(*fixture.shape(id).style.fill));
+    domain::Gradient broken;
+    broken.stops.clear();
+    REQUIRE(
+        is_failure(fixture.editor.set_fill_gradient(broken).error(), EditFailure::InvalidGradient));
+    REQUIRE(fixture.editor.set_stroke_dash(domain::DashStyle::Dot));
+    REQUIRE(fixture.editor.set_markers(domain::Marker::None, domain::Marker::Arrow));
+    REQUIRE(fixture.shape(id).style.stroke->dash == domain::DashStyle::Dot);
+    REQUIRE(fixture.shape(id).style.stroke->end_marker == domain::Marker::Arrow);
+}
+
+TEST_CASE("saved styles apply to other shapes", "[editor][styles]") {
+    Fixture fixture;
+    fixture.draw({0, 0}, {10, 10});
+    REQUIRE(fixture.editor.set_fill(domain::brand::STATUS_OK));
+    REQUIRE(fixture.editor.save_style("Green"));
+    const auto other = fixture.draw({20, 0}, {30, 10});
+    REQUIRE(fixture.editor.apply_saved_style(0));
+    REQUIRE(domain::solid_color(fixture.shape(other).style.fill) == domain::brand::STATUS_OK);
+    REQUIRE(fixture.editor.remove_style(0));
+    REQUIRE(fixture.editor.document().styles().empty());
+}
+
+TEST_CASE("a PowerClip puts the frontmost shape first as the container", "[editor][powerclip]") {
+    Fixture fixture;
+    const auto content = fixture.draw({0, 0}, {100, 100});
+    const auto frame = fixture.draw({10, 10}, {20, 20});
+    fixture.editor.select({content, frame});
+    REQUIRE(fixture.editor.powerclip_selection());
+    REQUIRE(fixture.count() == 1);
+    const std::vector<domain::Shape> selected = fixture.editor.selected_shapes();
+    const auto& group = std::get<domain::GroupGeometry>(selected.front().geometry);
+    REQUIRE(group.clip == domain::ClipMode::FirstChildClips);
+    REQUIRE(group.children.front().id == frame);
+}
+
+TEST_CASE("arrays copy the selection once per map", "[editor][arrays]") {
+    Fixture fixture;
+    fixture.draw({0, 0}, {1, 1});
+    const auto offsets = domain::grid_array(2, 2, {5, 5});
+    std::vector<domain::Transform> maps;
+    for (const domain::Vector offset : offsets) {
+        maps.push_back(domain::Transform::translation(offset));
+    }
+    REQUIRE(fixture.editor.array_selection(maps));
+    REQUIRE(fixture.count() == 4);
+    REQUIRE(fixture.editor.next_undo() == EditAction::Array);
+    REQUIRE(is_failure(fixture.editor.array_selection({}).error(), EditFailure::InvalidArray));
+}
+
+TEST_CASE("outlines become filled shapes of their own", "[editor][outline]") {
+    Fixture fixture;
+    const auto id = fixture.draw({0, 0}, {10, 10});
+    REQUIRE(fixture.editor.outline_to_object());
+    REQUIRE(fixture.count() == 2);
+    REQUIRE_FALSE(fixture.shape(id).style.stroke.has_value());
+    const auto created = fixture.editor.selection().ids().front();
+    REQUIRE(domain::solid_color(fixture.shape(created).style.fill) == domain::brand::BLACK);
+}
+
+TEST_CASE("contours land behind outside and in front inside", "[editor][offset]") {
+    Fixture fixture;
+    const auto id = fixture.draw({0, 0}, {10, 10});
+    REQUIRE(fixture.editor.offset_selection(2.0));
+    REQUIRE(fixture.editor.document().layers().front().shapes.back().id == id);
+    REQUIRE(is_failure(fixture.editor.offset_selection(0.0).error(), EditFailure::InvalidStyle));
+}
+
+TEST_CASE("texts follow the outline of another shape and can be straightened", "[editor][text]") {
+    Fixture fixture;
+    const auto path = fixture.draw({0, 0}, {50, 10});
+    domain::Shape draft;
+    draft.geometry =
+        domain::TextGeometry{{0, 0}, "abc", {"Inter", 12, {}, {}}, {}, {}, std::nullopt};
+    const auto text = fixture.editor.add(draft);
+    REQUIRE(text.has_value());
+    REQUIRE(fixture.editor.fit_text_to_path(*text, path));
+    REQUIRE(std::get<domain::TextGeometry>(fixture.shape(*text).geometry).along.has_value());
+    REQUIRE(fixture.editor.straighten_text(*text));
+    REQUIRE_FALSE(std::get<domain::TextGeometry>(fixture.shape(*text).geometry).along.has_value());
+    REQUIRE(fixture.editor.set_text_layout(*text, {domain::TextAlignment::Right, 150.0, 2.0}));
+    REQUIRE(
+        std::get<domain::TextGeometry>(fixture.shape(*text).geometry).layout.alignment ==
+        domain::TextAlignment::Right);
+    REQUIRE(is_failure(fixture.editor.set_text_layout(path, {}).error(), EditFailure::NotAText));
+}
+
+TEST_CASE("switching pages is not an undoable step", "[editor][pages]") {
+    Fixture fixture;
+    fixture.draw({0, 0}, {1, 1});
+    REQUIRE(fixture.editor.add_sheet("Back", "L"));
+    REQUIRE(fixture.editor.document().active_sheet() == 1);
+    REQUIRE(fixture.editor.activate_sheet(0));
+    REQUIRE(fixture.editor.next_undo() == EditAction::Pages);
+    REQUIRE(fixture.count() == 1);
+    REQUIRE_FALSE(fixture.editor.activate_sheet(7).has_value());
+}
+
+TEST_CASE("the eraser removes shapes it covers entirely", "[editor][erase]") {
+    Fixture fixture;
+    fixture.draw({0, 0}, {10, 10});
+    const domain::Path swipe{
+        {domain::SubPath{{0, 5}, {domain::LineSegment{{10, 5}}}, domain::Closure::Open}}};
+    REQUIRE(fixture.editor.erase(swipe, 4.0));
+    REQUIRE(fixture.editor.next_undo() == EditAction::Erase);
+}

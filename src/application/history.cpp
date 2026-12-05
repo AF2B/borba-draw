@@ -58,4 +58,8 @@ void History::reset(domain::Document initial) {
     present_ = Revision{std::move(initial), std::nullopt, next_number_++};
 }
 
+void History::amend(domain::Document current) {
+    present_.document = std::move(current);
+}
+
 } // namespace borba::draw::application

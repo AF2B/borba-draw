@@ -1,0 +1,438 @@
+// Editor commands added with version 2: paint, styles, PowerClip, arrays, knife, eraser,
+// outlines, contours, text on paths and pages.
+#include <algorithm>
+#include <array>
+#include <utility>
+
+#include "borba/draw/application/editor.hpp"
+
+namespace borba::draw::application {
+
+namespace {
+
+using domain::Document;
+using domain::DocumentError;
+using domain::Shape;
+using domain::ShapeId;
+
+/// Fewest shapes a PowerClip needs: a container and something inside it.
+constexpr std::size_t MIN_POWERCLIP = 2;
+/// The knife cuts with two half-planes this far across, in millimetres.
+constexpr double KNIFE_REACH_MM = 100'000.0;
+/// A contour band is twice the contour distance wide.
+constexpr double BAND_PER_DISTANCE = 2.0;
+
+EditResult<> lift(std::expected<void, DocumentError> outcome) {
+    if (!outcome) {
+        return std::unexpected(EditError{outcome.error()});
+    }
+    return {};
+}
+
+std::unexpected<EditError> fail(EditFailure failure) {
+    return std::unexpected(EditError{failure});
+}
+
+std::vector<ShapeId> ids_of(const Selection& selection) {
+    return {selection.ids().begin(), selection.ids().end()};
+}
+
+domain::Path closed_polygon(std::span<const domain::Point> corners) {
+    domain::SubPath subpath{corners.front(), {}, domain::Closure::Closed};
+    for (std::size_t index = 1; index < corners.size(); ++index) {
+        subpath.segments.emplace_back(domain::LineSegment{corners[index]});
+    }
+    return domain::Path{{subpath}};
+}
+
+/// The two halves of the plane on either side of the line through `from` and `to`.
+std::array<domain::Path, 2> half_planes(domain::Point from, domain::Point to) {
+    const domain::Vector along = to - from;
+    const double reach = std::max(domain::length(along), domain::LENGTH_EPSILON);
+    const domain::Vector direction = along * (KNIFE_REACH_MM / reach);
+    const domain::Vector normal{-direction.dy, direction.dx};
+    const domain::Point back = from - direction;
+    const domain::Point front = to + direction;
+    const std::array left{back, front, front + normal, back + normal};
+    const std::array right{back, front, front - normal, back - normal};
+    return {closed_polygon(left), closed_polygon(right)};
+}
+
+Shape path_shape(domain::Path path, const Shape& source) {
+    Shape shape{{}, source.name, domain::PathGeometry{std::move(path)}, {}, source.style, {}, {}};
+    if (domain::kind_of(source.geometry) == domain::ShapeKind::Group) {
+        shape.style = Shape{}.style;
+    }
+    return shape;
+}
+
+domain::Stroke round_pen(double width) {
+    return domain::Stroke{
+        domain::brand::BLACK, width, domain::LineJoin::Round, domain::LineCap::Round};
+}
+
+} // namespace
+
+EditResult<> Editor::set_fill_gradient(const domain::Gradient& gradient) {
+    if (!domain::valid(gradient)) {
+        return fail(EditFailure::InvalidGradient);
+    }
+    return restyle_selection(
+        EditAction::Fill, [&gradient](domain::Style& style) { style.fill = gradient; });
+}
+
+EditResult<> Editor::set_stroke_dash(domain::DashStyle dash) {
+    return restyle_selection(EditAction::Stroke, [dash](domain::Style& style) {
+        domain::Stroke stroke = style.stroke.value_or(domain::Stroke{});
+        stroke.dash = dash;
+        style.stroke = stroke;
+    });
+}
+
+EditResult<> Editor::set_markers(domain::Marker start, domain::Marker end) {
+    return restyle_selection(EditAction::Stroke, [start, end](domain::Style& style) {
+        domain::Stroke stroke = style.stroke.value_or(domain::Stroke{});
+        stroke.start_marker = start;
+        stroke.end_marker = end;
+        style.stroke = stroke;
+    });
+}
+
+EditResult<> Editor::apply_style(const domain::Style& style) {
+    return restyle_selection(
+        EditAction::Styles, [&style](domain::Style& target) { target = style; });
+}
+
+EditResult<> Editor::save_style(std::string name) {
+    const std::vector<Shape> shapes = selected_shapes();
+    if (shapes.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    const domain::Style style = shapes.back().style;
+    return commit(EditAction::Styles, [&](Document& next) -> EditResult<> {
+        next.save_style({std::move(name), style});
+        return {};
+    });
+}
+
+EditResult<> Editor::apply_saved_style(std::size_t index) {
+    const auto styles = document().styles();
+    if (index >= styles.size()) {
+        return std::unexpected(EditError{DocumentError::StyleNotFound});
+    }
+    return apply_style(styles[index].style);
+}
+
+EditResult<> Editor::remove_style(std::size_t index) {
+    return commit(
+        EditAction::Styles, [index](Document& next) { return lift(next.remove_style(index)); });
+}
+
+EditResult<> Editor::powerclip_selection() {
+    const std::vector<ShapeId> ordered = document().back_to_front(selection_.ids());
+    if (ordered.size() < MIN_POWERCLIP) {
+        return fail(EditFailure::NeedsTwoShapes);
+    }
+    ShapeId group_id{};
+    auto outcome = commit(EditAction::PowerClip, [&](Document& next) -> EditResult<> {
+        group_id = next.allocate_id();
+        if (const auto grouped = next.group(ordered, group_id); !grouped) {
+            return lift(grouped);
+        }
+        return lift(next.update(group_id, [](Shape& shape) {
+            if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+                std::ranges::rotate(group->children, std::prev(group->children.end()));
+                group->clip = domain::ClipMode::FirstChildClips;
+            }
+        }));
+    });
+    if (outcome) {
+        selection_.set(std::array{group_id});
+    }
+    return outcome;
+}
+
+EditResult<> Editor::array_selection(std::span<const domain::Transform> maps) {
+    const std::vector<Shape> originals = selected_shapes();
+    if (originals.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    if (maps.empty()) {
+        return fail(EditFailure::InvalidArray);
+    }
+    std::vector<Shape> copies;
+    copies.reserve(originals.size() * maps.size());
+    for (const domain::Transform& map : maps) {
+        for (const Shape& original : originals) {
+            copies.push_back(domain::transformed(original, map));
+        }
+    }
+    return insert(std::move(copies), EditAction::Array);
+}
+
+EditResult<> Editor::cut_selection(domain::Point from, domain::Point to) {
+    const std::vector<ShapeId> ids = ids_of(selection_);
+    if (ids.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    const auto [left_side, right_side] = half_planes(from, to);
+    std::vector<ShapeId> pieces;
+    auto outcome = commit(EditAction::Knife, [&](Document& next) -> EditResult<> {
+        bool cut_any = false;
+        for (const ShapeId id : ids) {
+            const auto found = next.find(id);
+            const std::optional<domain::Path> outline =
+                found ? outline_in_parent(found->get()) : std::nullopt;
+            if (!outline) {
+                continue;
+            }
+            const domain::Path left =
+                algebra_.combine(*outline, left_side, domain::BooleanOperation::Intersect);
+            const domain::Path right =
+                algebra_.combine(*outline, right_side, domain::BooleanOperation::Intersect);
+            if (left.empty() || right.empty()) {
+                pieces.push_back(id);
+                continue;
+            }
+            const Shape source = found->get();
+            Shape first = path_shape(left, source);
+            first.id = id;
+            if (const auto replaced = next.replace(id, std::move(first)); !replaced) {
+                return lift(replaced);
+            }
+            Shape second = next.with_fresh_ids(path_shape(right, source));
+            const ShapeId second_id = second.id;
+            if (const auto inserted = next.insert_after(id, std::move(second)); !inserted) {
+                return lift(inserted);
+            }
+            pieces.push_back(id);
+            pieces.push_back(second_id);
+            cut_any = true;
+        }
+        if (!cut_any) {
+            return fail(EditFailure::NothingToCut);
+        }
+        return {};
+    });
+    if (outcome) {
+        selection_.set(pieces);
+    }
+    return outcome;
+}
+
+EditResult<> Editor::erase(const domain::Path& stroke, double width) {
+    const std::vector<ShapeId> ids = ids_of(selection_);
+    if (ids.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    const domain::Path cutter = algebra_.stroked(stroke, round_pen(width));
+    const std::optional<domain::Rect> reach = domain::bounds(cutter);
+    if (!reach) {
+        return fail(EditFailure::NothingToCut);
+    }
+    return commit(EditAction::Erase, [&](Document& next) -> EditResult<> {
+        for (const ShapeId id : ids) {
+            const auto found = next.find(id);
+            const std::optional<domain::Rect> box =
+                found ? domain::bounds(found->get()) : std::nullopt;
+            const std::optional<domain::Path> outline =
+                box && box->intersects(*reach) ? outline_in_parent(found->get()) : std::nullopt;
+            if (!outline) {
+                continue;
+            }
+            domain::Path rest =
+                algebra_.combine(*outline, cutter, domain::BooleanOperation::Subtract);
+            if (rest.empty()) {
+                const std::array gone{id};
+                if (const auto removed = next.remove(gone); !removed) {
+                    return lift(removed);
+                }
+                continue;
+            }
+            Shape erased = path_shape(std::move(rest), found->get());
+            erased.id = id;
+            if (const auto replaced = next.replace(id, std::move(erased)); !replaced) {
+                return lift(replaced);
+            }
+        }
+        return {};
+    });
+}
+
+EditResult<> Editor::outline_to_object() {
+    const std::vector<ShapeId> ids = ids_of(selection_);
+    if (ids.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    std::vector<ShapeId> created;
+    auto outcome = commit(EditAction::OutlineToObject, [&](Document& next) -> EditResult<> {
+        for (const ShapeId id : ids) {
+            const auto found = next.find(id);
+            if (!found || !found->get().style.stroke) {
+                continue;
+            }
+            const Shape source = found->get();
+            const std::optional<domain::Path> outline = outline_in_parent(source);
+            if (!outline) {
+                continue;
+            }
+            domain::Stroke pen = *source.style.stroke;
+            pen.width *= source.transform.mean_scale();
+            Shape band = path_shape(algebra_.stroked(*outline, pen), source);
+            band.style.fill = pen.color;
+            band.style.stroke.reset();
+            band = next.with_fresh_ids(std::move(band));
+            created.push_back(band.id);
+            if (const auto inserted = next.insert_after(id, std::move(band)); !inserted) {
+                return lift(inserted);
+            }
+            if (const auto plain =
+                    next.update(id, [](Shape& shape) { shape.style.stroke.reset(); });
+                !plain) {
+                return lift(plain);
+            }
+        }
+        if (created.empty()) {
+            return fail(EditFailure::InvalidStyle);
+        }
+        return {};
+    });
+    if (outcome) {
+        selection_.set(created);
+    }
+    return outcome;
+}
+
+EditResult<> Editor::offset_selection(double distance) {
+    const std::vector<ShapeId> ids = ids_of(selection_);
+    if (ids.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    if (std::abs(distance) < domain::LENGTH_EPSILON) {
+        return fail(EditFailure::InvalidStyle);
+    }
+    const auto operation =
+        distance > 0.0 ? domain::BooleanOperation::Union : domain::BooleanOperation::Subtract;
+    std::vector<ShapeId> created;
+    auto outcome = commit(EditAction::Offset, [&](Document& next) -> EditResult<> {
+        for (const ShapeId id : ids) {
+            const auto found = next.find(id);
+            const std::optional<domain::Path> outline =
+                found ? outline_in_parent(found->get()) : std::nullopt;
+            if (!outline) {
+                continue;
+            }
+            const domain::Path band =
+                algebra_.stroked(*outline, round_pen(std::abs(distance) * BAND_PER_DISTANCE));
+            domain::Path contour = algebra_.combine(*outline, band, operation);
+            if (contour.empty()) {
+                continue;
+            }
+            Shape shape = next.with_fresh_ids(path_shape(std::move(contour), found->get()));
+            created.push_back(shape.id);
+            if (const auto inserted = next.insert_after(id, std::move(shape)); !inserted) {
+                return lift(inserted);
+            }
+            if (distance > 0.0) {
+                const std::array original{id};
+                if (const auto raised = next.reorder(original, domain::ZOrder::Raise); !raised) {
+                    return lift(raised);
+                }
+            }
+        }
+        if (created.empty()) {
+            return fail(EditFailure::EmptyResult);
+        }
+        return {};
+    });
+    if (outcome) {
+        selection_.set(created);
+    }
+    return outcome;
+}
+
+EditResult<> Editor::set_text_layout(domain::ShapeId text, domain::TextLayout layout) {
+    const auto found = document().find(text);
+    const auto* geometry =
+        found ? std::get_if<domain::TextGeometry>(&found->get().geometry) : nullptr;
+    if (geometry == nullptr) {
+        return fail(EditFailure::NotAText);
+    }
+    const domain::Size extent = text_.measure(geometry->content, geometry->font, layout);
+    return commit(EditAction::EditText, [&](Document& next) {
+        return lift(next.update(text, [&](Shape& shape) {
+            if (auto* edited = std::get_if<domain::TextGeometry>(&shape.geometry)) {
+                edited->layout = layout;
+                edited->extent = extent;
+            }
+        }));
+    });
+}
+
+EditResult<> Editor::fit_text_to_path(domain::ShapeId text, domain::ShapeId path) {
+    const auto text_shape = document().find(text);
+    const auto path_shape_view = document().find(path);
+    if (!text_shape || !path_shape_view) {
+        return std::unexpected(EditError{DocumentError::ShapeNotFound});
+    }
+    if (domain::kind_of(text_shape->get().geometry) != domain::ShapeKind::Text) {
+        return fail(EditFailure::NotAText);
+    }
+    const std::optional<domain::Path> outline = outline_in_parent(path_shape_view->get());
+    const std::optional<domain::Transform> inverse = text_shape->get().transform.inverted();
+    if (!outline || !inverse || outline->empty()) {
+        return fail(EditFailure::NotAPath);
+    }
+    const domain::Path along = domain::transformed(*outline, *inverse);
+    return commit(EditAction::EditText, [&](Document& next) {
+        return lift(next.update(text, [&along](Shape& shape) {
+            if (auto* edited = std::get_if<domain::TextGeometry>(&shape.geometry)) {
+                edited->along = along;
+            }
+        }));
+    });
+}
+
+EditResult<> Editor::straighten_text(domain::ShapeId text) {
+    return commit(EditAction::EditText, [text](Document& next) {
+        return lift(next.update(text, [](Shape& shape) {
+            if (auto* edited = std::get_if<domain::TextGeometry>(&shape.geometry)) {
+                edited->along.reset();
+            }
+        }));
+    });
+}
+
+EditResult<> Editor::add_sheet(std::string name, std::string layer_name) {
+    auto outcome = commit(EditAction::Pages, [&](Document& next) -> EditResult<> {
+        next.add_sheet(std::move(name), std::move(layer_name));
+        return {};
+    });
+    selection_.clear();
+    return outcome;
+}
+
+EditResult<> Editor::remove_sheet(std::size_t index) {
+    auto outcome = commit(
+        EditAction::Pages, [index](Document& next) { return lift(next.remove_sheet(index)); });
+    selection_.clear();
+    return outcome;
+}
+
+EditResult<> Editor::rename_sheet(std::size_t index, std::string name) {
+    return commit(EditAction::Pages, [&](Document& next) {
+        return lift(next.rename_sheet(index, std::move(name)));
+    });
+}
+
+EditResult<> Editor::activate_sheet(std::size_t index) {
+    Document next = document();
+    if (const auto activated = next.activate_sheet(index); !activated) {
+        return lift(activated);
+    }
+    history_.amend(std::move(next));
+    selection_.clear();
+    return {};
+}
+
+} // namespace borba::draw::application
