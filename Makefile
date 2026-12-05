@@ -76,8 +76,10 @@ package-windows: ## Windows (MSVC + Qt): build, test and zip the app with its Qt
 	cd dist && cmake -E tar cf BorbaDraw-windows-x64.zip --format=zip BorbaDraw
 
 .PHONY: installer-windows
+# The version reaches Inno Setup through the environment: slash options do not survive every shell.
+installer-windows: export BORBADRAW_VERSION = $(VERSION)
 installer-windows: package-windows ## Windows: build the setup.exe (Inno Setup) with .bdraw file association
-	iscc //DAppVersion=$(VERSION) packaging/windows/borbadraw.iss
+	iscc packaging/windows/borbadraw.iss
 
 .PHONY: aur
 aur: ## Refresh packaging/arch/.SRCINFO for the AUR (needs makepkg); you push it to the AUR

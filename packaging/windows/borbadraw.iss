@@ -1,7 +1,8 @@
 ; BorbaDraw installer for Windows (Inno Setup 6). Built by `make installer-windows` after
 ; `make package-windows` has filled dist\BorbaDraw with the program and its Qt runtime.
-#ifndef AppVersion
-  #define AppVersion "0.0.0"
+#define AppVersion GetEnv("BORBADRAW_VERSION")
+#if AppVersion == ""
+  #error BORBADRAW_VERSION is not set: build with `make installer-windows`.
 #endif
 
 [Setup]
