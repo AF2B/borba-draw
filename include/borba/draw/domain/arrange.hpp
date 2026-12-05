@@ -36,4 +36,16 @@ std::vector<Vector> align_offsets(std::span<const Rect> boxes, Alignment alignme
 /// @return one offset per box, in the same order
 std::vector<Vector> distribute_offsets(std::span<const Rect> boxes, Axis axis);
 
+/// Offsets of the copies of a grid array, row by row, the original cell left out.
+/// @param rows rows of the grid, at least 1
+/// @param columns columns of the grid, at least 1
+/// @param spacing distance between neighbouring cells
+std::vector<Vector> grid_array(int rows, int columns, Vector spacing);
+
+/// Maps of the copies of a circular array around `center`, the original left out.
+/// @param count total number of items, the original included
+/// @param center the pivot
+/// @param sweep the angle covered; a full turn spreads the items evenly
+std::vector<Transform> circular_array(int count, Point center, Angle sweep);
+
 } // namespace borba::draw::domain

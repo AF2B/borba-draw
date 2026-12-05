@@ -64,6 +64,13 @@ constexpr Vector operator*(Vector offset, double factor) {
     return {offset.dx * factor, offset.dy * factor};
 }
 
+/// The point with both coordinates multiplied, as seen from the origin.
+/// @param point the point
+/// @param factor the scale
+constexpr Point scaled(Point point, double factor) {
+    return {point.x * factor, point.y * factor};
+}
+
 /// Euclidean length of a displacement.
 /// @param offset the displacement
 double length(Vector offset);
@@ -144,6 +151,12 @@ struct Rect {
         return {
             {min.x < other.min.x ? min.x : other.min.x, min.y < other.min.y ? min.y : other.min.y},
             {max.x > other.max.x ? max.x : other.max.x, max.y > other.max.y ? max.y : other.max.y}};
+    }
+
+    /// The rectangle grown by `margin` on every side.
+    /// @param margin how far each side moves out; negative shrinks
+    [[nodiscard]] constexpr Rect inflated(double margin) const {
+        return {{min.x - margin, min.y - margin}, {max.x + margin, max.y + margin}};
     }
 
     /// The four corners, clockwise from the top-left one.

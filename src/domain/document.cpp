@@ -33,6 +33,15 @@ std::vector<ShapeId> all_ids(std::span<const Layer> layers) {
     return ids;
 }
 
+std::vector<ShapeId> every_id(std::span<const Sheet> sheets) {
+    std::vector<ShapeId> ids;
+    for (const Sheet& sheet : sheets) {
+        const std::vector<ShapeId> page_ids = all_ids(sheet.layers);
+        ids.insert(ids.end(), page_ids.begin(), page_ids.end());
+    }
+    return ids;
+}
+
 bool selectable(const Shape& shape) {
     return shape.visibility == Visibility::Visible && shape.lock == Lock::Unlocked;
 }
@@ -123,45 +132,118 @@ PageSize PageSize::a4() {
     return PageSize{A4_WIDTH_MM, A4_HEIGHT_MM};
 }
 
-Document::Document(
-    PageSize page, std::vector<Layer> layers, std::vector<Guide> guides, LayerId active)
-    : page_(page)
-    , layers_(std::move(layers))
-    , guides_(std::move(guides))
-    , active_layer_(active) {
-    for (const ShapeId id : all_ids(layers_)) {
+Document::Document(Contents contents)
+    : page_(contents.page)
+    , sheets_(std::move(contents.sheets))
+    , active_sheet_(contents.active_sheet)
+    , guides_(std::move(contents.guides))
+    , styles_(std::move(contents.styles)) {
+    for (const ShapeId id : every_id(sheets_)) {
         next_shape_id_ = std::max(next_shape_id_, id.value + 1);
     }
-    for (const Layer& layer : layers_) {
-        next_layer_id_ = std::max(next_layer_id_, layer.id.value + 1);
+    for (const Sheet& sheet : sheets_) {
+        for (const Layer& layer : sheet.layers) {
+            next_layer_id_ = std::max(next_layer_id_, layer.id.value + 1);
+        }
     }
 }
 
 Document Document::create(PageSize page, std::string layer_name) {
     const LayerId first{1};
-    return Document{page, {Layer{first, std::move(layer_name), {}, {}, {}}}, {}, first};
+    return Document{Contents{
+        page, {Sheet{{}, {Layer{first, std::move(layer_name), {}, {}, {}}}, first}}, 0, {}, {}}};
 }
 
 std::expected<Document, DocumentError> Document::restore(
     PageSize page, std::vector<Layer> layers, std::vector<Guide> guides, LayerId active) {
-    if (layers.empty()) {
-        return std::unexpected(DocumentError::NoLayers);
+    return restore(
+        Contents{page, {Sheet{{}, std::move(layers), active}}, 0, std::move(guides), {}});
+}
+
+std::expected<Document, DocumentError> Document::restore(Contents contents) {
+    if (contents.sheets.empty() || contents.active_sheet >= contents.sheets.size()) {
+        return std::unexpected(DocumentError::SheetNotFound);
     }
-    if (std::ranges::none_of(layers, [active](const Layer& layer) { return layer.id == active; })) {
-        return std::unexpected(DocumentError::LayerNotFound);
+    std::set<LayerId> layer_ids;
+    for (const Sheet& sheet : contents.sheets) {
+        if (sheet.layers.empty()) {
+            return std::unexpected(DocumentError::NoLayers);
+        }
+        const auto active = sheet.active_layer;
+        if (std::ranges::none_of(
+                sheet.layers, [active](const Layer& layer) { return layer.id == active; })) {
+            return std::unexpected(DocumentError::LayerNotFound);
+        }
+        for (const Layer& layer : sheet.layers) {
+            if (!layer_ids.insert(layer.id).second) {
+                return std::unexpected(DocumentError::DuplicateId);
+            }
+        }
     }
-    std::vector<ShapeId> ids = all_ids(layers);
+    std::vector<ShapeId> ids = every_id(contents.sheets);
     std::ranges::sort(ids);
     if (std::ranges::adjacent_find(ids) != ids.end()) {
         return std::unexpected(DocumentError::DuplicateId);
     }
-    std::set<LayerId> layer_ids;
-    for (const Layer& layer : layers) {
-        if (!layer_ids.insert(layer.id).second) {
-            return std::unexpected(DocumentError::DuplicateId);
-        }
+    return Document{std::move(contents)};
+}
+
+std::size_t Document::add_sheet(std::string name, std::string layer_name) {
+    const LayerId layer{next_layer_id_++};
+    const std::size_t index = active_sheet_ + 1;
+    sheets_.insert(
+        sheets_.begin() + static_cast<std::ptrdiff_t>(index),
+        Sheet{std::move(name), {Layer{layer, std::move(layer_name), {}, {}, {}}}, layer});
+    active_sheet_ = index;
+    return index;
+}
+
+std::expected<void, DocumentError> Document::remove_sheet(std::size_t index) {
+    if (index >= sheets_.size()) {
+        return std::unexpected(DocumentError::SheetNotFound);
     }
-    return Document{page, std::move(layers), std::move(guides), active};
+    if (sheets_.size() == 1) {
+        return std::unexpected(DocumentError::LastSheet);
+    }
+    sheets_.erase(sheets_.begin() + static_cast<std::ptrdiff_t>(index));
+    active_sheet_ =
+        std::min(active_sheet_ > index ? active_sheet_ - 1 : active_sheet_, sheets_.size() - 1);
+    return {};
+}
+
+std::expected<void, DocumentError> Document::activate_sheet(std::size_t index) {
+    if (index >= sheets_.size()) {
+        return std::unexpected(DocumentError::SheetNotFound);
+    }
+    active_sheet_ = index;
+    return {};
+}
+
+std::expected<void, DocumentError> Document::rename_sheet(std::size_t index, std::string name) {
+    if (index >= sheets_.size()) {
+        return std::unexpected(DocumentError::SheetNotFound);
+    }
+    sheets_[index].name = std::move(name);
+    return {};
+}
+
+void Document::save_style(NamedStyle style) {
+    const auto same_name = [&style](const NamedStyle& saved) {
+        return saved.name == style.name;
+    };
+    if (const auto existing = std::ranges::find_if(styles_, same_name); existing != styles_.end()) {
+        existing->style = std::move(style.style);
+        return;
+    }
+    styles_.push_back(std::move(style));
+}
+
+std::expected<void, DocumentError> Document::remove_style(std::size_t index) {
+    if (index >= styles_.size()) {
+        return std::unexpected(DocumentError::StyleNotFound);
+    }
+    styles_.erase(styles_.begin() + static_cast<std::ptrdiff_t>(index));
+    return {};
 }
 
 void Document::set_page(PageSize page) {
@@ -172,14 +254,14 @@ std::expected<void, DocumentError> Document::activate_layer(LayerId layer) {
     if (!layer_index(layer)) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    active_layer_ = layer;
+    current_active_layer() = layer;
     return {};
 }
 
 LayerId Document::add_layer(std::string name) {
     const LayerId id{next_layer_id_++};
-    layers_.push_back(Layer{id, std::move(name), {}, {}, {}});
-    active_layer_ = id;
+    current_layers().push_back(Layer{id, std::move(name), {}, {}, {}});
+    current_active_layer() = id;
     return id;
 }
 
@@ -188,12 +270,12 @@ std::expected<void, DocumentError> Document::remove_layer(LayerId layer) {
     if (!index) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    if (layers_.size() == 1) {
+    if (current_layers().size() == 1) {
         return std::unexpected(DocumentError::LastLayer);
     }
-    layers_.erase(layers_.begin() + static_cast<std::ptrdiff_t>(*index));
-    if (active_layer_ == layer) {
-        active_layer_ = layers_[std::min(*index, layers_.size() - 1)].id;
+    current_layers().erase(current_layers().begin() + static_cast<std::ptrdiff_t>(*index));
+    if (current_active_layer() == layer) {
+        current_active_layer() = current_layers()[std::min(*index, current_layers().size() - 1)].id;
     }
     return {};
 }
@@ -203,7 +285,7 @@ std::expected<void, DocumentError> Document::rename_layer(LayerId layer, std::st
     if (!index) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    layers_[*index].name = std::move(name);
+    current_layers()[*index].name = std::move(name);
     return {};
 }
 
@@ -213,7 +295,7 @@ Document::set_layer_visibility(LayerId layer, Visibility visibility) {
     if (!index) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    layers_[*index].visibility = visibility;
+    current_layers()[*index].visibility = visibility;
     return {};
 }
 
@@ -222,7 +304,7 @@ std::expected<void, DocumentError> Document::set_layer_lock(LayerId layer, Lock 
     if (!index) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    layers_[*index].lock = lock;
+    current_layers()[*index].lock = lock;
     return {};
 }
 
@@ -231,7 +313,7 @@ std::expected<void, DocumentError> Document::reorder_layer(LayerId layer, ZOrder
     if (!index) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    move_item(layers_, *index, order);
+    move_item(current_layers(), *index, order);
     return {};
 }
 
@@ -250,8 +332,8 @@ Shape Document::with_fresh_ids(Shape shape) {
 }
 
 std::expected<void, DocumentError> Document::insert(Shape shape) {
-    const std::size_t index = layer_index(active_layer_).value_or(0);
-    if (layers_[index].lock == Lock::Locked) {
+    const std::size_t index = layer_index(current_active_layer()).value_or(0);
+    if (current_layers()[index].lock == Lock::Locked) {
         return std::unexpected(DocumentError::LayerLocked);
     }
     std::vector<ShapeId> incoming;
@@ -262,7 +344,29 @@ std::expected<void, DocumentError> Document::insert(Shape shape) {
     for (const ShapeId id : incoming) {
         next_shape_id_ = std::max(next_shape_id_, id.value + 1);
     }
-    layers_[index].shapes.push_back(std::move(shape));
+    current_layers()[index].shapes.push_back(std::move(shape));
+    return {};
+}
+
+std::expected<void, DocumentError> Document::insert_after(ShapeId anchor, Shape shape) {
+    const std::optional<Location> location = locate(anchor);
+    if (!location) {
+        return std::unexpected(DocumentError::ShapeNotFound);
+    }
+    if (auto editable = check_editable(*location); !editable) {
+        return editable;
+    }
+    std::vector<ShapeId> incoming;
+    collect_ids(shape, incoming);
+    if (std::ranges::any_of(incoming, [this](ShapeId id) { return id_in_use(id); })) {
+        return std::unexpected(DocumentError::DuplicateId);
+    }
+    for (const ShapeId id : incoming) {
+        next_shape_id_ = std::max(next_shape_id_, id.value + 1);
+    }
+    auto& shapes = current_layers()[location->layer].shapes;
+    shapes.insert(
+        shapes.begin() + static_cast<std::ptrdiff_t>(location->index) + 1, std::move(shape));
     return {};
 }
 
@@ -271,7 +375,7 @@ std::optional<ShapeView> Document::find(ShapeId id) const {
     if (!location) {
         return std::nullopt;
     }
-    return std::cref(layers_[location->layer].shapes[location->index]);
+    return std::cref(current_layers()[location->layer].shapes[location->index]);
 }
 
 std::optional<LayerId> Document::layer_of(ShapeId id) const {
@@ -279,7 +383,7 @@ std::optional<LayerId> Document::layer_of(ShapeId id) const {
     if (!location) {
         return std::nullopt;
     }
-    return layers_[location->layer].id;
+    return current_layers()[location->layer].id;
 }
 
 std::expected<void, DocumentError>
@@ -291,7 +395,7 @@ Document::update(ShapeId id, const std::function<void(Shape&)>& edit) {
     if (auto editable = check_editable(*location); !editable) {
         return editable;
     }
-    Shape& shape = layers_[location->layer].shapes[location->index];
+    Shape& shape = current_layers()[location->layer].shapes[location->index];
     edit(shape);
     shape.id = id;
     return {};
@@ -308,7 +412,7 @@ std::expected<void, DocumentError> Document::replace(ShapeId id, Shape replaceme
     std::vector<ShapeId> incoming;
     collect_ids(replacement, incoming);
     std::vector<ShapeId> outgoing;
-    collect_ids(layers_[location->layer].shapes[location->index], outgoing);
+    collect_ids(current_layers()[location->layer].shapes[location->index], outgoing);
     const auto clashes = [&](ShapeId candidate) {
         return id_in_use(candidate) && !contains_id(outgoing, candidate);
     };
@@ -318,7 +422,7 @@ std::expected<void, DocumentError> Document::replace(ShapeId id, Shape replaceme
     for (const ShapeId incoming_id : incoming) {
         next_shape_id_ = std::max(next_shape_id_, incoming_id.value + 1);
     }
-    layers_[location->layer].shapes[location->index] = std::move(replacement);
+    current_layers()[location->layer].shapes[location->index] = std::move(replacement);
     return {};
 }
 
@@ -332,7 +436,7 @@ std::expected<void, DocumentError> Document::remove(std::span<const ShapeId> ids
             return editable;
         }
     }
-    for (Layer& layer : layers_) {
+    for (Layer& layer : current_layers()) {
         std::erase_if(
             layer.shapes, [ids](const Shape& shape) { return contains_id(ids, shape.id); });
     }
@@ -349,7 +453,7 @@ std::expected<void, DocumentError> Document::reorder(std::span<const ShapeId> id
             return editable;
         }
     }
-    for (Layer& layer : layers_) {
+    for (Layer& layer : current_layers()) {
         reorder_shapes(layer.shapes, ids, order);
     }
     return {};
@@ -361,19 +465,19 @@ Document::move_to_layer(std::span<const ShapeId> ids, LayerId layer) {
     if (!target) {
         return std::unexpected(DocumentError::LayerNotFound);
     }
-    if (layers_[*target].lock == Lock::Locked) {
+    if (current_layers()[*target].lock == Lock::Locked) {
         return std::unexpected(DocumentError::LayerLocked);
     }
     std::vector<Shape> moving;
     for (const ShapeId id : back_to_front(ids)) {
         if (const std::optional<Location> location = locate(id)) {
-            moving.push_back(layers_[location->layer].shapes[location->index]);
+            moving.push_back(current_layers()[location->layer].shapes[location->index]);
         }
     }
     if (auto removed = remove(ids); !removed) {
         return removed;
     }
-    std::ranges::move(moving, std::back_inserter(layers_[*target].shapes));
+    std::ranges::move(moving, std::back_inserter(current_layers()[*target].shapes));
     return {};
 }
 
@@ -404,12 +508,12 @@ std::expected<void, DocumentError> Document::group(std::span<const ShapeId> ids,
         if (location.layer == front.layer && location.index < front.index) {
             ++members_below_front;
         }
-        group.children.push_back(layers_[location.layer].shapes[location.index]);
+        group.children.push_back(current_layers()[location.layer].shapes[location.index]);
     }
     if (auto removed = remove(ordered); !removed) {
         return removed;
     }
-    auto& shapes = layers_[front.layer].shapes;
+    auto& shapes = current_layers()[front.layer].shapes;
     const auto position = static_cast<std::ptrdiff_t>(front.index - members_below_front);
     shapes.insert(shapes.begin() + position, Shape{group_id, {}, std::move(group), {}, {}, {}, {}});
     next_shape_id_ = std::max(next_shape_id_, group_id.value + 1);
@@ -424,7 +528,7 @@ std::expected<std::vector<ShapeId>, DocumentError> Document::ungroup(ShapeId id)
     if (auto editable = check_editable(*location); !editable) {
         return std::unexpected(editable.error());
     }
-    auto& shapes = layers_[location->layer].shapes;
+    auto& shapes = current_layers()[location->layer].shapes;
     const Shape group_shape = shapes[location->index];
     const auto* group = std::get_if<GroupGeometry>(&group_shape.geometry);
     if (group == nullptr) {
@@ -463,7 +567,7 @@ std::vector<ShapeId> Document::back_to_front(std::span<const ShapeId> ids) const
 }
 
 std::optional<ShapeId> Document::shape_at(Point point, double tolerance) const {
-    for (const Layer& layer : std::views::reverse(layers_)) {
+    for (const Layer& layer : std::views::reverse(current_layers())) {
         if (!domain::selectable(layer)) {
             continue;
         }
@@ -478,7 +582,7 @@ std::optional<ShapeId> Document::shape_at(Point point, double tolerance) const {
 
 std::vector<ShapeId> Document::shapes_in(const Rect& area, AreaSelection mode) const {
     std::vector<ShapeId> found;
-    for (const Layer& layer : layers_) {
+    for (const Layer& layer : current_layers()) {
         if (!domain::selectable(layer)) {
             continue;
         }
@@ -506,7 +610,7 @@ std::vector<ShapeId> Document::shapes_in(const Rect& area, AreaSelection mode) c
 
 std::vector<ShapeId> Document::selectable() const {
     std::vector<ShapeId> found;
-    for (const Layer& layer : layers_) {
+    for (const Layer& layer : current_layers()) {
         if (!domain::selectable(layer)) {
             continue;
         }
@@ -540,8 +644,8 @@ std::expected<void, DocumentError> Document::remove_guide(std::size_t index) {
 }
 
 std::optional<Document::Location> Document::locate(ShapeId id) const {
-    for (std::size_t layer = 0; layer < layers_.size(); ++layer) {
-        const auto& shapes = layers_[layer].shapes;
+    for (std::size_t layer = 0; layer < current_layers().size(); ++layer) {
+        const auto& shapes = current_layers()[layer].shapes;
         for (std::size_t index = 0; index < shapes.size(); ++index) {
             if (shapes[index].id == id) {
                 return Location{layer, index};
@@ -552,8 +656,8 @@ std::optional<Document::Location> Document::locate(ShapeId id) const {
 }
 
 std::optional<std::size_t> Document::layer_index(LayerId layer) const {
-    for (std::size_t index = 0; index < layers_.size(); ++index) {
-        if (layers_[index].id == layer) {
+    for (std::size_t index = 0; index < current_layers().size(); ++index) {
+        if (current_layers()[index].id == layer) {
             return index;
         }
     }
@@ -561,11 +665,11 @@ std::optional<std::size_t> Document::layer_index(LayerId layer) const {
 }
 
 bool Document::id_in_use(ShapeId id) const {
-    return contains_id(all_ids(layers_), id);
+    return contains_id(every_id(sheets_), id);
 }
 
 std::expected<void, DocumentError> Document::check_editable(Location location) const {
-    if (layers_[location.layer].lock == Lock::Locked) {
+    if (current_layers()[location.layer].lock == Lock::Locked) {
         return std::unexpected(DocumentError::LayerLocked);
     }
     return {};

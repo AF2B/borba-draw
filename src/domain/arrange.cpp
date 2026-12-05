@@ -1,6 +1,7 @@
 #include "borba/draw/domain/arrange.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 
 namespace borba::draw::domain {
@@ -9,6 +10,7 @@ namespace {
 
 /// Fewest shapes that leave any gap to even out.
 constexpr std::size_t MIN_DISTRIBUTED = 3;
+constexpr double FULL_TURN_DEGREES = 360.0;
 
 Vector offset_to(const Rect& box, const Rect& all, Alignment alignment) {
     switch (alignment) {
@@ -79,6 +81,34 @@ std::vector<Vector> distribute_offsets(std::span<const Rect> boxes, Axis axis) {
         offsets[index] = along(axis, target - center_along(boxes[index], axis));
     }
     return offsets;
+}
+
+std::vector<Vector> grid_array(int rows, int columns, Vector spacing) {
+    std::vector<Vector> offsets;
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            if (row == 0 && column == 0) {
+                continue;
+            }
+            offsets.push_back(
+                {spacing.dx * static_cast<double>(column), spacing.dy * static_cast<double>(row)});
+        }
+    }
+    return offsets;
+}
+
+std::vector<Transform> circular_array(int count, Point center, Angle sweep) {
+    std::vector<Transform> maps;
+    if (count < 2) {
+        return maps;
+    }
+    const bool full_turn = std::abs(std::abs(sweep.degrees()) - FULL_TURN_DEGREES) < LENGTH_EPSILON;
+    const int gaps = full_turn ? count : count - 1;
+    const double step = sweep.radians / static_cast<double>(gaps);
+    for (int item = 1; item < count; ++item) {
+        maps.push_back(Transform::rotation({step * static_cast<double>(item)}, center));
+    }
+    return maps;
 }
 
 } // namespace borba::draw::domain
