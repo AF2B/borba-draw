@@ -29,6 +29,10 @@ bool contains(const std::vector<domain::NodeRef>& nodes, domain::NodeRef node) {
 } // namespace
 
 void NodeTool::press(const PointerEvent& event) {
+    if (event.button == Qt::RightButton) {
+        show_node_menu();
+        return;
+    }
     if (event.button != Qt::LeftButton) {
         return;
     }
@@ -98,7 +102,9 @@ void NodeTool::move(const PointerEvent& event) {
         return;
     }
     if (dragged_handle_) {
-        edited_ = domain::with_handle_moved(*edited_, *dragged_handle_, *point);
+        edited_ = event.modifiers.testFlag(Qt::AltModifier)
+                      ? domain::with_handle_moved(*edited_, *dragged_handle_, *point)
+                      : domain::with_handle_dragged(*edited_, *dragged_handle_, *point);
     } else if (dragged_node_) {
         const domain::Vector offset = *point - last_local_;
         for (const domain::NodeRef node : selected_) {
@@ -202,8 +208,84 @@ void NodeTool::cancel() {
 QString NodeTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
-        "Shape: drag nodes and Bézier handles, Shift adds nodes to the selection, Delete removes "
-        "them. Click another curve to edit it.");
+        "Shape: drag nodes and handles (Alt breaks a smooth node), Shift adds nodes to the "
+        "selection, double click adds a node, right click converts nodes and segments, Delete "
+        "removes nodes.");
+}
+
+void NodeTool::double_click(const PointerEvent& event) {
+    const auto current = target();
+    if (!current) {
+        return;
+    }
+    const domain::Shape& shape = current->shape.get();
+    const auto point = local(shape, event.document);
+    const auto location =
+        point ? domain::nearest_location(current->path.get(), *point) : std::nullopt;
+    const double reach =
+        host().pick_tolerance() / std::max(shape.transform.mean_scale(), domain::LENGTH_EPSILON);
+    if (!location || location->distance > reach) {
+        return;
+    }
+    const auto inserted = domain::with_node_inserted(current->path.get(), *location);
+    if (inserted) {
+        selected_ = {{location->subpath, location->segment + 1}};
+        auto& controller = host().controller();
+        controller.apply(controller.editor().set_path(shape.id, *inserted));
+    }
+}
+
+void NodeTool::show_node_menu() {
+    if (!target() || selected_.empty()) {
+        host().controller().inform(
+            QCoreApplication::translate(
+                "Tools", "Select nodes first; double click a curve to add one."));
+        return;
+    }
+    const auto shape = [](domain::SegmentShape kind) {
+        return [kind](domain::Path path, domain::NodeRef node) -> std::optional<domain::Path> {
+            const auto changed = domain::with_segment_shape(std::move(path), node, kind);
+            return changed ? std::optional{*changed} : std::nullopt;
+        };
+    };
+    const auto kind = [](domain::NodeKind node_kind) {
+        return [node_kind](domain::Path path, domain::NodeRef node) -> std::optional<domain::Path> {
+            return domain::with_node_kind(std::move(path), node, node_kind);
+        };
+    };
+    host().popup({
+        {QCoreApplication::translate("Tools", "To Line"),
+         [this, shape] { apply_to_selected(shape(domain::SegmentShape::Line)); }},
+        {QCoreApplication::translate("Tools", "To Curve"),
+         [this, shape] { apply_to_selected(shape(domain::SegmentShape::Curve)); }},
+        {QCoreApplication::translate("Tools", "Cusp"),
+         [this, kind] { apply_to_selected(kind(domain::NodeKind::Cusp)); }},
+        {QCoreApplication::translate("Tools", "Smooth"),
+         [this, kind] { apply_to_selected(kind(domain::NodeKind::Smooth)); }},
+        {QCoreApplication::translate("Tools", "Symmetric"),
+         [this, kind] { apply_to_selected(kind(domain::NodeKind::Symmetric)); }},
+        {QCoreApplication::translate("Tools", "Delete Nodes"),
+         [this] {
+             const QKeyEvent press{QEvent::KeyPress, Qt::Key_Delete, Qt::NoModifier};
+             key(press);
+         }},
+    });
+}
+
+void NodeTool::apply_to_selected(
+    const std::function<std::optional<domain::Path>(domain::Path, domain::NodeRef)>& change) {
+    const auto current = target();
+    if (!current) {
+        return;
+    }
+    domain::Path path = current->path.get();
+    for (const domain::NodeRef node : selected_) {
+        if (std::optional<domain::Path> changed = change(path, node)) {
+            path = std::move(*changed);
+        }
+    }
+    auto& controller = host().controller();
+    controller.apply(controller.editor().set_path(current->shape.get().id, path));
 }
 
 Qt::CursorShape NodeTool::cursor() const {

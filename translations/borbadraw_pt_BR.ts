@@ -1,6 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="pt_BR">
 <context>
+    <name>Canvas</name>
+    <message>
+        <source>Type the text; Ctrl+Enter or a click outside finishes, Esc cancels.</source>
+        <translation>Digite o texto; Ctrl+Enter ou um clique fora conclui, Esc cancela.</translation>
+    </message>
+</context>
+<context>
     <name>Dialogs</name>
     <message>
         <source>Pick tool</source>
@@ -39,6 +46,22 @@
         <translation>Texto</translation>
     </message>
     <message>
+        <source>Dimension</source>
+        <translation>Cota</translation>
+    </message>
+    <message>
+        <source>Eyedropper</source>
+        <translation>Conta-gotas</translation>
+    </message>
+    <message>
+        <source>Knife</source>
+        <translation>Faca</translation>
+    </message>
+    <message>
+        <source>Eraser</source>
+        <translation>Borracha</translation>
+    </message>
+    <message>
         <source>Pan</source>
         <translation>Mão (mover vista)</translation>
     </message>
@@ -73,6 +96,18 @@
     <message>
         <source>Convert to curves</source>
         <translation>Converter em curvas</translation>
+    </message>
+    <message>
+        <source>Outline to object</source>
+        <translation>Contorno em objeto</translation>
+    </message>
+    <message>
+        <source>Command palette</source>
+        <translation>Paleta de comandos</translation>
+    </message>
+    <message>
+        <source>Previous / next page</source>
+        <translation>Página anterior / próxima</translation>
     </message>
     <message>
         <source>Forward / back one</source>
@@ -164,6 +199,62 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <source>Action</source>
         <translation>Ação</translation>
     </message>
+    <message>
+        <source>Print PDF</source>
+        <translation>Imprimir PDF</translation>
+    </message>
+    <message>
+        <source>Crop marks</source>
+        <translation>Marcas de corte</translation>
+    </message>
+    <message>
+        <source>CMYK colours (for print shops)</source>
+        <translation>Cores CMYK (para gráficas)</translation>
+    </message>
+    <message>
+        <source>Bleed</source>
+        <translation>Sangria</translation>
+    </message>
+    <message>
+        <source>Grid Array</source>
+        <translation>Matriz em grade</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>Linhas</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Colunas</translation>
+    </message>
+    <message>
+        <source>Horizontal step</source>
+        <translation>Passo horizontal</translation>
+    </message>
+    <message>
+        <source>Vertical step</source>
+        <translation>Passo vertical</translation>
+    </message>
+    <message>
+        <source>Circular Array</source>
+        <translation>Matriz circular</translation>
+    </message>
+    <message>
+        <source>Items</source>
+        <translation>Itens</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>Ângulo</translation>
+    </message>
+    <message>
+        <source>Commands</source>
+        <translation>Comandos</translation>
+    </message>
+    <message>
+        <source>Type a command…</source>
+        <translation>Digite um comando…</translation>
+    </message>
 </context>
 <context>
     <name>LayersPanel</name>
@@ -233,6 +324,22 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Text</source>
         <translation>Texto</translation>
+    </message>
+    <message>
+        <source>Dimension</source>
+        <translation>Cota</translation>
+    </message>
+    <message>
+        <source>Eyedropper</source>
+        <translation>Conta-gotas</translation>
+    </message>
+    <message>
+        <source>Knife</source>
+        <translation>Faca</translation>
+    </message>
+    <message>
+        <source>Eraser</source>
+        <translation>Borracha</translation>
     </message>
     <message>
         <source>Pan</source>
@@ -345,6 +452,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>De&amp;lete</source>
         <translation>E&amp;xcluir</translation>
+    </message>
+    <message>
+        <source>Command &amp;Palette…</source>
+        <translation>&amp;Paleta de comandos…</translation>
+    </message>
+    <message>
+        <source>Ctrl+K</source>
+        <translation>Ctrl+K</translation>
     </message>
     <message>
         <source>Select &amp;All</source>
@@ -555,6 +670,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>&amp;Idioma</translation>
     </message>
     <message>
+        <source>&amp;Theme</source>
+        <translation>&amp;Tema</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Escuro</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Claro</translation>
+    </message>
+    <message>
         <source>&amp;Help</source>
         <translation>Aj&amp;uda</translation>
     </message>
@@ -581,6 +708,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>LAYERS</source>
         <translation>CAMADAS</translation>
+    </message>
+    <message>
+        <source>STYLES</source>
+        <translation>ESTILOS</translation>
+    </message>
+    <message>
+        <source>&amp;Panels</source>
+        <translation>&amp;Painéis</translation>
     </message>
     <message>
         <source>&amp;Undo %1</source>
@@ -659,12 +794,219 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Espaçamento (mm)</translation>
     </message>
     <message>
+        <source>Restart BorbaDraw to use the new theme.</source>
+        <translation>Reinicie o BorbaDraw para usar o novo tema.</translation>
+    </message>
+    <message>
         <source>Restart BorbaDraw to use the new language.</source>
         <translation>Reinicie o BorbaDraw para usar o novo idioma.</translation>
     </message>
     <message>
         <source>drawing</source>
         <translation>desenho</translation>
+    </message>
+    <message>
+        <source>Import &amp;Image…</source>
+        <translation>Importar &amp;imagem…</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+I</source>
+        <translation>Ctrl+Shift+I</translation>
+    </message>
+    <message>
+        <source>Import &amp;DXF…</source>
+        <translation>Importar &amp;DXF…</translation>
+    </message>
+    <message>
+        <source>Export &amp;More</source>
+        <translation>Exportar &amp;mais</translation>
+    </message>
+    <message>
+        <source>DXF (plotters and lasers)…</source>
+        <translation>DXF (plotters e laser)…</translation>
+    </message>
+    <message>
+        <source>Selection Only…</source>
+        <translation>Somente a seleção…</translation>
+    </message>
+    <message>
+        <source>Each Layer as SVG…</source>
+        <translation>Cada camada em SVG…</translation>
+    </message>
+    <message>
+        <source>&amp;Print PDF…</source>
+        <translation>&amp;Imprimir PDF…</translation>
+    </message>
+    <message>
+        <source>Power&amp;Clip</source>
+        <translation>Power&amp;Clip</translation>
+    </message>
+    <message>
+        <source>Place Inside the Frontmost Object</source>
+        <translation>Colocar dentro do objeto da frente</translation>
+    </message>
+    <message>
+        <source>Extract Contents</source>
+        <translation>Extrair conteúdo</translation>
+    </message>
+    <message>
+        <source>A&amp;rrays</source>
+        <translation>&amp;Matrizes</translation>
+    </message>
+    <message>
+        <source>Grid…</source>
+        <translation>Em grade…</translation>
+    </message>
+    <message>
+        <source>Around a Centre…</source>
+        <translation>Ao redor de um centro…</translation>
+    </message>
+    <message>
+        <source>Outline to Ob&amp;ject</source>
+        <translation>Contorno em ob&amp;jeto</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+Q</source>
+        <translation>Ctrl+Shift+Q</translation>
+    </message>
+    <message>
+        <source>Con&amp;tour…</source>
+        <translation>Con&amp;torno paralelo…</translation>
+    </message>
+    <message>
+        <source>Trace &amp;Bitmap…</source>
+        <translation>Vetorizar &amp;bitmap…</translation>
+    </message>
+    <message>
+        <source>Te&amp;xt</source>
+        <translation>Te&amp;xto</translation>
+    </message>
+    <message>
+        <source>Fit Text to Path</source>
+        <translation>Encaixar texto no caminho</translation>
+    </message>
+    <message>
+        <source>Straighten Text</source>
+        <translation>Endireitar texto</translation>
+    </message>
+    <message>
+        <source>&amp;Page</source>
+        <translation>&amp;Página</translation>
+    </message>
+    <message>
+        <source>&amp;Add Page</source>
+        <translation>&amp;Adicionar página</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Page</source>
+        <translation>&amp;Excluir página</translation>
+    </message>
+    <message>
+        <source>&amp;Rename Page…</source>
+        <translation>&amp;Renomear página…</translation>
+    </message>
+    <message>
+        <source>Rename Page</source>
+        <translation>Renomear página</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>&amp;Next Page</source>
+        <translation>&amp;Próxima página</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+PgDown</source>
+        <translation>Ctrl+Alt+PgDown</translation>
+    </message>
+    <message>
+        <source>&amp;Previous Page</source>
+        <translation>Página &amp;anterior</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+PgUp</source>
+        <translation>Ctrl+Alt+PgUp</translation>
+    </message>
+    <message>
+        <source>Import Image</source>
+        <translation>Importar imagem</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Imagens</translation>
+    </message>
+    <message>
+        <source>Import DXF</source>
+        <translation>Importar DXF</translation>
+    </message>
+    <message>
+        <source>DXF drawing</source>
+        <translation>Desenho DXF</translation>
+    </message>
+    <message>
+        <source>Export DXF</source>
+        <translation>Exportar DXF</translation>
+    </message>
+    <message>
+        <source>Export Selection</source>
+        <translation>Exportar seleção</translation>
+    </message>
+    <message>
+        <source>Export Each Layer</source>
+        <translation>Exportar cada camada</translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n layer(s) to %1</source>
+        <translation>
+            <numerusform>%n camada exportada para %1</numerusform>
+            <numerusform>%n camadas exportadas para %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Print PDF</source>
+        <translation>Imprimir PDF</translation>
+    </message>
+    <message>
+        <source>Select an image to trace.</source>
+        <translation>Selecione uma imagem para vetorizar.</translation>
+    </message>
+    <message>
+        <source>Trace Bitmap</source>
+        <translation>Vetorizar bitmap</translation>
+    </message>
+    <message>
+        <source>Darkness threshold (0–255)</source>
+        <translation>Limite de escuro (0–255)</translation>
+    </message>
+    <message>
+        <source>Nothing dark enough to trace.</source>
+        <translation>Nada escuro o bastante para vetorizar.</translation>
+    </message>
+    <message>
+        <source>Contour</source>
+        <translation>Contorno paralelo</translation>
+    </message>
+    <message>
+        <source>Distance in mm (negative goes inside)</source>
+        <translation>Distância em mm (negativa vai para dentro)</translation>
+    </message>
+    <message>
+        <source>Select a text and the shape it should follow.</source>
+        <translation>Selecione um texto e a forma que ele deve seguir.</translation>
+    </message>
+    <message>
+        <source>The recovery copy could not be written.</source>
+        <translation>Não foi possível gravar a cópia de recuperação.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw closed without saving a drawing. Recover it?</source>
+        <translation>O BorbaDraw fechou sem salvar um desenho. Recuperar?</translation>
+    </message>
+    <message>
+        <source>Drawing recovered; save it to keep it.</source>
+        <translation>Desenho recuperado; salve para mantê-lo.</translation>
     </message>
 </context>
 <context>
@@ -710,6 +1052,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Selecione pelo menos dois objetos para agrupar.</translation>
     </message>
     <message>
+        <source>The page no longer exists.</source>
+        <translation>A página não existe mais.</translation>
+    </message>
+    <message>
+        <source>A drawing needs at least one page.</source>
+        <translation>Um desenho precisa de pelo menos uma página.</translation>
+    </message>
+    <message>
+        <source>The style no longer exists.</source>
+        <translation>O estilo não existe mais.</translation>
+    </message>
+    <message>
         <source>Select an object first.</source>
         <translation>Selecione um objeto antes.</translation>
     </message>
@@ -744,6 +1098,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>A text needs at least one character.</source>
         <translation>Um texto precisa de pelo menos um caractere.</translation>
+    </message>
+    <message>
+        <source>A gradient needs at least two colours in order.</source>
+        <translation>Um degradê precisa de pelo menos duas cores em ordem.</translation>
+    </message>
+    <message>
+        <source>The array would make no copies.</source>
+        <translation>A matriz não faria cópias.</translation>
+    </message>
+    <message>
+        <source>The line does not cross the selection.</source>
+        <translation>A linha não cruza a seleção.</translation>
     </message>
     <message>
         <source>The file could not be read.</source>
@@ -866,6 +1232,42 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Configurar página</translation>
     </message>
     <message>
+        <source>Styles</source>
+        <translation>Estilos</translation>
+    </message>
+    <message>
+        <source>PowerClip</source>
+        <translation>PowerClip</translation>
+    </message>
+    <message>
+        <source>Array</source>
+        <translation>Matriz</translation>
+    </message>
+    <message>
+        <source>Knife</source>
+        <translation>Faca</translation>
+    </message>
+    <message>
+        <source>Erase</source>
+        <translation>Apagar</translation>
+    </message>
+    <message>
+        <source>Outline to Object</source>
+        <translation>Contorno em objeto</translation>
+    </message>
+    <message>
+        <source>Contour</source>
+        <translation>Contorno paralelo</translation>
+    </message>
+    <message>
+        <source>Trace</source>
+        <translation>Vetorizar</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Páginas</translation>
+    </message>
+    <message>
         <source>Midnight Blue</source>
         <translation>Azul meia-noite</translation>
     </message>
@@ -907,6 +1309,29 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
 </context>
 <context>
+    <name>PagesBar</name>
+    <message>
+        <source>New page</source>
+        <translation>Nova página</translation>
+    </message>
+    <message>
+        <source>Delete the page and its objects</source>
+        <translation>Excluir a página e seus objetos</translation>
+    </message>
+    <message>
+        <source>Rename Page</source>
+        <translation>Renomear página</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Página %1</translation>
+    </message>
+</context>
+<context>
     <name>Palette</name>
     <message>
         <source>None</source>
@@ -919,6 +1344,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Fill colour</source>
         <translation>Cor do preenchimento</translation>
+    </message>
+    <message>
+        <source>DOC</source>
+        <translation>DOC</translation>
+    </message>
+    <message>
+        <source>Colours used in this drawing</source>
+        <translation>Cores usadas neste desenho</translation>
     </message>
     <message>
         <source>Left click: fill · Right click: outline</source>
@@ -954,6 +1387,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Group</source>
         <translation>Agrupar</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Imagem</translation>
+    </message>
+    <message>
+        <source>Dimension</source>
+        <translation>Cota</translation>
     </message>
 </context>
 <context>
@@ -1015,6 +1456,86 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Itálico</translation>
     </message>
     <message>
+        <source>Flat colour</source>
+        <translation>Cor sólida</translation>
+    </message>
+    <message>
+        <source>Linear gradient</source>
+        <translation>Degradê linear</translation>
+    </message>
+    <message>
+        <source>Radial gradient</source>
+        <translation>Degradê radial</translation>
+    </message>
+    <message>
+        <source>Gradient colour</source>
+        <translation>Cor do degradê</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Contínuo</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Tracejado</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation>Pontilhado</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation>Traço-ponto</translation>
+    </message>
+    <message>
+        <source>No end</source>
+        <translation>Sem ponta</translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <translation>Seta</translation>
+    </message>
+    <message>
+        <source>Dot</source>
+        <translation>Ponto</translation>
+    </message>
+    <message>
+        <source>Dashes</source>
+        <translation>Traço</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Início</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Fim</translation>
+    </message>
+    <message>
+        <source>Align left</source>
+        <translation>À esquerda</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Centralizado</translation>
+    </message>
+    <message>
+        <source>Align right</source>
+        <translation>À direita</translation>
+    </message>
+    <message>
+        <source>Align</source>
+        <translation>Alinhar</translation>
+    </message>
+    <message>
+        <source>Letters</source>
+        <translation>Letras</translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation>Linhas</translation>
+    </message>
+    <message>
         <source>Page</source>
         <translation>Página</translation>
     </message>
@@ -1028,7 +1549,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message numerus="yes">
         <source>%n objects</source>
-        <translation><numerusform>%n objeto</numerusform><numerusform>%n objetos</numerusform></translation>
+        <translation>
+            <numerusform>%n objeto</numerusform>
+            <numerusform>%n objetos</numerusform>
+        </translation>
     </message>
     <message>
         <source>Outline colour</source>
@@ -1044,6 +1568,33 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Drag out of the ruler to add a guide</source>
         <translation>Arraste para fora da régua para criar uma guia</translation>
+    </message>
+</context>
+<context>
+    <name>StylesPanel</name>
+    <message>
+        <source>Save</source>
+        <translation>Salvar</translation>
+    </message>
+    <message>
+        <source>Save the paint of the selected object as a style</source>
+        <translation>Salvar a pintura do objeto selecionado como estilo</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>Delete the style</source>
+        <translation>Excluir o estilo</translation>
+    </message>
+    <message>
+        <source>Save Style</source>
+        <translation>Salvar estilo</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
     </message>
 </context>
 <context>
@@ -1085,12 +1636,60 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Uma curva precisa de pelo menos dois nós.</translation>
     </message>
     <message>
-        <source>Shape: drag nodes and Bézier handles, Shift adds nodes to the selection, Delete removes them. Click another curve to edit it.</source>
-        <translation>Forma: arraste nós e alças Bézier, Shift adiciona nós à seleção, Delete os remove. Clique em outra curva para editá-la.</translation>
+        <source>Shape: drag nodes and handles (Alt breaks a smooth node), Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
+        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
+    </message>
+    <message>
+        <source>Select nodes first; double click a curve to add one.</source>
+        <translation>Selecione nós antes; clique duplo numa curva adiciona um.</translation>
+    </message>
+    <message>
+        <source>To Line</source>
+        <translation>Em linha</translation>
+    </message>
+    <message>
+        <source>To Curve</source>
+        <translation>Em curva</translation>
+    </message>
+    <message>
+        <source>Cusp</source>
+        <translation>Canto</translation>
+    </message>
+    <message>
+        <source>Smooth</source>
+        <translation>Suave</translation>
+    </message>
+    <message>
+        <source>Symmetric</source>
+        <translation>Simétrico</translation>
+    </message>
+    <message>
+        <source>Delete Nodes</source>
+        <translation>Excluir nós</translation>
     </message>
     <message>
         <source>Pick: click to select, Shift adds. Drag to move, handles scale (Shift: free) and rotate (Shift: 15°). Drag on empty space selects an area: to the right encloses, to the left touches.</source>
         <translation>Seleção: clique para selecionar, Shift adiciona. Arraste para mover; as alças escalam (Shift: livre) e giram (Shift: 15°). Arrastar no vazio seleciona uma área: para a direita envolve, para a esquerda toca.</translation>
+    </message>
+    <message>
+        <source>Dimension: drag between two points to measure them. Shift keeps 15° steps.</source>
+        <translation>Cota: arraste entre dois pontos para medi-los. Shift mantém passos de 15°.</translation>
+    </message>
+    <message>
+        <source>New objects will use the picked style.</source>
+        <translation>Novos objetos usarão o estilo capturado.</translation>
+    </message>
+    <message>
+        <source>Eyedropper: click an object to copy its fill and outline to the selection (or to new objects when nothing is selected).</source>
+        <translation>Conta-gotas: clique num objeto para copiar preenchimento e contorno para a seleção (ou para novos objetos quando nada está selecionado).</translation>
+    </message>
+    <message>
+        <source>Knife: drag a line across shapes to cut them in two. Shift keeps 15° steps.</source>
+        <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Shift mantém passos de 15°.</translation>
+    </message>
+    <message>
+        <source>Eraser: drag over shapes to rub out what the pen covers.</source>
+        <translation>Borracha: arraste sobre as formas para apagar o que a ponta cobre.</translation>
     </message>
 </context>
 <context>
@@ -1098,6 +1697,13 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>About BorbaDraw</source>
         <translation>Sobre o BorbaDraw</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::Canvas</name>
+    <message>
+        <source>Type the text; Ctrl+Enter or a click outside finishes, Esc cancels.</source>
+        <translation>Digite o texto; Ctrl+Enter ou um clique fora conclui, Esc cancela.</translation>
     </message>
 </context>
 <context>
@@ -1238,6 +1844,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>E&amp;xcluir</translation>
     </message>
     <message>
+        <source>Command &amp;Palette…</source>
+        <translation>&amp;Paleta de comandos…</translation>
+    </message>
+    <message>
+        <source>Ctrl+K</source>
+        <translation>Ctrl+K</translation>
+    </message>
+    <message>
         <source>Select &amp;All</source>
         <translation>Selecionar &amp;tudo</translation>
     </message>
@@ -1446,6 +2060,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>&amp;Idioma</translation>
     </message>
     <message>
+        <source>&amp;Theme</source>
+        <translation>&amp;Tema</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Escuro</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Claro</translation>
+    </message>
+    <message>
         <source>&amp;Help</source>
         <translation>Aj&amp;uda</translation>
     </message>
@@ -1472,6 +2098,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>LAYERS</source>
         <translation>CAMADAS</translation>
+    </message>
+    <message>
+        <source>STYLES</source>
+        <translation>ESTILOS</translation>
+    </message>
+    <message>
+        <source>&amp;Panels</source>
+        <translation>&amp;Painéis</translation>
     </message>
     <message>
         <source>&amp;Undo %1</source>
@@ -1550,12 +2184,242 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Espaçamento (mm)</translation>
     </message>
     <message>
+        <source>Restart BorbaDraw to use the new theme.</source>
+        <translation>Reinicie o BorbaDraw para usar o novo tema.</translation>
+    </message>
+    <message>
         <source>Restart BorbaDraw to use the new language.</source>
         <translation>Reinicie o BorbaDraw para usar o novo idioma.</translation>
     </message>
     <message>
         <source>drawing</source>
         <translation>desenho</translation>
+    </message>
+    <message>
+        <source>Import &amp;Image…</source>
+        <translation>Importar &amp;imagem…</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+I</source>
+        <translation>Ctrl+Shift+I</translation>
+    </message>
+    <message>
+        <source>Import &amp;DXF…</source>
+        <translation>Importar &amp;DXF…</translation>
+    </message>
+    <message>
+        <source>Export &amp;More</source>
+        <translation>Exportar &amp;mais</translation>
+    </message>
+    <message>
+        <source>DXF (plotters and lasers)…</source>
+        <translation>DXF (plotters e laser)…</translation>
+    </message>
+    <message>
+        <source>Selection Only…</source>
+        <translation>Somente a seleção…</translation>
+    </message>
+    <message>
+        <source>Each Layer as SVG…</source>
+        <translation>Cada camada em SVG…</translation>
+    </message>
+    <message>
+        <source>&amp;Print PDF…</source>
+        <translation>&amp;Imprimir PDF…</translation>
+    </message>
+    <message>
+        <source>Power&amp;Clip</source>
+        <translation>Power&amp;Clip</translation>
+    </message>
+    <message>
+        <source>Place Inside the Frontmost Object</source>
+        <translation>Colocar dentro do objeto da frente</translation>
+    </message>
+    <message>
+        <source>Extract Contents</source>
+        <translation>Extrair conteúdo</translation>
+    </message>
+    <message>
+        <source>A&amp;rrays</source>
+        <translation>&amp;Matrizes</translation>
+    </message>
+    <message>
+        <source>Grid…</source>
+        <translation>Em grade…</translation>
+    </message>
+    <message>
+        <source>Around a Centre…</source>
+        <translation>Ao redor de um centro…</translation>
+    </message>
+    <message>
+        <source>Outline to Ob&amp;ject</source>
+        <translation>Contorno em ob&amp;jeto</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+Q</source>
+        <translation>Ctrl+Shift+Q</translation>
+    </message>
+    <message>
+        <source>Con&amp;tour…</source>
+        <translation>Con&amp;torno paralelo…</translation>
+    </message>
+    <message>
+        <source>Trace &amp;Bitmap…</source>
+        <translation>Vetorizar &amp;bitmap…</translation>
+    </message>
+    <message>
+        <source>Te&amp;xt</source>
+        <translation>Te&amp;xto</translation>
+    </message>
+    <message>
+        <source>Fit Text to Path</source>
+        <translation>Encaixar texto no caminho</translation>
+    </message>
+    <message>
+        <source>Straighten Text</source>
+        <translation>Endireitar texto</translation>
+    </message>
+    <message>
+        <source>&amp;Page</source>
+        <translation>&amp;Página</translation>
+    </message>
+    <message>
+        <source>&amp;Add Page</source>
+        <translation>&amp;Adicionar página</translation>
+    </message>
+    <message>
+        <source>&amp;Delete Page</source>
+        <translation>&amp;Excluir página</translation>
+    </message>
+    <message>
+        <source>&amp;Rename Page…</source>
+        <translation>&amp;Renomear página…</translation>
+    </message>
+    <message>
+        <source>Rename Page</source>
+        <translation>Renomear página</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>&amp;Next Page</source>
+        <translation>&amp;Próxima página</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+PgDown</source>
+        <translation>Ctrl+Alt+PgDown</translation>
+    </message>
+    <message>
+        <source>&amp;Previous Page</source>
+        <translation>Página &amp;anterior</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+PgUp</source>
+        <translation>Ctrl+Alt+PgUp</translation>
+    </message>
+    <message>
+        <source>Import Image</source>
+        <translation>Importar imagem</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Imagens</translation>
+    </message>
+    <message>
+        <source>Import DXF</source>
+        <translation>Importar DXF</translation>
+    </message>
+    <message>
+        <source>DXF drawing</source>
+        <translation>Desenho DXF</translation>
+    </message>
+    <message>
+        <source>Export DXF</source>
+        <translation>Exportar DXF</translation>
+    </message>
+    <message>
+        <source>Export Selection</source>
+        <translation>Exportar seleção</translation>
+    </message>
+    <message>
+        <source>Export Each Layer</source>
+        <translation>Exportar cada camada</translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n layer(s) to %1</source>
+        <translation>
+            <numerusform>%n camada exportada para %1</numerusform>
+            <numerusform>%n camadas exportadas para %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Print PDF</source>
+        <translation>Imprimir PDF</translation>
+    </message>
+    <message>
+        <source>Select an image to trace.</source>
+        <translation>Selecione uma imagem para vetorizar.</translation>
+    </message>
+    <message>
+        <source>Trace Bitmap</source>
+        <translation>Vetorizar bitmap</translation>
+    </message>
+    <message>
+        <source>Darkness threshold (0–255)</source>
+        <translation>Limite de escuro (0–255)</translation>
+    </message>
+    <message>
+        <source>Nothing dark enough to trace.</source>
+        <translation>Nada escuro o bastante para vetorizar.</translation>
+    </message>
+    <message>
+        <source>Contour</source>
+        <translation>Contorno paralelo</translation>
+    </message>
+    <message>
+        <source>Distance in mm (negative goes inside)</source>
+        <translation>Distância em mm (negativa vai para dentro)</translation>
+    </message>
+    <message>
+        <source>Select a text and the shape it should follow.</source>
+        <translation>Selecione um texto e a forma que ele deve seguir.</translation>
+    </message>
+    <message>
+        <source>The recovery copy could not be written.</source>
+        <translation>Não foi possível gravar a cópia de recuperação.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw closed without saving a drawing. Recover it?</source>
+        <translation>O BorbaDraw fechou sem salvar um desenho. Recuperar?</translation>
+    </message>
+    <message>
+        <source>Drawing recovered; save it to keep it.</source>
+        <translation>Desenho recuperado; salve para mantê-lo.</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::PagesBar</name>
+    <message>
+        <source>New page</source>
+        <translation>Nova página</translation>
+    </message>
+    <message>
+        <source>Delete the page and its objects</source>
+        <translation>Excluir a página e seus objetos</translation>
+    </message>
+    <message>
+        <source>Rename Page</source>
+        <translation>Renomear página</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Página %1</translation>
     </message>
 </context>
 <context>
@@ -1617,6 +2481,86 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Itálico</translation>
     </message>
     <message>
+        <source>Flat colour</source>
+        <translation>Cor sólida</translation>
+    </message>
+    <message>
+        <source>Linear gradient</source>
+        <translation>Degradê linear</translation>
+    </message>
+    <message>
+        <source>Radial gradient</source>
+        <translation>Degradê radial</translation>
+    </message>
+    <message>
+        <source>Gradient colour</source>
+        <translation>Cor do degradê</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Contínuo</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Tracejado</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation>Pontilhado</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation>Traço-ponto</translation>
+    </message>
+    <message>
+        <source>No end</source>
+        <translation>Sem ponta</translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <translation>Seta</translation>
+    </message>
+    <message>
+        <source>Dot</source>
+        <translation>Ponto</translation>
+    </message>
+    <message>
+        <source>Dashes</source>
+        <translation>Traço</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Início</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>Fim</translation>
+    </message>
+    <message>
+        <source>Align left</source>
+        <translation>À esquerda</translation>
+    </message>
+    <message>
+        <source>Centre</source>
+        <translation>Centralizado</translation>
+    </message>
+    <message>
+        <source>Align right</source>
+        <translation>À direita</translation>
+    </message>
+    <message>
+        <source>Align</source>
+        <translation>Alinhar</translation>
+    </message>
+    <message>
+        <source>Letters</source>
+        <translation>Letras</translation>
+    </message>
+    <message>
+        <source>Lines</source>
+        <translation>Linhas</translation>
+    </message>
+    <message>
         <source>Page</source>
         <translation>Página</translation>
     </message>
@@ -1630,7 +2574,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message numerus="yes">
         <source>%n objects</source>
-        <translation><numerusform>%n objeto</numerusform><numerusform>%n objetos</numerusform></translation>
+        <translation>
+            <numerusform>%n objeto</numerusform>
+            <numerusform>%n objetos</numerusform>
+        </translation>
     </message>
     <message>
         <source>Outline colour</source>
@@ -1639,6 +2586,33 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Fill colour</source>
         <translation>Cor do preenchimento</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::StylesPanel</name>
+    <message>
+        <source>Save</source>
+        <translation>Salvar</translation>
+    </message>
+    <message>
+        <source>Save the paint of the selected object as a style</source>
+        <translation>Salvar a pintura do objeto selecionado como estilo</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>Delete the style</source>
+        <translation>Excluir o estilo</translation>
+    </message>
+    <message>
+        <source>Save Style</source>
+        <translation>Salvar estilo</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nome</translation>
     </message>
 </context>
 <context>

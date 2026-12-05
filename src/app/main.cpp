@@ -11,7 +11,6 @@ namespace {
 
 constexpr auto ORGANIZATION = "BORBA";
 constexpr auto APPLICATION = "BorbaDraw";
-constexpr auto VERSION = "1.0.0";
 constexpr auto TRANSLATIONS_RESOURCE = ":/i18n";
 constexpr auto APPLICATION_TRANSLATION = "borbadraw_";
 constexpr auto QT_TRANSLATION = "qtbase_";
@@ -37,11 +36,11 @@ int main(int argc, char** argv) {
     QApplication application{argc, argv};
     QApplication::setOrganizationName(QString::fromLatin1(ORGANIZATION));
     QApplication::setApplicationName(QString::fromLatin1(APPLICATION));
-    QApplication::setApplicationVersion(QString::fromLatin1(VERSION));
+    QApplication::setApplicationVersion(QString::fromLatin1(BORBADRAW_VERSION));
     QTranslator own;
     QTranslator qt;
     install_translations(own, qt);
-    borba::draw::ui::theme::install(application);
+    borba::draw::ui::theme::install(application, borba::draw::ui::saved_theme());
 
     borba::draw::ui::MainWindow window;
     const QStringList arguments = QApplication::arguments();

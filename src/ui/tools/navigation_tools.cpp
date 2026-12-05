@@ -56,6 +56,14 @@ std::unique_ptr<Tool> make_tool(ToolKind kind, ToolHost& host) {
         return std::make_unique<PencilTool>(host);
     case ToolKind::Text:
         return std::make_unique<TextTool>(host);
+    case ToolKind::Dimension:
+        return std::make_unique<DimensionTool>(host);
+    case ToolKind::Eyedropper:
+        return std::make_unique<EyedropperTool>(host);
+    case ToolKind::Knife:
+        return std::make_unique<KnifeTool>(host);
+    case ToolKind::Eraser:
+        return std::make_unique<EraserTool>(host);
     case ToolKind::Pan:
         return std::make_unique<PanTool>(host);
     case ToolKind::Zoom:

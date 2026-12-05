@@ -4,6 +4,8 @@ file(GLOB BORBA_UI_HEADERS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/include/borba/
 
 qt_add_library(borba_draw_ui STATIC ${BORBA_UI_SOURCES} ${BORBA_UI_HEADERS})
 target_include_directories(borba_draw_ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+# One version for the window, the About box and the packages: the project's.
+target_compile_definitions(borba_draw_ui PUBLIC BORBADRAW_VERSION="${PROJECT_VERSION}")
 target_link_libraries(borba_draw_ui
     PRIVATE borba_warnings
     PUBLIC borba_draw_application borba_draw_infra Qt6::Widgets)

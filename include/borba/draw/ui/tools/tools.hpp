@@ -79,6 +79,7 @@ public:
     using Tool::Tool;
 
     void press(const PointerEvent& event) override;
+    void double_click(const PointerEvent& event) override;
     void move(const PointerEvent& event) override;
     void release(const PointerEvent& event) override;
     bool key(const QKeyEvent& event) override;
@@ -95,6 +96,9 @@ private:
 
     [[nodiscard]] std::optional<Target> target() const;
     void preview_path(const domain::Path& path);
+    void show_node_menu();
+    void apply_to_selected(
+        const std::function<std::optional<domain::Path>(domain::Path, domain::NodeRef)>& change);
 
     std::optional<domain::NodeRef> dragged_node_;
     std::optional<domain::HandleRef> dragged_handle_;
@@ -197,6 +201,71 @@ public:
     void press(const PointerEvent& event) override;
     [[nodiscard]] QString hint() const override;
     [[nodiscard]] Qt::CursorShape cursor() const override;
+};
+
+/// Measures a distance with a dimension line and its length label.
+class DimensionTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    void paint(QPainter& painter) const override;
+    void cancel() override;
+    [[nodiscard]] QString hint() const override;
+
+private:
+    [[nodiscard]] std::optional<domain::Shape> draft() const;
+
+    std::optional<domain::Point> start_;
+    domain::Point current_;
+};
+
+/// Copies the paint of a clicked shape onto the selection, or onto new shapes.
+class EyedropperTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+};
+
+/// Cuts shapes in two along a dragged line.
+class KnifeTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    void paint(QPainter& painter) const override;
+    void cancel() override;
+    [[nodiscard]] QString hint() const override;
+
+private:
+    std::optional<domain::Point> start_;
+    domain::Point current_;
+};
+
+/// Erases the area swept by a round pen from shapes.
+class EraserTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    void paint(QPainter& painter) const override;
+    void cancel() override;
+    [[nodiscard]] QString hint() const override;
+
+private:
+    [[nodiscard]] double width() const;
+
+    std::vector<domain::Point> points_;
+    QPointF hover_;
 };
 
 /// Moves the view.

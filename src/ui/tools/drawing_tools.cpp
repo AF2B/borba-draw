@@ -220,6 +220,8 @@ std::optional<domain::Shape> BoxShapeTool::draft() const {
     case domain::ShapeKind::Path:
     case domain::ShapeKind::Text:
     case domain::ShapeKind::Group:
+    case domain::ShapeKind::Image:
+    case domain::ShapeKind::Dimension:
         return std::nullopt;
     }
     return shape;
@@ -489,31 +491,14 @@ void TextTool::press(const PointerEvent& event) {
     if (event.button != Qt::LeftButton) {
         return;
     }
-    auto& controller = host().controller();
-    const auto hit = controller.document().shape_at(event.document, host().pick_tolerance());
-    const auto found = hit ? controller.document().find(*hit) : std::nullopt;
-    if (hit && found) {
-        const domain::Shape& shape = found->get();
-        if (const auto* text = std::get_if<domain::TextGeometry>(&shape.geometry)) {
-            const auto entry = host().ask_text({QString::fromStdString(text->content), text->font});
-            if (entry) {
-                controller.apply(
-                    controller.editor().set_text(*hit, entry->content.toStdString(), entry->font));
-            }
-            return;
-        }
-    }
-    const auto entry = host().ask_text({{}, controller.defaults().font});
-    if (!entry || entry->content.isEmpty()) {
+    const auto& document = host().controller().document();
+    const auto hit = document.shape_at(event.document, host().pick_tolerance());
+    const auto found = hit ? document.find(*hit) : std::nullopt;
+    if (hit && found && domain::kind_of(found->get().geometry) == domain::ShapeKind::Text) {
+        host().edit_text(hit, event.document);
         return;
     }
-    controller.defaults().font = entry->font;
-    domain::Shape shape;
-    shape.geometry = domain::TextGeometry{
-        host().snapped(event.document, no_ids()), entry->content.toStdString(), entry->font, {}};
-    shape.style.fill = controller.defaults().style.fill.value_or(domain::brand::BLACK);
-    shape.style.stroke.reset();
-    controller.apply(controller.editor().add(std::move(shape)));
+    host().edit_text(std::nullopt, host().snapped(event.document, no_ids()));
 }
 
 QString TextTool::hint() const {

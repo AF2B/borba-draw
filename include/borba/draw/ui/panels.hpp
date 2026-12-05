@@ -5,6 +5,8 @@
 #include "borba/draw/ui/document_controller.hpp"
 
 class QCheckBox;
+class QComboBox;
+class QVBoxLayout;
 class QDoubleSpinBox;
 class QFontComboBox;
 class QLabel;
@@ -12,6 +14,7 @@ class QListWidget;
 class QPushButton;
 class QSpinBox;
 class QStackedWidget;
+class QTabBar;
 
 namespace borba::draw::ui {
 
@@ -32,6 +35,13 @@ private:
     void apply_geometry();
     void apply_page();
     void pick_color(bool outline);
+    void build_gradient_row(QWidget* page, QVBoxLayout* layout);
+    void build_stroke_options(QWidget* page, QVBoxLayout* layout);
+    void build_text_layout(QVBoxLayout* layout);
+    void apply_gradient();
+    void apply_markers();
+    void apply_text_layout();
+    void refresh_paint(const domain::Shape& front);
 
     DocumentController& controller_;
     QStackedWidget* pages_ = nullptr;
@@ -55,6 +65,18 @@ private:
     QCheckBox* bold_ = nullptr;
     QCheckBox* italic_ = nullptr;
     QLabel* summary_ = nullptr;
+    QComboBox* gradient_kind_ = nullptr;
+    QPushButton* gradient_from_ = nullptr;
+    QPushButton* gradient_to_ = nullptr;
+    QDoubleSpinBox* gradient_angle_ = nullptr;
+    domain::Color gradient_from_color_ = domain::brand::MIDNIGHT;
+    domain::Color gradient_to_color_ = domain::brand::ELECTRIC_BLUE;
+    QComboBox* dash_ = nullptr;
+    QComboBox* start_marker_ = nullptr;
+    QComboBox* end_marker_ = nullptr;
+    QComboBox* alignment_ = nullptr;
+    QDoubleSpinBox* letter_spacing_ = nullptr;
+    QDoubleSpinBox* line_spacing_ = nullptr;
     QDoubleSpinBox* page_width_ = nullptr;
     QDoubleSpinBox* page_height_ = nullptr;
 };
@@ -75,6 +97,44 @@ private:
     DocumentController& controller_;
     QListWidget* list_ = nullptr;
     QPushButton* lock_ = nullptr;
+    bool refreshing_ = false;
+};
+
+/// Saved styles: save the selection's paint under a name, apply it to other shapes.
+class StylesPanel final : public QWidget {
+    Q_OBJECT
+
+public:
+    /// @param controller the document edited, outliving the panel
+    /// @param parent the owning widget
+    explicit StylesPanel(DocumentController& controller, QWidget* parent = nullptr);
+
+private:
+    void refresh();
+
+    DocumentController& controller_;
+    QListWidget* list_ = nullptr;
+};
+
+/// The pages of the document as tabs under the canvas.
+class PagesBar final : public QWidget {
+    Q_OBJECT
+
+public:
+    /// @param controller the document edited, outliving the bar
+    /// @param parent the owning widget
+    explicit PagesBar(DocumentController& controller, QWidget* parent = nullptr);
+
+    /// Name shown for a page: its own, or "Page N" when it has none.
+    /// @param sheet the page
+    /// @param index its position, from 0
+    static QString title_of(const domain::Sheet& sheet, std::size_t index);
+
+private:
+    void refresh();
+
+    DocumentController& controller_;
+    QTabBar* tabs_ = nullptr;
     bool refreshing_ = false;
 };
 

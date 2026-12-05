@@ -272,15 +272,9 @@ void SelectTool::double_click(const PointerEvent& event) {
     }
     const domain::Shape& shape = found->get();
     switch (domain::kind_of(shape.geometry)) {
-    case domain::ShapeKind::Text: {
-        const auto& text = std::get<domain::TextGeometry>(shape.geometry);
-        const auto entry = host().ask_text({QString::fromStdString(text.content), text.font});
-        if (entry) {
-            controller.apply(
-                controller.editor().set_text(*hit, entry->content.toStdString(), entry->font));
-        }
+    case domain::ShapeKind::Text:
+        host().edit_text(hit, event.document);
         return;
-    }
     case domain::ShapeKind::Path:
         controller.editor().select({*hit});
         host().activate_tool(ToolKind::Node);
@@ -289,6 +283,8 @@ void SelectTool::double_click(const PointerEvent& event) {
     case domain::ShapeKind::Ellipse:
     case domain::ShapeKind::Polygon:
     case domain::ShapeKind::Group:
+    case domain::ShapeKind::Image:
+    case domain::ShapeKind::Dimension:
         return;
     }
 }

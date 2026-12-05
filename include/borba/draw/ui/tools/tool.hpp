@@ -5,8 +5,10 @@
 #include <QPointF>
 #include <QString>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
+#include <vector>
 
 #include "borba/draw/domain/document.hpp"
 #include "borba/draw/ui/document_controller.hpp"
@@ -25,6 +27,10 @@ enum class ToolKind : std::uint8_t {
     Pen,
     Pencil,
     Text,
+    Dimension,
+    Eyedropper,
+    Knife,
+    Eraser,
     Pan,
     Zoom,
 };
@@ -40,6 +46,10 @@ inline constexpr std::array ALL_TOOLS{
     ToolKind::Pen,
     ToolKind::Pencil,
     ToolKind::Text,
+    ToolKind::Dimension,
+    ToolKind::Eyedropper,
+    ToolKind::Knife,
+    ToolKind::Eraser,
     ToolKind::Pan,
     ToolKind::Zoom,
 };
@@ -51,6 +61,12 @@ struct PointerEvent {
     Qt::MouseButton button = Qt::NoButton;
     Qt::MouseButtons buttons = Qt::NoButton;
     Qt::KeyboardModifiers modifiers = Qt::NoModifier;
+};
+
+/// An entry of a context menu shown by a tool.
+struct MenuEntry {
+    QString text;
+    std::function<void()> action;
 };
 
 /// What a text dialog returns.
@@ -123,6 +139,15 @@ public:
 
     /// @param area the document area brought into view
     virtual void zoom_to(const domain::Rect& area) = 0;
+
+    /// Shows a context menu at the mouse.
+    /// @param entries the commands offered
+    virtual void popup(std::vector<MenuEntry> entries) = 0;
+
+    /// Starts typing a text directly on the canvas.
+    /// @param existing the text edited, or nothing for a new text
+    /// @param origin where a new text starts, in page millimetres
+    virtual void edit_text(std::optional<domain::ShapeId> existing, domain::Point origin) = 0;
 };
 
 /// A tool: turns pointer and keyboard events into commands.

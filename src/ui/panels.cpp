@@ -2,17 +2,21 @@
 
 #include <QCheckBox>
 #include <QColorDialog>
+#include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFontComboBox>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QTabBar>
 #include <QVBoxLayout>
 #include <array>
 #include <cmath>
@@ -37,6 +41,18 @@ constexpr auto ROLE = "role";
 constexpr auto SECTION_ROLE = "section";
 constexpr auto FIELD_ROLE = "field";
 constexpr int LAYER_ID_ROLE = Qt::UserRole;
+/// Rows of the fill type list.
+constexpr int FLAT_FILL_INDEX = 0;
+constexpr int LINEAR_FILL_INDEX = 1;
+constexpr int RADIAL_FILL_INDEX = 2;
+/// Letter spacing limits, in percent, and line spacing limits, as a factor.
+constexpr double MIN_LETTER_SPACING = 50.0;
+constexpr double MAX_LETTER_SPACING = 400.0;
+constexpr double MIN_LINE_SPACING = 0.5;
+constexpr double MAX_LINE_SPACING = 5.0;
+constexpr double LINE_SPACING_STEP = 0.1;
+constexpr int STYLE_CHIP_PX = 14;
+constexpr int FIRST_LAYER_NUMBER = 1;
 
 QLabel* section(const QString& title, QWidget* parent) {
     auto* label = new QLabel{title.toUpper(), parent};
@@ -92,6 +108,10 @@ QString kind_name(domain::ShapeKind kind) {
         return QCoreApplication::translate("Panels", "Text");
     case domain::ShapeKind::Group:
         return QCoreApplication::translate("Panels", "Group");
+    case domain::ShapeKind::Image:
+        return QCoreApplication::translate("Panels", "Image");
+    case domain::ShapeKind::Dimension:
+        return QCoreApplication::translate("Panels", "Dimension");
     }
     return {};
 }
@@ -175,6 +195,7 @@ QWidget* PropertiesPanel::build_object_page() {
     connect(no_fill, &QPushButton::clicked, this, [this] {
         controller_.apply(controller_.editor().set_fill(std::nullopt));
     });
+    build_gradient_row(page, layout);
 
     layout->addWidget(section(tr("Outline"), page));
     auto* stroke_row = new QHBoxLayout;
@@ -194,6 +215,7 @@ QWidget* PropertiesPanel::build_object_page() {
     opacity_->setKeyboardTracking(false);
     width_form->addRow(field(tr("Opacity"), page), opacity_);
     layout->addLayout(width_form);
+    build_stroke_options(page, layout);
     connect(stroke_, &QPushButton::clicked, this, [this] { pick_color(true); });
     connect(no_stroke, &QPushButton::clicked, this, [this] {
         controller_.apply(controller_.editor().set_stroke_color(std::nullopt));
@@ -251,6 +273,7 @@ QWidget* PropertiesPanel::build_object_page() {
     flags->addWidget(italic_);
     text_layout->addWidget(font_family_);
     text_layout->addLayout(flags);
+    build_text_layout(text_layout);
     layout->addWidget(text_box_);
     const auto apply_font = [this] {
         auto& editor = controller_.editor();
@@ -277,6 +300,157 @@ QWidget* PropertiesPanel::build_object_page() {
     connect(bold_, &QCheckBox::toggled, this, apply_font);
     connect(italic_, &QCheckBox::toggled, this, apply_font);
     return page;
+}
+
+void PropertiesPanel::build_gradient_row(QWidget* page, QVBoxLayout* layout) {
+    gradient_kind_ = new QComboBox{page};
+    gradient_kind_->addItems({tr("Flat colour"), tr("Linear gradient"), tr("Radial gradient")});
+    gradient_from_ = new QPushButton{page};
+    gradient_to_ = new QPushButton{page};
+    show_color(gradient_from_, gradient_from_color_);
+    show_color(gradient_to_, gradient_to_color_);
+    gradient_angle_ = new QDoubleSpinBox{page};
+    gradient_angle_->setRange(-MAX_ROTATION_DEGREES, MAX_ROTATION_DEGREES);
+    gradient_angle_->setSuffix(QStringLiteral("°"));
+    gradient_angle_->setKeyboardTracking(false);
+    auto* colors = new QHBoxLayout;
+    colors->addWidget(gradient_from_);
+    colors->addWidget(gradient_to_);
+    colors->addWidget(gradient_angle_);
+    layout->addWidget(gradient_kind_);
+    layout->addLayout(colors);
+    const auto pick = [this](domain::Color& target, QPushButton* button) {
+        const QColor picked = QColorDialog::getColor(
+            theme::qt(target), this, tr("Gradient colour"), QColorDialog::ShowAlphaChannel);
+        if (!picked.isValid()) {
+            return;
+        }
+        target = domain::Color::rgba(
+            static_cast<std::uint8_t>(picked.red()),
+            static_cast<std::uint8_t>(picked.green()),
+            static_cast<std::uint8_t>(picked.blue()),
+            static_cast<std::uint8_t>(picked.alpha()));
+        show_color(button, target);
+        apply_gradient();
+    };
+    connect(gradient_from_, &QPushButton::clicked, this, [this, pick] {
+        pick(gradient_from_color_, gradient_from_);
+    });
+    connect(gradient_to_, &QPushButton::clicked, this, [this, pick] {
+        pick(gradient_to_color_, gradient_to_);
+    });
+    connect(gradient_kind_, &QComboBox::activated, this, [this] { apply_gradient(); });
+    connect(gradient_angle_, &QDoubleSpinBox::valueChanged, this, [this] { apply_gradient(); });
+}
+
+void PropertiesPanel::build_stroke_options(QWidget* page, QVBoxLayout* layout) {
+    dash_ = new QComboBox{page};
+    dash_->addItems({tr("Solid"), tr("Dashed"), tr("Dotted"), tr("Dash-dot")});
+    start_marker_ = new QComboBox{page};
+    end_marker_ = new QComboBox{page};
+    for (QComboBox* marker : {start_marker_, end_marker_}) {
+        marker->addItems({tr("No end"), tr("Arrow"), tr("Dot")});
+    }
+    auto* form = new QFormLayout;
+    form->addRow(field(tr("Dashes"), page), dash_);
+    form->addRow(field(tr("Start"), page), start_marker_);
+    form->addRow(field(tr("End"), page), end_marker_);
+    layout->addLayout(form);
+    connect(dash_, &QComboBox::activated, this, [this](int index) {
+        controller_.apply(
+            controller_.editor().set_stroke_dash(static_cast<domain::DashStyle>(index)));
+    });
+    connect(start_marker_, &QComboBox::activated, this, [this] { apply_markers(); });
+    connect(end_marker_, &QComboBox::activated, this, [this] { apply_markers(); });
+}
+
+void PropertiesPanel::build_text_layout(QVBoxLayout* layout) {
+    alignment_ = new QComboBox{text_box_};
+    alignment_->addItems({tr("Align left"), tr("Centre"), tr("Align right")});
+    letter_spacing_ = new QDoubleSpinBox{text_box_};
+    letter_spacing_->setRange(MIN_LETTER_SPACING, MAX_LETTER_SPACING);
+    letter_spacing_->setSuffix(QStringLiteral(" %"));
+    letter_spacing_->setKeyboardTracking(false);
+    line_spacing_ = new QDoubleSpinBox{text_box_};
+    line_spacing_->setRange(MIN_LINE_SPACING, MAX_LINE_SPACING);
+    line_spacing_->setSingleStep(LINE_SPACING_STEP);
+    line_spacing_->setSuffix(QStringLiteral(" ×"));
+    line_spacing_->setKeyboardTracking(false);
+    auto* form = new QFormLayout;
+    form->addRow(field(tr("Align"), text_box_), alignment_);
+    form->addRow(field(tr("Letters"), text_box_), letter_spacing_);
+    form->addRow(field(tr("Lines"), text_box_), line_spacing_);
+    layout->addLayout(form);
+    connect(alignment_, &QComboBox::activated, this, [this] { apply_text_layout(); });
+    connect(letter_spacing_, &QDoubleSpinBox::valueChanged, this, [this] { apply_text_layout(); });
+    connect(line_spacing_, &QDoubleSpinBox::valueChanged, this, [this] { apply_text_layout(); });
+}
+
+void PropertiesPanel::apply_gradient() {
+    const int kind = gradient_kind_->currentIndex();
+    if (kind == FLAT_FILL_INDEX) {
+        controller_.apply(controller_.editor().set_fill(gradient_from_color_));
+        return;
+    }
+    domain::Gradient gradient;
+    gradient.stops = {{0.0, gradient_from_color_}, {1.0, gradient_to_color_}};
+    const domain::Point center{domain::HALFWAY, domain::HALFWAY};
+    if (kind == LINEAR_FILL_INDEX) {
+        const double angle = domain::Angle::from_degrees(gradient_angle_->value()).radians;
+        const domain::Vector half{
+            std::cos(angle) * domain::HALFWAY, std::sin(angle) * domain::HALFWAY};
+        gradient.kind = domain::GradientKind::Linear;
+        gradient.start = center - half;
+        gradient.end = center + half;
+    } else {
+        gradient.kind = domain::GradientKind::Radial;
+        gradient.start = center;
+        gradient.end = {1.0, domain::HALFWAY};
+    }
+    controller_.apply(controller_.editor().set_fill_gradient(gradient));
+}
+
+void PropertiesPanel::apply_markers() {
+    controller_.apply(controller_.editor().set_markers(
+        static_cast<domain::Marker>(start_marker_->currentIndex()),
+        static_cast<domain::Marker>(end_marker_->currentIndex())));
+}
+
+void PropertiesPanel::apply_text_layout() {
+    auto& editor = controller_.editor();
+    if (editor.selection().size() != 1) {
+        return;
+    }
+    const domain::TextLayout layout{
+        static_cast<domain::TextAlignment>(alignment_->currentIndex()),
+        letter_spacing_->value(),
+        line_spacing_->value()};
+    controller_.apply(editor.set_text_layout(editor.selection().ids().front(), layout));
+}
+
+void PropertiesPanel::refresh_paint(const domain::Shape& front) {
+    const QSignalBlocker block_kind{gradient_kind_};
+    const QSignalBlocker block_dash{dash_};
+    const QSignalBlocker block_start{start_marker_};
+    const QSignalBlocker block_end{end_marker_};
+    const auto* gradient =
+        front.style.fill ? std::get_if<domain::Gradient>(&*front.style.fill) : nullptr;
+    if (gradient == nullptr) {
+        gradient_kind_->setCurrentIndex(FLAT_FILL_INDEX);
+    } else {
+        gradient_kind_->setCurrentIndex(
+            gradient->kind == domain::GradientKind::Linear ? LINEAR_FILL_INDEX : RADIAL_FILL_INDEX);
+        if (gradient->stops.size() >= domain::MIN_GRADIENT_STOPS) {
+            gradient_from_color_ = gradient->stops.front().color;
+            gradient_to_color_ = gradient->stops.back().color;
+            show_color(gradient_from_, gradient_from_color_);
+            show_color(gradient_to_, gradient_to_color_);
+        }
+    }
+    const domain::Stroke stroke = front.style.stroke.value_or(domain::Stroke{});
+    dash_->setCurrentIndex(static_cast<int>(stroke.dash));
+    start_marker_->setCurrentIndex(static_cast<int>(stroke.start_marker));
+    end_marker_->setCurrentIndex(static_cast<int>(stroke.end_marker));
 }
 
 QWidget* PropertiesPanel::build_page_page() {
@@ -326,7 +500,10 @@ void PropertiesPanel::refresh() {
         width_->setValue(bounds->width());
         height_->setValue(bounds->height());
     }
-    show_color(fill_, front.style.fill);
+    show_color(
+        fill_,
+        front.style.fill ? std::optional{domain::representative(*front.style.fill)} : std::nullopt);
+    refresh_paint(front);
     show_color(
         stroke_, front.style.stroke ? std::optional{front.style.stroke->color} : std::nullopt);
     {
@@ -365,6 +542,12 @@ void PropertiesPanel::refresh() {
         font_size_->setValue(text->font.size_pt);
         bold_->setChecked(text->font.weight == domain::FontWeight::Bold);
         italic_->setChecked(text->font.slant == domain::FontSlant::Italic);
+        const QSignalBlocker block_alignment{alignment_};
+        const QSignalBlocker block_letters{letter_spacing_};
+        const QSignalBlocker block_lines{line_spacing_};
+        alignment_->setCurrentIndex(static_cast<int>(text->layout.alignment));
+        letter_spacing_->setValue(text->layout.letter_spacing);
+        line_spacing_->setValue(text->layout.line_spacing);
     }
 }
 
@@ -558,6 +741,137 @@ std::optional<domain::LayerId> LayersPanel::current_layer() const {
         return std::nullopt;
     }
     return domain::LayerId{item->data(LAYER_ID_ROLE).toULongLong()};
+}
+
+StylesPanel::StylesPanel(DocumentController& controller, QWidget* parent)
+    : QWidget(parent)
+    , controller_(controller)
+    , list_(new QListWidget{this}) {
+    auto* save = secondary_button(tr("Save"), this);
+    save->setToolTip(tr("Save the paint of the selected object as a style"));
+    auto* apply = secondary_button(tr("Apply"), this);
+    auto* remove = secondary_button(QStringLiteral("−"), this);
+    remove->setToolTip(tr("Delete the style"));
+    auto* buttons = new QHBoxLayout;
+    for (QPushButton* button : {save, apply, remove}) {
+        buttons->addWidget(button);
+    }
+    auto* layout = new QVBoxLayout{this};
+    layout->addWidget(list_);
+    layout->addLayout(buttons);
+    const auto apply_current = [this] {
+        if (list_->currentRow() >= 0) {
+            controller_.apply(controller_.editor().apply_saved_style(
+                static_cast<std::size_t>(list_->currentRow())));
+        }
+    };
+    connect(save, &QPushButton::clicked, this, [this] {
+        bool accepted = false;
+        const QString name = QInputDialog::getText(
+            this, tr("Save Style"), tr("Name"), QLineEdit::Normal, {}, &accepted);
+        if (accepted && !name.trimmed().isEmpty()) {
+            controller_.apply(controller_.editor().save_style(name.trimmed().toStdString()));
+        }
+    });
+    connect(apply, &QPushButton::clicked, this, apply_current);
+    connect(list_, &QListWidget::itemDoubleClicked, this, apply_current);
+    connect(remove, &QPushButton::clicked, this, [this] {
+        if (list_->currentRow() >= 0) {
+            controller_.apply(
+                controller_.editor().remove_style(static_cast<std::size_t>(list_->currentRow())));
+        }
+    });
+    connect(&controller_, &DocumentController::changed, this, &StylesPanel::refresh);
+    refresh();
+}
+
+void StylesPanel::refresh() {
+    const int row = list_->currentRow();
+    list_->clear();
+    for (const domain::NamedStyle& style : controller_.document().styles()) {
+        auto* item = new QListWidgetItem{QString::fromStdString(style.name), list_};
+        QPixmap chip{STYLE_CHIP_PX, STYLE_CHIP_PX};
+        chip.fill(
+            style.style.fill ? theme::qt(domain::representative(*style.style.fill))
+                             : Qt::transparent);
+        item->setIcon(QIcon{chip});
+    }
+    list_->setCurrentRow(std::min(row, list_->count() - 1));
+}
+
+PagesBar::PagesBar(DocumentController& controller, QWidget* parent)
+    : QWidget(parent)
+    , controller_(controller)
+    , tabs_(new QTabBar{this}) {
+    tabs_->setObjectName(QStringLiteral("pages"));
+    tabs_->setExpanding(false);
+    tabs_->setDrawBase(false);
+    auto* add = secondary_button(QStringLiteral("+"), this);
+    add->setToolTip(tr("New page"));
+    auto* remove = secondary_button(QStringLiteral("−"), this);
+    remove->setToolTip(tr("Delete the page and its objects"));
+    auto* layout = new QHBoxLayout{this};
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(tabs_);
+    layout->addStretch();
+    layout->addWidget(add);
+    layout->addWidget(remove);
+    connect(tabs_, &QTabBar::currentChanged, this, [this](int index) {
+        if (!refreshing_ && index >= 0) {
+            controller_.apply(controller_.editor().activate_sheet(static_cast<std::size_t>(index)));
+        }
+    });
+    connect(tabs_, &QTabBar::tabBarDoubleClicked, this, [this](int index) {
+        if (index < 0) {
+            return;
+        }
+        bool accepted = false;
+        const QString name = QInputDialog::getText(
+            this,
+            tr("Rename Page"),
+            tr("Name"),
+            QLineEdit::Normal,
+            tabs_->tabText(index),
+            &accepted);
+        if (accepted) {
+            controller_.apply(controller_.editor().rename_sheet(
+                static_cast<std::size_t>(index), name.trimmed().toStdString()));
+        }
+    });
+    connect(add, &QPushButton::clicked, this, [this] {
+        controller_.apply(controller_.editor().add_sheet(
+            {}, messages::layer_name(FIRST_LAYER_NUMBER).toStdString()));
+    });
+    connect(remove, &QPushButton::clicked, this, [this] {
+        controller_.apply(controller_.editor().remove_sheet(controller_.document().active_sheet()));
+    });
+    connect(&controller_, &DocumentController::changed, this, &PagesBar::refresh);
+    refresh();
+}
+
+QString PagesBar::title_of(const domain::Sheet& sheet, std::size_t index) {
+    if (!sheet.name.empty()) {
+        return QString::fromStdString(sheet.name);
+    }
+    return tr("Page %1").arg(index + 1);
+}
+
+void PagesBar::refresh() {
+    refreshing_ = true;
+    const auto sheets = controller_.document().sheets();
+    while (tabs_->count() > static_cast<int>(sheets.size())) {
+        tabs_->removeTab(tabs_->count() - 1);
+    }
+    for (std::size_t index = 0; index < sheets.size(); ++index) {
+        const QString title = title_of(sheets[index], index);
+        if (static_cast<int>(index) < tabs_->count()) {
+            tabs_->setTabText(static_cast<int>(index), title);
+        } else {
+            tabs_->addTab(title);
+        }
+    }
+    tabs_->setCurrentIndex(static_cast<int>(controller_.document().active_sheet()));
+    refreshing_ = false;
 }
 
 } // namespace borba::draw::ui

@@ -31,6 +31,12 @@ QString describe_document(domain::DocumentError error) {
         return QCoreApplication::translate("Messages", "The object is not a group.");
     case domain::DocumentError::NothingToGroup:
         return QCoreApplication::translate("Messages", "Select at least two objects to group.");
+    case domain::DocumentError::SheetNotFound:
+        return QCoreApplication::translate("Messages", "The page no longer exists.");
+    case domain::DocumentError::LastSheet:
+        return QCoreApplication::translate("Messages", "A drawing needs at least one page.");
+    case domain::DocumentError::StyleNotFound:
+        return QCoreApplication::translate("Messages", "The style no longer exists.");
     }
     return {};
 }
@@ -56,6 +62,13 @@ QString describe_failure(application::EditFailure failure) {
         return QCoreApplication::translate("Messages", "The font size is out of range.");
     case application::EditFailure::EmptyText:
         return QCoreApplication::translate("Messages", "A text needs at least one character.");
+    case application::EditFailure::InvalidGradient:
+        return QCoreApplication::translate(
+            "Messages", "A gradient needs at least two colours in order.");
+    case application::EditFailure::InvalidArray:
+        return QCoreApplication::translate("Messages", "The array would make no copies.");
+    case application::EditFailure::NothingToCut:
+        return QCoreApplication::translate("Messages", "The line does not cross the selection.");
     }
     return {};
 }
@@ -139,6 +152,24 @@ QString describe(application::EditAction action) {
         return QCoreApplication::translate("Messages", "Guides");
     case application::EditAction::Page:
         return QCoreApplication::translate("Messages", "Page Setup");
+    case application::EditAction::Styles:
+        return QCoreApplication::translate("Messages", "Styles");
+    case application::EditAction::PowerClip:
+        return QCoreApplication::translate("Messages", "PowerClip");
+    case application::EditAction::Array:
+        return QCoreApplication::translate("Messages", "Array");
+    case application::EditAction::Knife:
+        return QCoreApplication::translate("Messages", "Knife");
+    case application::EditAction::Erase:
+        return QCoreApplication::translate("Messages", "Erase");
+    case application::EditAction::OutlineToObject:
+        return QCoreApplication::translate("Messages", "Outline to Object");
+    case application::EditAction::Offset:
+        return QCoreApplication::translate("Messages", "Contour");
+    case application::EditAction::Trace:
+        return QCoreApplication::translate("Messages", "Trace");
+    case application::EditAction::Pages:
+        return QCoreApplication::translate("Messages", "Pages");
     }
     return {};
 }

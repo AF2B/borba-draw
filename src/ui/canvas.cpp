@@ -1,5 +1,7 @@
 #include "borba/draw/ui/canvas.hpp"
 
+#include <QCursor>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QWheelEvent>
@@ -33,6 +35,10 @@ constexpr double BUTTON_ZOOM_STEP = 1.5;
 constexpr double MIN_GRID_GAP_PX = 8.0;
 constexpr double GRID_THINNING_FACTOR = 2.0;
 constexpr int GRID_ALPHA = 70;
+/// Smallest font of the on-canvas text editor, in pixels, so tiny texts stay legible.
+constexpr int MIN_EDITOR_FONT_PX = 6;
+/// Room left around the typed text, in pixels.
+constexpr int EDITOR_SLACK_PX = 8;
 
 std::size_t index_of(ToolKind kind) {
     return static_cast<std::size_t>(kind);
@@ -47,7 +53,8 @@ void add_box_lines(domain::SnapField& field, const domain::Rect& box) {
 
 Canvas::Canvas(DocumentController& controller, QWidget* parent)
     : QWidget(parent)
-    , controller_(controller) {
+    , controller_(controller)
+    , text_editor_(new QPlainTextEdit{this}) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent);
@@ -57,6 +64,20 @@ Canvas::Canvas(DocumentController& controller, QWidget* parent)
     }
     setCursor(active_tool().cursor());
     connect(&controller_, &DocumentController::changed, this, [this] { update(); });
+    text_editor_->hide();
+    text_editor_->setFrameShape(QFrame::NoFrame);
+    text_editor_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    text_editor_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    text_editor_->setLineWrapMode(QPlainTextEdit::NoWrap);
+    text_editor_->document()->setDocumentMargin(0);
+    text_editor_->setStyleSheet(QStringLiteral(
+                                    "QPlainTextEdit { background: transparent; color: %1; border: "
+                                    "1px dashed %2; padding: 0px; }")
+                                    .arg(
+                                        theme::qt(domain::brand::MIDNIGHT).name(),
+                                        theme::qt(domain::brand::ELECTRIC_BLUE).name()));
+    text_editor_->installEventFilter(this);
+    connect(text_editor_, &QPlainTextEdit::textChanged, this, &Canvas::fit_text_editor);
 }
 
 Canvas::~Canvas() = default;
@@ -194,13 +215,142 @@ void Canvas::activate_tool(ToolKind kind) {
     set_tool(kind);
 }
 
+void Canvas::popup(std::vector<MenuEntry> entries) {
+    QMenu menu{this};
+    for (MenuEntry& entry : entries) {
+        const QAction* action = menu.addAction(entry.text);
+        connect(action, &QAction::triggered, this, std::move(entry.action));
+    }
+    menu.exec(QCursor::pos());
+}
+
+void Canvas::edit_text(std::optional<domain::ShapeId> existing, domain::Point origin) {
+    commit_text();
+    TextSession session{existing, origin, controller_.defaults().font, {}};
+    QString content;
+    if (existing) {
+        const auto found = controller_.document().find(*existing);
+        if (!found) {
+            return;
+        }
+        const auto* text = std::get_if<domain::TextGeometry>(&found->get().geometry);
+        if (text == nullptr) {
+            return;
+        }
+        session.origin = found->get().transform.apply(text->origin);
+        session.font = text->font;
+        session.layout = text->layout;
+        content = QString::fromStdString(text->content);
+        domain::Document preview = controller_.document();
+        const auto hidden = preview.update(
+            *existing, [](domain::Shape& shape) { shape.visibility = domain::Visibility::Hidden; });
+        if (hidden) {
+            show_preview(std::move(preview));
+        }
+    }
+    QFont font{QString::fromStdString(session.font.family)};
+    font.setPixelSize(
+        std::max(
+            MIN_EDITOR_FONT_PX,
+            static_cast<int>(
+                std::lround(session.font.size_pt * domain::MM_PER_POINT * view_.scale()))));
+    font.setBold(session.font.weight == domain::FontWeight::Bold);
+    font.setItalic(session.font.slant == domain::FontSlant::Italic);
+    text_session_ = session;
+    text_editor_->setFont(font);
+    text_editor_->setPlainText(content);
+    text_editor_->move(view_.to_screen(session.origin).toPoint());
+    fit_text_editor();
+    text_editor_->show();
+    text_editor_->setFocus();
+    text_editor_->selectAll();
+    controller_.inform(tr("Type the text; Ctrl+Enter or a click outside finishes, Esc cancels."));
+}
+
+void Canvas::commit_text() {
+    finish_text(TextOutcome::Keep);
+}
+
+void Canvas::finish_text(TextOutcome outcome) {
+    if (!text_session_) {
+        return;
+    }
+    const TextSession session = *text_session_;
+    text_session_.reset();
+    const QString content = text_editor_->toPlainText();
+    text_editor_->hide();
+    clear_preview();
+    setFocus();
+    switch (outcome) {
+    case TextOutcome::Discard:
+        return;
+    case TextOutcome::Keep:
+        break;
+    }
+    auto& editor = controller_.editor();
+    if (session.id) {
+        if (content.trimmed().isEmpty()) {
+            editor.select({*session.id});
+            controller_.apply(editor.remove_selection());
+            return;
+        }
+        controller_.apply(editor.set_text(*session.id, content.toStdString(), session.font));
+        return;
+    }
+    if (content.trimmed().isEmpty()) {
+        return;
+    }
+    domain::Shape shape;
+    shape.geometry = domain::TextGeometry{
+        session.origin, content.toStdString(), session.font, {}, session.layout, std::nullopt};
+    shape.style.fill =
+        controller_.defaults().style.fill.value_or(domain::Paint{domain::brand::BLACK});
+    shape.style.stroke.reset();
+    controller_.apply(editor.add(std::move(shape)));
+}
+
+void Canvas::fit_text_editor() {
+    const QFontMetrics metrics{text_editor_->font()};
+    const QStringList lines = text_editor_->toPlainText().split(QLatin1Char('\n'));
+    int widest = metrics.horizontalAdvance(QStringLiteral("M"));
+    for (const QString& line : lines) {
+        widest = std::max(widest, metrics.horizontalAdvance(line));
+    }
+    text_editor_->resize(
+        widest + EDITOR_SLACK_PX,
+        (metrics.lineSpacing() * static_cast<int>(lines.size())) + EDITOR_SLACK_PX);
+}
+
+bool Canvas::eventFilter(QObject* watched, QEvent* event) {
+    if (watched != text_editor_) {
+        return QWidget::eventFilter(watched, event);
+    }
+    if (event->type() == QEvent::FocusOut) {
+        commit_text();
+        return false;
+    }
+    if (event->type() == QEvent::KeyPress) {
+        const auto* key = static_cast<QKeyEvent*>(event);
+        if (key->key() == Qt::Key_Escape) {
+            finish_text(TextOutcome::Discard);
+            return true;
+        }
+        const bool enter = key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter;
+        if (enter && key->modifiers().testFlag(Qt::ControlModifier)) {
+            commit_text();
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void Canvas::zoom_to(const domain::Rect& area) {
     set_view(ViewTransform::fitting(area, size(), FIT_MARGIN_PX));
 }
 
 void Canvas::paintEvent(QPaintEvent* /*event*/) {
     QPainter painter{this};
-    painter.fillRect(rect(), theme::qt(domain::brand::MIDNIGHT));
+    painter.fillRect(rect(), theme::qt(theme::desk()));
     const domain::Document& document = shown();
 
     painter.save();

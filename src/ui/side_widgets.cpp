@@ -2,6 +2,7 @@
 
 #include <QColorDialog>
 #include <QCoreApplication>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -10,6 +11,7 @@
 #include <array>
 #include <cmath>
 
+#include "borba/draw/domain/usage.hpp"
 #include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/infra/svg_path_data.hpp"
 #include "borba/draw/ui/messages.hpp"
@@ -32,6 +34,8 @@ constexpr int SWATCH_PX = 22;
 constexpr int PALETTE_SPACING_PX = 4;
 constexpr int PALETTE_MARGIN_PX = 6;
 constexpr int ICON_PX = 32;
+/// Colours of the drawing shown under the brand palette, at most.
+constexpr std::size_t DOCUMENT_COLOR_LIMIT = 12;
 constexpr double ICON_STROKE_PX = 2.0;
 constexpr int APP_ICON_PX = 256;
 constexpr double APP_ICON_FONT_SHARE = 0.62;
@@ -105,6 +109,14 @@ std::string_view icon_path_data(ToolKind kind) {
         return "M5 22 C10 8 14 28 18 16 C20 10 24 10 27 14";
     case ToolKind::Text:
         return "M8 8 H24 M16 8 V26";
+    case ToolKind::Dimension:
+        return "M5 22 H27 M5 18 V26 M27 18 V26 M9 19 L5 22 L9 25 M23 19 L27 22 L23 25 M12 12 H20";
+    case ToolKind::Eyedropper:
+        return "M22 4 L28 10 L24 14 L18 8 Z M20 12 L8 24 L6 28 L10 26 L22 14";
+    case ToolKind::Knife:
+        return "M5 27 L24 8 L28 4 L27 10 L9 27 Z";
+    case ToolKind::Eraser:
+        return "M6 22 L18 10 L26 18 L18 26 H10 Z M12 16 L20 24";
     case ToolKind::Pan:
         return "M16 4 V28 M4 16 H28 M12 8 L16 4 L20 8 M12 24 L16 28 L20 24";
     case ToolKind::Zoom:
@@ -241,7 +253,8 @@ void Ruler::mouseReleaseEvent(QMouseEvent* event) {
 
 PaletteBar::PaletteBar(DocumentController& controller, QWidget* parent)
     : QWidget(parent)
-    , controller_(controller) {
+    , controller_(controller)
+    , document_colors_(new QWidget{this}) {
     setObjectName(QStringLiteral("palette"));
     auto* layout = new QVBoxLayout{this};
     layout->setContentsMargins(
@@ -279,7 +292,17 @@ PaletteBar::PaletteBar(DocumentController& controller, QWidget* parent)
         }
     });
     layout->addWidget(custom);
+    auto* used = new QLabel{QCoreApplication::translate("Palette", "DOC"), this};
+    used->setFont(theme::mono_font());
+    used->setToolTip(QCoreApplication::translate("Palette", "Colours used in this drawing"));
+    layout->addWidget(used);
+    auto* used_layout = new QVBoxLayout{document_colors_};
+    used_layout->setContentsMargins(0, 0, 0, 0);
+    used_layout->setSpacing(PALETTE_SPACING_PX);
+    layout->addWidget(document_colors_);
     layout->addStretch();
+    connect(&controller_, &DocumentController::changed, this, &PaletteBar::refresh_document_colors);
+    refresh_document_colors();
     setToolTip(QCoreApplication::translate("Palette", "Left click: fill · Right click: outline"));
 }
 
@@ -303,10 +326,28 @@ void PaletteBar::apply(std::optional<domain::Color> color, Qt::MouseButton butto
     controller_.apply(outline ? editor.set_stroke_color(color) : editor.set_fill(color));
 }
 
+void PaletteBar::refresh_document_colors() {
+    const std::vector<domain::Color> colors =
+        domain::colors_used(controller_.document(), DOCUMENT_COLOR_LIMIT);
+    QLayout* layout = document_colors_->layout();
+    while (const QLayoutItem* item = layout->takeAt(0)) {
+        delete item->widget();
+        delete item;
+    }
+    for (const domain::Color color : colors) {
+        auto* swatch = new Swatch{color, QString{}, document_colors_};
+        swatch->on_pick = [this](std::optional<domain::Color> picked, Qt::MouseButton button) {
+            apply(picked, button);
+        };
+        layout->addWidget(swatch);
+    }
+}
+
 QIcon tool_icon(ToolKind kind) {
     QIcon icon;
-    icon.addPixmap(icon_pixmap(kind, domain::brand::WHITE), QIcon::Normal);
-    icon.addPixmap(icon_pixmap(kind, domain::brand::WHITE), QIcon::Active);
+    icon.addPixmap(icon_pixmap(kind, theme::ink()), QIcon::Normal);
+    icon.addPixmap(icon_pixmap(kind, theme::ink()), QIcon::Active);
+    icon.addPixmap(icon_pixmap(kind, domain::brand::WHITE), QIcon::Normal, QIcon::On);
     icon.addPixmap(icon_pixmap(kind, domain::brand::GREY), QIcon::Disabled);
     return icon;
 }
