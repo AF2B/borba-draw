@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=BorbaDraw
+GenericName=Vector Illustration
+GenericName[pt_BR]=Ilustração vetorial
+Comment=Draw vector illustrations, logos and layouts
+Comment[pt_BR]=Desenhe ilustrações vetoriais, logotipos e layouts
+Exec=borbadraw %f
+Icon=borbadraw
+Terminal=false
+Categories=Graphics;VectorGraphics;Qt;
+MimeType=application/x-borbadraw;image/svg+xml;
+Keywords=vector;drawing;illustration;svg;bezier;

@@ -1,0 +1,174 @@
+#include "borba/draw/ui/messages.hpp"
+
+#include <QCoreApplication>
+
+namespace borba::draw::ui::messages {
+
+namespace {
+
+// lupdate only extracts literal arguments, so the "Messages" context is spelled out per call.
+
+QString describe_document(domain::DocumentError error) {
+    switch (error) {
+    case domain::DocumentError::ShapeNotFound:
+        return QCoreApplication::translate("Messages", "The object no longer exists.");
+    case domain::DocumentError::LayerNotFound:
+        return QCoreApplication::translate("Messages", "The layer no longer exists.");
+    case domain::DocumentError::GuideNotFound:
+        return QCoreApplication::translate("Messages", "The guide no longer exists.");
+    case domain::DocumentError::LayerLocked:
+        return QCoreApplication::translate("Messages", "The layer is locked.");
+    case domain::DocumentError::LastLayer:
+        return QCoreApplication::translate("Messages", "A drawing needs at least one layer.");
+    case domain::DocumentError::DuplicateId:
+        return QCoreApplication::translate(
+            "Messages", "The drawing has two objects with the same id.");
+    case domain::DocumentError::NoLayers:
+        return QCoreApplication::translate("Messages", "The drawing has no layers.");
+    case domain::DocumentError::InvalidPageSize:
+        return QCoreApplication::translate("Messages", "The page size is out of range.");
+    case domain::DocumentError::NotAGroup:
+        return QCoreApplication::translate("Messages", "The object is not a group.");
+    case domain::DocumentError::NothingToGroup:
+        return QCoreApplication::translate("Messages", "Select at least two objects to group.");
+    }
+    return {};
+}
+
+QString describe_failure(application::EditFailure failure) {
+    switch (failure) {
+    case application::EditFailure::NothingSelected:
+        return QCoreApplication::translate("Messages", "Select an object first.");
+    case application::EditFailure::NeedsTwoShapes:
+        return QCoreApplication::translate("Messages", "Select at least two objects.");
+    case application::EditFailure::NotAGroup:
+        return QCoreApplication::translate("Messages", "The selection has no group.");
+    case application::EditFailure::NotAPath:
+        return QCoreApplication::translate(
+            "Messages", "Convert the object to curves first (Ctrl+Q).");
+    case application::EditFailure::NotAText:
+        return QCoreApplication::translate("Messages", "The object is not a text.");
+    case application::EditFailure::EmptyResult:
+        return QCoreApplication::translate("Messages", "The result would be empty.");
+    case application::EditFailure::InvalidStyle:
+        return QCoreApplication::translate("Messages", "The value is out of range.");
+    case application::EditFailure::InvalidFontSize:
+        return QCoreApplication::translate("Messages", "The font size is out of range.");
+    case application::EditFailure::EmptyText:
+        return QCoreApplication::translate("Messages", "A text needs at least one character.");
+    }
+    return {};
+}
+
+} // namespace
+
+QString describe(const application::EditError& error) {
+    if (const auto* document = std::get_if<domain::DocumentError>(&error)) {
+        return describe_document(*document);
+    }
+    return describe_failure(std::get<application::EditFailure>(error));
+}
+
+QString describe(infra::FileError error) {
+    switch (error) {
+    case infra::FileError::CannotRead:
+        return QCoreApplication::translate("Messages", "The file could not be read.");
+    case infra::FileError::CannotWrite:
+        return QCoreApplication::translate("Messages", "The file could not be written.");
+    case infra::FileError::NotJson:
+    case infra::FileError::NotBorbaDraw:
+        return QCoreApplication::translate("Messages", "The file is not a BorbaDraw drawing.");
+    case infra::FileError::UnsupportedVersion:
+        return QCoreApplication::translate("Messages", "The file was made by a newer BorbaDraw.");
+    case infra::FileError::Malformed:
+    case infra::FileError::InvalidDocument:
+        return QCoreApplication::translate("Messages", "The file is damaged.");
+    case infra::FileError::NotSvg:
+        return QCoreApplication::translate("Messages", "The file is not an SVG drawing.");
+    case infra::FileError::InvalidSvg:
+        return QCoreApplication::translate("Messages", "The SVG file is damaged.");
+    }
+    return {};
+}
+
+QString describe(application::EditAction action) {
+    switch (action) {
+    case application::EditAction::Draw:
+        return QCoreApplication::translate("Messages", "Draw");
+    case application::EditAction::Paste:
+        return QCoreApplication::translate("Messages", "Paste");
+    case application::EditAction::Import:
+        return QCoreApplication::translate("Messages", "Import");
+    case application::EditAction::Move:
+        return QCoreApplication::translate("Messages", "Move");
+    case application::EditAction::Transform:
+        return QCoreApplication::translate("Messages", "Transform");
+    case application::EditAction::Fill:
+        return QCoreApplication::translate("Messages", "Fill");
+    case application::EditAction::Stroke:
+        return QCoreApplication::translate("Messages", "Outline");
+    case application::EditAction::Opacity:
+        return QCoreApplication::translate("Messages", "Opacity");
+    case application::EditAction::Delete:
+        return QCoreApplication::translate("Messages", "Delete");
+    case application::EditAction::Duplicate:
+        return QCoreApplication::translate("Messages", "Duplicate");
+    case application::EditAction::Group:
+        return QCoreApplication::translate("Messages", "Group");
+    case application::EditAction::Ungroup:
+        return QCoreApplication::translate("Messages", "Ungroup");
+    case application::EditAction::Arrange:
+        return QCoreApplication::translate("Messages", "Order");
+    case application::EditAction::Align:
+        return QCoreApplication::translate("Messages", "Align");
+    case application::EditAction::Distribute:
+        return QCoreApplication::translate("Messages", "Distribute");
+    case application::EditAction::Combine:
+        return QCoreApplication::translate("Messages", "Shaping");
+    case application::EditAction::ConvertToCurves:
+        return QCoreApplication::translate("Messages", "Convert to Curves");
+    case application::EditAction::EditNodes:
+        return QCoreApplication::translate("Messages", "Edit Nodes");
+    case application::EditAction::EditText:
+        return QCoreApplication::translate("Messages", "Edit Text");
+    case application::EditAction::EditShape:
+        return QCoreApplication::translate("Messages", "Edit Shape");
+    case application::EditAction::Layers:
+        return QCoreApplication::translate("Messages", "Layers");
+    case application::EditAction::Guides:
+        return QCoreApplication::translate("Messages", "Guides");
+    case application::EditAction::Page:
+        return QCoreApplication::translate("Messages", "Page Setup");
+    }
+    return {};
+}
+
+QString describe(domain::brand::SwatchName name) {
+    switch (name) {
+    case domain::brand::SwatchName::Midnight:
+        return QCoreApplication::translate("Messages", "Midnight Blue");
+    case domain::brand::SwatchName::Popover:
+        return QCoreApplication::translate("Messages", "Deep Midnight");
+    case domain::brand::SwatchName::White:
+        return QCoreApplication::translate("Messages", "White");
+    case domain::brand::SwatchName::Grey:
+        return QCoreApplication::translate("Messages", "Cool Grey");
+    case domain::brand::SwatchName::ElectricBlue:
+        return QCoreApplication::translate("Messages", "Electric Blue");
+    case domain::brand::SwatchName::Muted:
+        return QCoreApplication::translate("Messages", "Graphite");
+    case domain::brand::SwatchName::Destructive:
+        return QCoreApplication::translate("Messages", "Signal Red");
+    case domain::brand::SwatchName::StatusOk:
+        return QCoreApplication::translate("Messages", "Status Green");
+    case domain::brand::SwatchName::Black:
+        return QCoreApplication::translate("Messages", "Black");
+    }
+    return {};
+}
+
+QString layer_name(int number) {
+    return QCoreApplication::translate("Messages", "Layer %1").arg(number);
+}
+
+} // namespace borba::draw::ui::messages

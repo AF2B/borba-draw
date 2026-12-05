@@ -1,0 +1,781 @@
+#include "borba/draw/ui/main_window.hpp"
+
+#include <QAction>
+#include <QActionGroup>
+#include <QApplication>
+#include <QClipboard>
+#include <QCloseEvent>
+#include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QGridLayout>
+#include <QInputDialog>
+#include <QLabel>
+#include <QMenuBar>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QSettings>
+#include <QStatusBar>
+#include <QTimer>
+#include <QToolBar>
+
+#include "borba/draw/infra/document_format.hpp"
+#include "borba/draw/infra/exporter.hpp"
+#include "borba/draw/infra/svg_import.hpp"
+#include "borba/draw/ui/dialogs.hpp"
+#include "borba/draw/ui/messages.hpp"
+#include "borba/draw/ui/panels.hpp"
+#include "borba/draw/ui/side_widgets.hpp"
+#include "borba/draw/ui/theme.hpp"
+#include "borba/draw/ui/wordmark.hpp"
+
+namespace borba::draw::ui {
+
+namespace {
+
+constexpr auto APPLICATION_NAME = "BorbaDraw";
+constexpr auto SHAPES_MIME = "application/x-borbadraw-shapes";
+constexpr auto SVG_MIME = "image/svg+xml";
+constexpr auto SVG_EXTENSION = "svg";
+constexpr auto PNG_EXTENSION = "png";
+constexpr auto PDF_EXTENSION = "pdf";
+constexpr auto RECENT_KEY = "recentFiles";
+constexpr auto LANGUAGE_KEY = "language";
+constexpr auto GEOMETRY_KEY = "window/geometry";
+constexpr auto STATE_KEY = "window/state";
+constexpr auto LAST_DIRECTORY_KEY = "lastDirectory";
+constexpr qsizetype MAX_RECENT = 8;
+constexpr int DEFAULT_WIDTH = 1440;
+constexpr int DEFAULT_HEIGHT = 900;
+constexpr int DOCK_WIDTH = 280;
+constexpr int TOOL_ICON_PX = 24;
+constexpr int FAILURE_MESSAGE_MS = 6000;
+constexpr double DUPLICATE_OFFSET_MM = 5.0;
+constexpr double QUARTER_TURN_DEGREES = 90.0;
+constexpr double PERCENT = 100.0;
+constexpr double MIN_GRID_MM = 0.1;
+constexpr double MAX_GRID_MM = 1000.0;
+constexpr int GRID_DECIMALS = 2;
+
+/// A tool action: text, shortcuts, tool.
+struct ToolEntry {
+    ToolKind kind;
+    const char* text;
+    std::array<const char*, 2> keys;
+};
+
+constexpr std::array TOOL_ENTRIES{
+    ToolEntry{ToolKind::Select, QT_TRANSLATE_NOOP("MainWindow", "Pick"), {"V", nullptr}},
+    ToolEntry{ToolKind::Node, QT_TRANSLATE_NOOP("MainWindow", "Shape (nodes)"), {"N", "F10"}},
+    ToolEntry{ToolKind::Rectangle, QT_TRANSLATE_NOOP("MainWindow", "Rectangle"), {"R", "F6"}},
+    ToolEntry{ToolKind::Ellipse, QT_TRANSLATE_NOOP("MainWindow", "Ellipse"), {"E", "F7"}},
+    ToolEntry{ToolKind::Polygon, QT_TRANSLATE_NOOP("MainWindow", "Polygon"), {"Y", nullptr}},
+    ToolEntry{ToolKind::Line, QT_TRANSLATE_NOOP("MainWindow", "2-Point Line"), {"L", nullptr}},
+    ToolEntry{ToolKind::Pen, QT_TRANSLATE_NOOP("MainWindow", "Bézier Pen"), {"B", nullptr}},
+    ToolEntry{ToolKind::Pencil, QT_TRANSLATE_NOOP("MainWindow", "Freehand"), {"P", "F5"}},
+    ToolEntry{ToolKind::Text, QT_TRANSLATE_NOOP("MainWindow", "Text"), {"T", "F8"}},
+    ToolEntry{ToolKind::Pan, QT_TRANSLATE_NOOP("MainWindow", "Pan"), {"H", nullptr}},
+    ToolEntry{ToolKind::Zoom, QT_TRANSLATE_NOOP("MainWindow", "Zoom"), {"Z", nullptr}},
+};
+
+QString with_extension(QString path, const char* extension) {
+    const QString suffix = QStringLiteral(".") + QString::fromLatin1(extension);
+    if (!path.isEmpty() && !path.endsWith(suffix, Qt::CaseInsensitive)) {
+        path += suffix;
+    }
+    return path;
+}
+
+QString filter(const QString& name, const char* extension) {
+    return QStringLiteral("%1 (*.%2)").arg(name, QString::fromLatin1(extension));
+}
+
+QString last_directory() {
+    return QSettings{}.value(QString::fromLatin1(LAST_DIRECTORY_KEY)).toString();
+}
+
+void remember_directory(const QString& path) {
+    QSettings{}.setValue(QString::fromLatin1(LAST_DIRECTORY_KEY), QFileInfo{path}.absolutePath());
+}
+
+std::size_t index_of(ToolKind kind) {
+    return static_cast<std::size_t>(kind);
+}
+
+} // namespace
+
+QString language_code(Language language) {
+    switch (language) {
+    case Language::PortugueseBrazil:
+        return QStringLiteral("pt_BR");
+    case Language::English:
+        return QStringLiteral("en");
+    }
+    return {};
+}
+
+Language saved_language() {
+    const QString code = QSettings{}.value(QString::fromLatin1(LANGUAGE_KEY)).toString();
+    return code == language_code(Language::English) ? Language::English
+                                                    : Language::PortugueseBrazil;
+}
+
+MainWindow::MainWindow(QWidget* parent)
+    : QMainWindow(parent)
+    , controller_(algebra_, text_engine_)
+    , canvas_(new Canvas{controller_, this})
+    , top_ruler_(new Ruler{domain::Orientation::Horizontal, *canvas_, this})
+    , left_ruler_(new Ruler{domain::Orientation::Vertical, *canvas_, this})
+    , ruler_corner_(new QWidget{this}) {
+    setWindowIcon(application_icon());
+    setAcceptDrops(true);
+    resize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+
+    top_ruler_->setFixedHeight(Ruler::THICKNESS_PX);
+    left_ruler_->setFixedWidth(Ruler::THICKNESS_PX);
+    ruler_corner_->setFixedSize(Ruler::THICKNESS_PX, Ruler::THICKNESS_PX);
+    auto* central = new QWidget{this};
+    auto* grid = new QGridLayout{central};
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setSpacing(0);
+    grid->addWidget(ruler_corner_, 0, 0);
+    grid->addWidget(top_ruler_, 0, 1);
+    grid->addWidget(left_ruler_, 1, 0);
+    grid->addWidget(canvas_, 1, 1);
+    setCentralWidget(central);
+
+    build_menus();
+    build_tools();
+    build_docks();
+    build_status();
+
+    connect(&controller_, &DocumentController::changed, this, &MainWindow::refresh);
+    connect(&controller_, &DocumentController::failed, this, &MainWindow::show_failure);
+    connect(&controller_, &DocumentController::informed, this, [this](const QString& text) {
+        message_->setStyleSheet({});
+        message_->setText(text);
+    });
+    connect(canvas_, &Canvas::tool_changed, this, [this](ToolKind kind) {
+        tool_actions_.at(index_of(kind))->setChecked(true);
+    });
+    connect(canvas_, &Canvas::view_changed, this, [this] {
+        zoom_->setText(QStringLiteral("%1 %").arg(std::lround(canvas_->view().zoom() * PERCENT)));
+    });
+    connect(canvas_, &Canvas::cursor_moved, this, [this] {
+        const auto position = canvas_->cursor_position();
+        position_->setText(
+            position ? QStringLiteral("X %1  Y %2 mm")
+                           .arg(position->x, 0, 'f', 2)
+                           .arg(position->y, 0, 'f', 2)
+                     : QString{});
+    });
+
+    const QSettings settings;
+    restoreGeometry(settings.value(QString::fromLatin1(GEOMETRY_KEY)).toByteArray());
+    restoreState(settings.value(QString::fromLatin1(STATE_KEY)).toByteArray());
+    refresh();
+    canvas_->setFocus();
+}
+
+void MainWindow::open_path(const QString& path) {
+    if (path.endsWith(
+            QStringLiteral(".") + QString::fromLatin1(SVG_EXTENSION), Qt::CaseInsensitive)) {
+        import_svg_from(path);
+        return;
+    }
+    if (!confirm_discard()) {
+        return;
+    }
+    auto document = infra::load_document(path);
+    if (!document) {
+        show_failure(messages::describe(document.error()));
+        return;
+    }
+    controller_.open(std::move(*document), path);
+    remember_recent(path);
+    remember_directory(path);
+    canvas_->fit_page();
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    if (!confirm_discard()) {
+        event->ignore();
+        return;
+    }
+    QSettings settings;
+    settings.setValue(QString::fromLatin1(GEOMETRY_KEY), saveGeometry());
+    settings.setValue(QString::fromLatin1(STATE_KEY), saveState());
+    event->accept();
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (event->mimeData()->hasUrls()) {
+        event->acceptProposedAction();
+    }
+}
+
+void MainWindow::dropEvent(QDropEvent* event) {
+    for (const QUrl& url : event->mimeData()->urls()) {
+        if (url.isLocalFile()) {
+            open_path(url.toLocalFile());
+        }
+    }
+}
+
+void MainWindow::build_menus() {
+    auto* logo = new Wordmark{menuBar()};
+    connect(logo, &Wordmark::activated, this, [this] { AboutDialog::show(this); });
+    menuBar()->setCornerWidget(logo, Qt::TopLeftCorner);
+    build_file_menu();
+    build_edit_menu();
+    build_object_menu();
+    build_view_menu();
+    build_settings_menu();
+    build_help_menu();
+}
+
+void MainWindow::build_file_menu() {
+    QMenu* file = menuBar()->addMenu(tr("&File"));
+    file->addAction(tr("&New"), QKeySequence::New, this, &MainWindow::new_document);
+    file->addAction(tr("&Open…"), QKeySequence::Open, this, &MainWindow::open_document);
+    recent_menu_ = file->addMenu(tr("Open &Recent"));
+    file->addSeparator();
+    file->addAction(tr("&Save"), QKeySequence::Save, this, [this] { save_document(); });
+    file->addAction(tr("Save &As…"), QKeySequence::SaveAs, this, [this] { save_document_as(); });
+    file->addSeparator();
+    file->addAction(tr("&Import SVG…"), QKeySequence{tr("Ctrl+I")}, this, &MainWindow::import_svg);
+    QMenu* exports = file->addMenu(tr("&Export"));
+    exports->addAction(tr("SVG…"), this, &MainWindow::export_svg);
+    exports->addAction(tr("PNG…"), QKeySequence{tr("Ctrl+E")}, this, &MainWindow::export_png);
+    exports->addAction(tr("PDF…"), this, &MainWindow::export_pdf);
+    file->addSeparator();
+    file->addAction(tr("Page Set&up…"), this, &MainWindow::page_setup);
+    file->addSeparator();
+    file->addAction(tr("&Quit"), this, &QWidget::close);
+}
+
+void MainWindow::build_edit_menu() {
+    QMenu* edit = menuBar()->addMenu(tr("&Edit"));
+    undo_ = edit->addAction(tr("&Undo"), QKeySequence::Undo, this, [this] {
+        controller_.editor().undo();
+        controller_.touch();
+    });
+    redo_ = edit->addAction(tr("&Redo"), this, [this] {
+        controller_.editor().redo();
+        controller_.touch();
+    });
+    redo_->setShortcuts({QKeySequence{tr("Ctrl+Shift+Z")}, QKeySequence{tr("Ctrl+Y")}});
+    edit->addSeparator();
+    selection_actions_ << edit->addAction(tr("Cu&t"), QKeySequence::Cut, this, &MainWindow::cut);
+    selection_actions_ << edit->addAction(tr("&Copy"), QKeySequence::Copy, this, &MainWindow::copy);
+    edit->addAction(tr("&Paste"), QKeySequence::Paste, this, &MainWindow::paste);
+    selection_actions_ << edit->addAction(
+        tr("&Duplicate"), QKeySequence{tr("Ctrl+D")}, this, [this] {
+            controller_.apply(controller_.editor().duplicate_selection(
+                {DUPLICATE_OFFSET_MM, DUPLICATE_OFFSET_MM}));
+        });
+    selection_actions_ << edit->addAction(tr("De&lete"), QKeySequence::Delete, this, [this] {
+        controller_.apply(controller_.editor().remove_selection());
+    });
+    edit->addSeparator();
+    edit->addAction(tr("Select &All"), QKeySequence::SelectAll, this, [this] {
+        canvas_->set_tool(ToolKind::Select);
+        controller_.editor().select_all();
+        controller_.touch();
+    });
+}
+
+void MainWindow::build_object_menu() {
+    QMenu* object = menuBar()->addMenu(tr("&Object"));
+    auto& editor = controller_.editor();
+    selection_actions_ << object->addAction(
+        tr("&Group"), QKeySequence{tr("Ctrl+G")}, this, [this, &editor] {
+            controller_.apply(editor.group_selection());
+        });
+    selection_actions_ << object->addAction(
+        tr("&Ungroup"), QKeySequence{tr("Ctrl+U")}, this, [this, &editor] {
+            controller_.apply(editor.ungroup_selection());
+        });
+    selection_actions_ << object->addAction(
+        tr("Convert to &Curves"), QKeySequence{tr("Ctrl+Q")}, this, [this, &editor] {
+            controller_.apply(editor.convert_selection_to_curves());
+        });
+    object->addSeparator();
+
+    QMenu* shaping = object->addMenu(tr("&Shaping"));
+    selection_actions_ << shaping->addAction(tr("&Weld (union)"), this, [this, &editor] {
+        controller_.apply(editor.combine_selection(domain::BooleanOperation::Union));
+    });
+    selection_actions_ << shaping->addAction(tr("&Trim (back minus front)"), this, [this, &editor] {
+        controller_.apply(editor.combine_selection(domain::BooleanOperation::Subtract));
+    });
+    selection_actions_ << shaping->addAction(tr("&Intersect"), this, [this, &editor] {
+        controller_.apply(editor.combine_selection(domain::BooleanOperation::Intersect));
+    });
+
+    QMenu* order = object->addMenu(tr("&Order"));
+    const auto add_order =
+        [&](const QString& text, const QKeySequence& keys, domain::ZOrder z_order) {
+            selection_actions_ << order->addAction(text, keys, this, [this, &editor, z_order] {
+                controller_.apply(editor.reorder_selection(z_order));
+            });
+        };
+    add_order(tr("To &Front"), QKeySequence{tr("Shift+PgUp")}, domain::ZOrder::ToFront);
+    add_order(tr("Forward &One"), QKeySequence{tr("Ctrl+PgUp")}, domain::ZOrder::Raise);
+    add_order(tr("Back O&ne"), QKeySequence{tr("Ctrl+PgDown")}, domain::ZOrder::Lower);
+    add_order(tr("To &Back"), QKeySequence{tr("Shift+PgDown")}, domain::ZOrder::ToBack);
+
+    QMenu* align = object->addMenu(tr("&Align and Distribute"));
+    const auto add_align = [&](const QString& text, domain::Alignment alignment) {
+        selection_actions_ << align->addAction(text, this, [this, &editor, alignment] {
+            controller_.apply(editor.align_selection(alignment));
+        });
+    };
+    add_align(tr("Align &Left"), domain::Alignment::Left);
+    add_align(tr("Align &Centres Horizontally"), domain::Alignment::CenterHorizontal);
+    add_align(tr("Align &Right"), domain::Alignment::Right);
+    add_align(tr("Align &Top"), domain::Alignment::Top);
+    add_align(tr("Align Centres &Vertically"), domain::Alignment::CenterVertical);
+    add_align(tr("Align &Bottom"), domain::Alignment::Bottom);
+    align->addSeparator();
+    selection_actions_ << align->addAction(tr("Distribute &Horizontally"), this, [this, &editor] {
+        controller_.apply(editor.distribute_selection(domain::Axis::Horizontal));
+    });
+    selection_actions_ << align->addAction(tr("Distribute V&ertically"), this, [this, &editor] {
+        controller_.apply(editor.distribute_selection(domain::Axis::Vertical));
+    });
+
+    object->addSeparator();
+    selection_actions_ << object->addAction(
+        tr("Flip &Horizontally"), this, [this] { flip(domain::Axis::Horizontal); });
+    selection_actions_ << object->addAction(
+        tr("Flip &Vertically"), this, [this] { flip(domain::Axis::Vertical); });
+    selection_actions_ << object->addAction(
+        tr("Rotate 90° Clock&wise"), this, [this] { rotate_quarter(QUARTER_TURN_DEGREES); });
+    selection_actions_ << object->addAction(tr("Rotate 90° C&ounterclockwise"), this, [this] {
+        rotate_quarter(-QUARTER_TURN_DEGREES);
+    });
+}
+
+void MainWindow::build_view_menu() {
+    QMenu* view = menuBar()->addMenu(tr("&View"));
+    view->addAction(tr("Zoom &In"), QKeySequence::ZoomIn, canvas_, &Canvas::zoom_in);
+    view->addAction(tr("Zoom &Out"), QKeySequence::ZoomOut, canvas_, &Canvas::zoom_out);
+    view->addAction(tr("&Actual Size"), QKeySequence{tr("Ctrl+1")}, canvas_, &Canvas::zoom_actual);
+    view->addAction(tr("Fit &Page"), QKeySequence{tr("Shift+F4")}, canvas_, &Canvas::fit_page);
+    view->addAction(
+        tr("Fit &Selection"), QKeySequence{tr("Shift+F2")}, canvas_, &Canvas::fit_selection);
+    view->addSeparator();
+    const auto toggle = [&](const QString& text, bool CanvasSettings::* flag) {
+        QAction* action = view->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(canvas_->settings().*flag);
+        connect(action, &QAction::toggled, this, [this, flag](bool value) {
+            apply_setting(flag, value);
+        });
+    };
+    toggle(tr("Show &Grid"), &CanvasSettings::show_grid);
+    toggle(tr("Show G&uides"), &CanvasSettings::show_guides);
+    QAction* rulers = view->addAction(tr("Show &Rulers"));
+    rulers->setCheckable(true);
+    rulers->setChecked(true);
+    connect(rulers, &QAction::toggled, this, [this](bool shown) {
+        top_ruler_->setVisible(shown);
+        left_ruler_->setVisible(shown);
+        ruler_corner_->setVisible(shown);
+    });
+    view->addSeparator();
+    toggle(tr("Snap to G&rid"), &CanvasSettings::snap_to_grid);
+    toggle(tr("Snap to Gui&des"), &CanvasSettings::snap_to_guides);
+    toggle(tr("Snap to &Objects"), &CanvasSettings::snap_to_objects);
+    view->addAction(tr("Grid S&pacing…"), this, &MainWindow::set_grid_spacing);
+}
+
+void MainWindow::build_settings_menu() {
+    QMenu* settings = menuBar()->addMenu(tr("&Settings"));
+    QMenu* language = settings->addMenu(tr("&Language"));
+    auto* group = new QActionGroup{this};
+    const auto add = [&](const QString& text, Language choice) {
+        QAction* action = language->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(saved_language() == choice);
+        group->addAction(action);
+        connect(action, &QAction::triggered, this, [this, choice] { set_language(choice); });
+    };
+    add(QStringLiteral("Português (Brasil)"), Language::PortugueseBrazil);
+    add(QStringLiteral("English"), Language::English);
+}
+
+void MainWindow::build_help_menu() {
+    QMenu* help = menuBar()->addMenu(tr("&Help"));
+    help->addAction(tr("&Keyboard Shortcuts"), QKeySequence::HelpContents, this, [this] {
+        ShortcutsDialog::show(this);
+    });
+    help->addAction(tr("&About BorbaDraw"), this, [this] { AboutDialog::show(this); });
+}
+
+void MainWindow::build_tools() {
+    auto* toolbar = new QToolBar{tr("Tools"), this};
+    toolbar->setObjectName(QStringLiteral("tools"));
+    toolbar->setMovable(false);
+    toolbar->setIconSize(QSize{TOOL_ICON_PX, TOOL_ICON_PX});
+    addToolBar(Qt::LeftToolBarArea, toolbar);
+    tool_group_ = new QActionGroup{this};
+    for (const ToolEntry& entry : TOOL_ENTRIES) {
+        const QString name = QCoreApplication::translate("MainWindow", entry.text);
+        QAction* action = toolbar->addAction(tool_icon(entry.kind), name);
+        action->setCheckable(true);
+        QList<QKeySequence> keys;
+        for (const char* key : entry.keys) {
+            if (key != nullptr) {
+                keys << QKeySequence{QString::fromLatin1(key)};
+            }
+        }
+        action->setShortcuts(keys);
+        action->setToolTip(
+            QStringLiteral("%1  (%2)").arg(name, keys.front().toString(QKeySequence::NativeText)));
+        tool_group_->addAction(action);
+        tool_actions_.at(index_of(entry.kind)) = action;
+        const ToolKind kind = entry.kind;
+        connect(action, &QAction::triggered, this, [this, kind] { canvas_->set_tool(kind); });
+    }
+    tool_actions_.at(index_of(ToolKind::Select))->setChecked(true);
+
+    auto* palette = new QToolBar{tr("Palette"), this};
+    palette->setObjectName(QStringLiteral("palette"));
+    palette->setMovable(false);
+    palette->addWidget(new PaletteBar{controller_, palette});
+    addToolBar(Qt::RightToolBarArea, palette);
+}
+
+void MainWindow::build_docks() {
+    auto* properties = new QDockWidget{tr("PROPERTIES"), this};
+    properties->setObjectName(QStringLiteral("properties"));
+    properties->setFeatures(QDockWidget::DockWidgetMovable);
+    properties->setWidget(new PropertiesPanel{controller_, properties});
+    properties->setMinimumWidth(DOCK_WIDTH);
+    addDockWidget(Qt::RightDockWidgetArea, properties);
+    auto* layers = new QDockWidget{tr("LAYERS"), this};
+    layers->setObjectName(QStringLiteral("layers"));
+    layers->setFeatures(QDockWidget::DockWidgetMovable);
+    layers->setWidget(new LayersPanel{controller_, layers});
+    addDockWidget(Qt::RightDockWidgetArea, layers);
+}
+
+void MainWindow::build_status() {
+    message_ = new QLabel{this};
+    position_ = new QLabel{this};
+    zoom_ = new QLabel{this};
+    statusBar()->addWidget(message_, 1);
+    statusBar()->addPermanentWidget(position_);
+    statusBar()->addPermanentWidget(zoom_);
+    statusBar()->setSizeGripEnabled(false);
+}
+
+void MainWindow::refresh() {
+    const auto& editor = controller_.editor();
+    const auto undo = editor.next_undo();
+    const auto redo = editor.next_redo();
+    undo_->setEnabled(undo.has_value());
+    redo_->setEnabled(redo.has_value());
+    undo_->setText(undo ? tr("&Undo %1").arg(messages::describe(*undo)) : tr("&Undo"));
+    redo_->setText(redo ? tr("&Redo %1").arg(messages::describe(*redo)) : tr("&Redo"));
+    const bool selected = !editor.selection().empty();
+    for (QAction* action : selection_actions_) {
+        action->setEnabled(selected);
+    }
+    refresh_title();
+    refresh_recent();
+}
+
+void MainWindow::refresh_title() {
+    const QString& path = controller_.file_path();
+    const QString name = path.isEmpty() ? tr("Untitled") : QFileInfo{path}.fileName();
+    setWindowTitle(QStringLiteral("%1[*] — %2").arg(name, QString::fromLatin1(APPLICATION_NAME)));
+    setWindowModified(controller_.editor().modified());
+}
+
+void MainWindow::refresh_recent() {
+    recent_menu_->clear();
+    const QStringList recent = QSettings{}.value(QString::fromLatin1(RECENT_KEY)).toStringList();
+    for (const QString& path : recent) {
+        recent_menu_->addAction(path, this, [this, path] { open_path(path); });
+    }
+    recent_menu_->setEnabled(!recent.isEmpty());
+}
+
+void MainWindow::remember_recent(const QString& path) {
+    QSettings settings;
+    QStringList recent = settings.value(QString::fromLatin1(RECENT_KEY)).toStringList();
+    recent.removeAll(path);
+    recent.prepend(path);
+    while (recent.size() > MAX_RECENT) {
+        recent.removeLast();
+    }
+    settings.setValue(QString::fromLatin1(RECENT_KEY), recent);
+    refresh_recent();
+}
+
+bool MainWindow::confirm_discard() {
+    if (!controller_.editor().modified()) {
+        return true;
+    }
+    const auto answer = QMessageBox::question(
+        this,
+        QString::fromLatin1(APPLICATION_NAME),
+        tr("The drawing has unsaved changes. Save them?"),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
+        QMessageBox::Save);
+    if (answer == QMessageBox::Save) {
+        return save_document();
+    }
+    return answer == QMessageBox::Discard;
+}
+
+void MainWindow::new_document() {
+    if (confirm_discard()) {
+        controller_.start_new();
+        canvas_->fit_page();
+    }
+}
+
+void MainWindow::open_document() {
+    const QString path = QFileDialog::getOpenFileName(
+        this,
+        tr("Open"),
+        last_directory(),
+        filter(tr("BorbaDraw drawing"), infra::FILE_EXTENSION) + QStringLiteral(";;") +
+            filter(tr("SVG drawing"), SVG_EXTENSION));
+    if (!path.isEmpty()) {
+        open_path(path);
+    }
+}
+
+bool MainWindow::save_document() {
+    if (controller_.file_path().isEmpty()) {
+        return save_document_as();
+    }
+    const auto saved = infra::save_document(controller_.document(), controller_.file_path());
+    if (!saved) {
+        show_failure(messages::describe(saved.error()));
+        return false;
+    }
+    controller_.editor().mark_saved();
+    controller_.inform(tr("Saved %1").arg(controller_.file_path()));
+    controller_.touch();
+    return true;
+}
+
+bool MainWindow::save_document_as() {
+    const QString path = with_extension(
+        QFileDialog::getSaveFileName(
+            this,
+            tr("Save As"),
+            suggested_path(QString::fromLatin1(infra::FILE_EXTENSION)),
+            filter(tr("BorbaDraw drawing"), infra::FILE_EXTENSION)),
+        infra::FILE_EXTENSION);
+    if (path.isEmpty()) {
+        return false;
+    }
+    controller_.set_file_path(path);
+    remember_recent(path);
+    remember_directory(path);
+    return save_document();
+}
+
+void MainWindow::import_svg() {
+    const QString path = QFileDialog::getOpenFileName(
+        this, tr("Import SVG"), last_directory(), filter(tr("SVG drawing"), SVG_EXTENSION));
+    if (!path.isEmpty()) {
+        import_svg_from(path);
+    }
+}
+
+void MainWindow::import_svg_from(const QString& path) {
+    auto shapes = infra::import_svg_file(path);
+    if (!shapes) {
+        show_failure(messages::describe(shapes.error()));
+        return;
+    }
+    remember_directory(path);
+    if (controller_.apply(
+            controller_.editor().insert(std::move(*shapes), application::EditAction::Import))) {
+        canvas_->set_tool(ToolKind::Select);
+        controller_.inform(tr("Imported %1").arg(QFileInfo{path}.fileName()));
+    }
+}
+
+void MainWindow::export_svg() {
+    const QString path = with_extension(
+        QFileDialog::getSaveFileName(
+            this,
+            tr("Export SVG"),
+            suggested_path(QString::fromLatin1(SVG_EXTENSION)),
+            filter(tr("SVG drawing"), SVG_EXTENSION)),
+        SVG_EXTENSION);
+    if (path.isEmpty()) {
+        return;
+    }
+    const auto exported = infra::export_svg(controller_.document(), path);
+    exported ? controller_.inform(tr("Exported %1").arg(path))
+             : show_failure(messages::describe(exported.error()));
+}
+
+void MainWindow::export_png() {
+    const auto options = PngExportDialog::ask(this);
+    if (!options) {
+        return;
+    }
+    const QString path = with_extension(
+        QFileDialog::getSaveFileName(
+            this,
+            tr("Export PNG"),
+            suggested_path(QString::fromLatin1(PNG_EXTENSION)),
+            filter(tr("PNG image"), PNG_EXTENSION)),
+        PNG_EXTENSION);
+    if (path.isEmpty()) {
+        return;
+    }
+    const auto exported =
+        infra::export_png(controller_.document(), path, options->dpi, options->background);
+    exported ? controller_.inform(tr("Exported %1").arg(path))
+             : show_failure(messages::describe(exported.error()));
+}
+
+void MainWindow::export_pdf() {
+    const QString path = with_extension(
+        QFileDialog::getSaveFileName(
+            this,
+            tr("Export PDF"),
+            suggested_path(QString::fromLatin1(PDF_EXTENSION)),
+            filter(tr("PDF document"), PDF_EXTENSION)),
+        PDF_EXTENSION);
+    if (path.isEmpty()) {
+        return;
+    }
+    const auto exported = infra::export_pdf(controller_.document(), path);
+    exported ? controller_.inform(tr("Exported %1").arg(path))
+             : show_failure(messages::describe(exported.error()));
+}
+
+void MainWindow::page_setup() {
+    if (const auto page = PageSetupDialog::ask(this, controller_.document().page())) {
+        if (controller_.apply(controller_.editor().set_page(*page))) {
+            canvas_->fit_page();
+        }
+    }
+}
+
+void MainWindow::copy() {
+    const std::vector<domain::Shape> shapes = controller_.editor().selected_shapes();
+    if (shapes.empty()) {
+        return;
+    }
+    auto* mime = new QMimeData;
+    mime->setData(QString::fromLatin1(SHAPES_MIME), infra::encode_shapes(shapes));
+    QApplication::clipboard()->setMimeData(mime);
+}
+
+void MainWindow::cut() {
+    copy();
+    controller_.apply(controller_.editor().remove_selection());
+}
+
+void MainWindow::paste() {
+    const QMimeData* mime = QApplication::clipboard()->mimeData();
+    if (mime == nullptr) {
+        return;
+    }
+    if (mime->hasFormat(QString::fromLatin1(SHAPES_MIME))) {
+        auto shapes = infra::decode_shapes(mime->data(QString::fromLatin1(SHAPES_MIME)));
+        if (!shapes) {
+            show_failure(messages::describe(shapes.error()));
+            return;
+        }
+        controller_.apply(
+            controller_.editor().insert(std::move(*shapes), application::EditAction::Paste));
+        return;
+    }
+    const QByteArray svg = mime->hasFormat(QString::fromLatin1(SVG_MIME))
+                               ? mime->data(QString::fromLatin1(SVG_MIME))
+                               : mime->text().toUtf8();
+    if (svg.contains("<svg")) {
+        auto shapes = infra::import_svg(svg);
+        if (shapes) {
+            controller_.apply(
+                controller_.editor().insert(std::move(*shapes), application::EditAction::Paste));
+        }
+    }
+}
+
+void MainWindow::flip(domain::Axis axis) {
+    const auto bounds = controller_.editor().selection_bounds();
+    if (!bounds) {
+        return;
+    }
+    const domain::Scale mirror =
+        axis == domain::Axis::Horizontal ? domain::Scale{-1.0, 1.0} : domain::Scale{1.0, -1.0};
+    controller_.apply(controller_.editor().transform_selection(
+        domain::Transform::scaling(mirror, bounds->center()), application::EditAction::Transform));
+}
+
+void MainWindow::rotate_quarter(double degrees) {
+    const auto bounds = controller_.editor().selection_bounds();
+    if (!bounds) {
+        return;
+    }
+    controller_.apply(controller_.editor().transform_selection(
+        domain::Transform::rotation(domain::Angle::from_degrees(degrees), bounds->center()),
+        application::EditAction::Transform));
+}
+
+void MainWindow::set_grid_spacing() {
+    bool accepted = false;
+    const double spacing = QInputDialog::getDouble(
+        this,
+        tr("Grid Spacing"),
+        tr("Spacing (mm)"),
+        canvas_->settings().grid_spacing,
+        MIN_GRID_MM,
+        MAX_GRID_MM,
+        GRID_DECIMALS,
+        &accepted);
+    if (accepted) {
+        CanvasSettings settings = canvas_->settings();
+        settings.grid_spacing = spacing;
+        canvas_->set_settings(settings);
+    }
+}
+
+void MainWindow::apply_setting(bool CanvasSettings::* flag, bool value) {
+    CanvasSettings settings = canvas_->settings();
+    settings.*flag = value;
+    canvas_->set_settings(settings);
+}
+
+void MainWindow::set_language(Language language) {
+    QSettings{}.setValue(QString::fromLatin1(LANGUAGE_KEY), language_code(language));
+    QMessageBox::information(
+        this,
+        QString::fromLatin1(APPLICATION_NAME),
+        tr("Restart BorbaDraw to use the new language."));
+}
+
+void MainWindow::show_failure(const QString& message) {
+    message_->setStyleSheet(
+        QStringLiteral("color: %1;").arg(theme::qt(domain::brand::DESTRUCTIVE).name()));
+    message_->setText(message);
+    QTimer::singleShot(
+        FAILURE_MESSAGE_MS, message_, [label = message_] { label->setStyleSheet({}); });
+}
+
+QString MainWindow::suggested_path(const QString& extension) const {
+    const QString& current = controller_.file_path();
+    if (current.isEmpty()) {
+        return QStringLiteral("%1/%2.%3").arg(last_directory(), tr("drawing"), extension);
+    }
+    const QFileInfo info{current};
+    return QStringLiteral("%1/%2.%3").arg(info.absolutePath(), info.completeBaseName(), extension);
+}
+
+} // namespace borba::draw::ui

@@ -1,0 +1,141 @@
+#pragma once
+
+#include <QWidget>
+#include <array>
+#include <memory>
+#include <optional>
+
+#include "borba/draw/domain/snap.hpp"
+#include "borba/draw/ui/document_controller.hpp"
+#include "borba/draw/ui/tools/tool.hpp"
+#include "borba/draw/ui/view.hpp"
+
+namespace borba::draw::ui {
+
+/// What the canvas shows and what new points snap to.
+struct CanvasSettings {
+    /// Spacing of a new document grid, in millimetres.
+    static constexpr double DEFAULT_GRID_MM = 5.0;
+
+    bool show_grid = false;
+    bool show_guides = true;
+    bool snap_to_grid = false;
+    bool snap_to_guides = true;
+    bool snap_to_objects = true;
+    double grid_spacing = DEFAULT_GRID_MM;
+};
+
+/// The drawing area: paints the page and the document, routes input to the active tool.
+class Canvas final : public QWidget, public ToolHost {
+    Q_OBJECT
+
+public:
+    /// @param controller the document shown, outliving the canvas
+    /// @param parent the owning widget
+    explicit Canvas(DocumentController& controller, QWidget* parent = nullptr);
+
+    ~Canvas() override;
+    Canvas(const Canvas&) = delete;
+    Canvas& operator=(const Canvas&) = delete;
+    Canvas(Canvas&&) = delete;
+    Canvas& operator=(Canvas&&) = delete;
+
+    [[nodiscard]] ToolKind tool() const {
+        return active_;
+    }
+
+    /// @param kind the tool that takes over
+    void set_tool(ToolKind kind);
+
+    [[nodiscard]] const CanvasSettings& settings() const {
+        return settings_;
+    }
+
+    /// @param settings what to show and snap to
+    void set_settings(const CanvasSettings& settings);
+
+    void fit_page();
+    void fit_selection();
+    void zoom_in();
+    void zoom_out();
+    void zoom_actual();
+
+    /// Where the mouse last was, in document coordinates.
+    [[nodiscard]] std::optional<domain::Point> cursor_position() const {
+        return cursor_position_;
+    }
+
+    /// A guide is being dragged out of a ruler.
+    /// @param orientation horizontal from the top ruler, vertical from the left one
+    /// @param global the mouse, in global coordinates
+    void drag_guide(domain::Orientation orientation, QPoint global);
+
+    /// The guide dragged out of a ruler was let go.
+    /// @param global the mouse, in global coordinates
+    void drop_guide(QPoint global);
+
+    // ToolHost
+    DocumentController& controller() override;
+    [[nodiscard]] const ViewTransform& view() const override;
+    void set_view(const ViewTransform& view) override;
+    void show_preview(domain::Document preview) override;
+    void clear_preview() override;
+    void refresh() override;
+    [[nodiscard]] domain::Point
+    snapped(domain::Point point, std::span<const domain::ShapeId> ignored) const override;
+    [[nodiscard]] domain::Vector snapped_offset(
+        const domain::Rect& box,
+        domain::Vector offset,
+        std::span<const domain::ShapeId> ignored) const override;
+    [[nodiscard]] double pick_tolerance() const override;
+    [[nodiscard]] std::optional<std::size_t> guide_at(QPointF screen) const override;
+    [[nodiscard]] bool inside(QPointF screen) const override;
+    std::optional<TextEntry> ask_text(const TextEntry& initial) override;
+    void set_cursor(Qt::CursorShape cursor) override;
+    void activate_tool(ToolKind kind) override;
+    void zoom_to(const domain::Rect& area) override;
+
+Q_SIGNALS:
+    /// Zoom or scroll changed.
+    void view_changed();
+    /// The mouse moved over the canvas.
+    void cursor_moved();
+    /// Another tool took over.
+    void tool_changed(ToolKind kind);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+
+private:
+    [[nodiscard]] PointerEvent pointer(const QMouseEvent& event) const;
+    [[nodiscard]] Tool& active_tool() const;
+    [[nodiscard]] domain::SnapField snap_field(std::span<const domain::ShapeId> ignored) const;
+    [[nodiscard]] double snap_threshold() const;
+    [[nodiscard]] const domain::Document& shown() const;
+    void paint_grid(QPainter& painter) const;
+    void paint_guides(QPainter& painter) const;
+
+    DocumentController& controller_;
+    ViewTransform view_;
+    CanvasSettings settings_;
+    std::array<std::unique_ptr<Tool>, ALL_TOOLS.size()> tools_;
+    ToolKind active_ = ToolKind::Select;
+    std::optional<domain::Document> preview_;
+    std::optional<domain::Point> cursor_position_;
+    std::optional<QPointF> pan_from_;
+    std::optional<domain::Guide> pending_guide_;
+    bool space_held_ = false;
+    bool fitted_ = false;
+};
+
+} // namespace borba::draw::ui

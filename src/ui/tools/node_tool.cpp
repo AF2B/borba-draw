@@ -1,0 +1,243 @@
+#include <QCoreApplication>
+#include <algorithm>
+
+#include "borba/draw/infra/qt_geometry.hpp"
+#include "borba/draw/ui/theme.hpp"
+#include "borba/draw/ui/tools/tools.hpp"
+
+#include "tools/overlay.hpp"
+
+namespace borba::draw::ui {
+
+namespace {
+
+constexpr std::array HANDLE_SIDES{domain::HandleSide::Incoming, domain::HandleSide::Outgoing};
+
+/// The point in the shape's own coordinates, or nothing when the shape is squashed flat.
+std::optional<domain::Point> local(const domain::Shape& shape, domain::Point point) {
+    const auto inverse = shape.transform.inverted();
+    if (!inverse) {
+        return std::nullopt;
+    }
+    return inverse->apply(point);
+}
+
+bool contains(const std::vector<domain::NodeRef>& nodes, domain::NodeRef node) {
+    return std::ranges::find(nodes, node) != nodes.end();
+}
+
+} // namespace
+
+void NodeTool::press(const PointerEvent& event) {
+    if (event.button != Qt::LeftButton) {
+        return;
+    }
+    const auto current = target();
+    if (current) {
+        const domain::Shape& shape = current->shape.get();
+        const domain::Path& path = current->path.get();
+        const auto on_screen = [&](domain::Point local_point) {
+            return host().view().to_screen(shape.transform.apply(local_point));
+        };
+        for (const domain::NodeRef node : domain::nodes(path)) {
+            for (const domain::HandleSide side : HANDLE_SIDES) {
+                const auto handle = domain::handle_position(path, {node, side});
+                if (handle && overlay::near(on_screen(*handle), event.screen)) {
+                    dragged_handle_ = domain::HandleRef{node, side};
+                    edited_ = path;
+                    return;
+                }
+            }
+        }
+        for (const domain::NodeRef node : domain::nodes(path)) {
+            const auto position = domain::node_position(path, node);
+            if (position && overlay::near(on_screen(*position), event.screen)) {
+                if (event.modifiers.testFlag(Qt::ShiftModifier)) {
+                    if (contains(selected_, node)) {
+                        std::erase(selected_, node);
+                    } else {
+                        selected_.push_back(node);
+                    }
+                } else if (!contains(selected_, node)) {
+                    selected_ = {node};
+                }
+                dragged_node_ = node;
+                edited_ = path;
+                last_local_ = local(shape, event.document).value_or(*position);
+                host().refresh();
+                return;
+            }
+        }
+    }
+    selected_.clear();
+    auto& editor = host().controller().editor();
+    const auto hit = editor.document().shape_at(event.document, host().pick_tolerance());
+    const auto found = hit ? editor.document().find(*hit) : std::nullopt;
+    if (hit && found) {
+        editor.select({*hit});
+        if (domain::kind_of(found->get().geometry) != domain::ShapeKind::Path) {
+            host().controller().inform(
+                QCoreApplication::translate(
+                    "Tools", "Convert the object to curves (Ctrl+Q) to edit its nodes."));
+        }
+    } else {
+        editor.clear_selection();
+    }
+    host().controller().touch();
+}
+
+void NodeTool::move(const PointerEvent& event) {
+    const auto current = target();
+    if (!current || !edited_ || !event.buttons.testFlag(Qt::LeftButton)) {
+        return;
+    }
+    const auto ids = std::array{current->shape.get().id};
+    const domain::Point snapped = host().snapped(event.document, ids);
+    const auto point = local(current->shape.get(), snapped);
+    if (!point) {
+        return;
+    }
+    if (dragged_handle_) {
+        edited_ = domain::with_handle_moved(*edited_, *dragged_handle_, *point);
+    } else if (dragged_node_) {
+        const domain::Vector offset = *point - last_local_;
+        for (const domain::NodeRef node : selected_) {
+            edited_ = domain::with_node_moved(*edited_, node, offset);
+        }
+        last_local_ = *point;
+    }
+    preview_path(*edited_);
+}
+
+void NodeTool::release(const PointerEvent& /*event*/) {
+    const auto current = target();
+    host().clear_preview();
+    if (current && edited_ && *edited_ != current->path.get()) {
+        auto& controller = host().controller();
+        controller.apply(controller.editor().set_path(current->shape.get().id, *edited_));
+    }
+    dragged_node_.reset();
+    dragged_handle_.reset();
+    edited_.reset();
+}
+
+bool NodeTool::key(const QKeyEvent& event) {
+    if (event.key() != Qt::Key_Delete && event.key() != Qt::Key_Backspace) {
+        return false;
+    }
+    const auto current = target();
+    if (!current || selected_.empty()) {
+        return false;
+    }
+    std::vector<domain::NodeRef> doomed = selected_;
+    std::ranges::sort(doomed, [](domain::NodeRef left, domain::NodeRef right) {
+        return std::pair{left.subpath, left.node} > std::pair{right.subpath, right.node};
+    });
+    domain::Path path = current->path.get();
+    for (const domain::NodeRef node : doomed) {
+        auto without = domain::without_node(path, node);
+        if (!without) {
+            host().controller().inform(
+                QCoreApplication::translate("Tools", "A path needs at least two nodes."));
+            return true;
+        }
+        path = std::move(*without);
+    }
+    selected_.clear();
+    auto& controller = host().controller();
+    controller.apply(controller.editor().set_path(current->shape.get().id, path));
+    return true;
+}
+
+void NodeTool::paint(QPainter& painter) const {
+    const auto current = target();
+    if (!current) {
+        return;
+    }
+    const domain::Shape& shape = current->shape.get();
+    const domain::Path& path = edited_ ? *edited_ : current->path.get();
+    const ViewTransform& view = host().view();
+    const auto on_screen = [&](domain::Point local_point) {
+        return view.to_screen(shape.transform.apply(local_point));
+    };
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(overlay::accent_pen());
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath((infra::to_qt(shape.transform) * view.qt()).map(infra::to_qt(path)));
+    for (const domain::NodeRef node : domain::nodes(path)) {
+        const auto anchor = domain::node_position(path, node);
+        if (!anchor) {
+            continue;
+        }
+        for (const domain::HandleSide side : HANDLE_SIDES) {
+            if (const auto handle = domain::handle_position(path, {node, side})) {
+                painter.setPen(overlay::accent_pen());
+                painter.drawLine(on_screen(*anchor), on_screen(*handle));
+                overlay::diamond(
+                    painter,
+                    on_screen(*handle),
+                    overlay::CONTROL_SIZE_PX,
+                    theme::qt(domain::brand::MIDNIGHT));
+            }
+        }
+        const bool chosen = contains(selected_, node);
+        overlay::square(
+            painter,
+            on_screen(*anchor),
+            overlay::NODE_SIZE_PX,
+            theme::qt(chosen ? domain::brand::ELECTRIC_BLUE : domain::brand::WHITE));
+    }
+    painter.restore();
+}
+
+void NodeTool::cancel() {
+    host().clear_preview();
+    dragged_node_.reset();
+    dragged_handle_.reset();
+    edited_.reset();
+    selected_.clear();
+}
+
+QString NodeTool::hint() const {
+    return QCoreApplication::translate(
+        "Tools",
+        "Shape: drag nodes and Bézier handles, Shift adds nodes to the selection, Delete removes "
+        "them. Click another curve to edit it.");
+}
+
+Qt::CursorShape NodeTool::cursor() const {
+    return Qt::PointingHandCursor;
+}
+
+std::optional<NodeTool::Target> NodeTool::target() const {
+    const auto& editor = host().controller().editor();
+    if (editor.selection().size() != 1) {
+        return std::nullopt;
+    }
+    const auto shape = editor.document().find(editor.selection().ids().front());
+    if (!shape) {
+        return std::nullopt;
+    }
+    const auto* geometry = std::get_if<domain::PathGeometry>(&shape->get().geometry);
+    if (geometry == nullptr) {
+        return std::nullopt;
+    }
+    return Target{shape->get(), geometry->path};
+}
+
+void NodeTool::preview_path(const domain::Path& path) {
+    const auto current = target();
+    if (!current) {
+        return;
+    }
+    domain::Document preview = host().controller().document();
+    const auto edited = preview.update(current->shape.get().id, [&path](domain::Shape& shape) {
+        shape.geometry = domain::PathGeometry{path};
+    });
+    if (edited) {
+        host().show_preview(std::move(preview));
+    }
+}
+
+} // namespace borba::draw::ui
