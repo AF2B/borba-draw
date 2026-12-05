@@ -7,6 +7,7 @@ SOURCES := $(shell find include src tests -name '*.cpp' -o -name '*.hpp' 2>/dev/
 TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
 JOBS ?= $(shell nproc)
 EXECUTABLE := ./build/$(PRESET)/src/app/borbadraw
+VERSION := $(shell sed -n 's/^ *VERSION \([0-9.]*\)$$/\1/p' CMakeLists.txt)
 
 .DEFAULT_GOAL := help
 
@@ -73,6 +74,18 @@ package-windows: ## Windows (MSVC + Qt): build, test and zip the app with its Qt
 	cp dist/stage/bin/borbadraw.exe dist/BorbaDraw/
 	windeployqt --release --compiler-runtime dist/BorbaDraw/borbadraw.exe
 	cd dist && cmake -E tar cf BorbaDraw-windows-x64.zip --format=zip BorbaDraw
+
+.PHONY: installer-windows
+installer-windows: package-windows ## Windows: build the setup.exe (Inno Setup) with .bdraw file association
+	iscc //DAppVersion=$(VERSION) packaging/windows/borbadraw.iss
+
+.PHONY: aur
+aur: ## Refresh packaging/arch/.SRCINFO for the AUR (needs makepkg); you push it to the AUR
+	cd packaging/arch && makepkg --printsrcinfo > .SRCINFO
+
+.PHONY: version
+version: ## Print the project version
+	@echo $(VERSION)
 
 .PHONY: clean
 clean: ## Remove every build and package directory

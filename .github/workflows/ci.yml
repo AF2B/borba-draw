@@ -44,6 +44,11 @@ jobs:
   windows:
     name: build, tests and package on Windows
     runs-on: windows-latest
+    env:
+      # Optional: a base64 PFX code-signing certificate and its password. Without them the
+      # installer ships unsigned and Windows SmartScreen warns on first run.
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: MSVC environment
@@ -54,16 +59,27 @@ jobs:
           version: '6.8.3'
           arch: win64_msvc2022_64
           cache: true
-      - name: Install make
-        run: choco install make --no-progress -y
-      - name: Build, test and package
+      - name: Install make and Inno Setup
+        run: choco install make innosetup --no-progress -y
+      - name: Build, test, package and make the installer
         shell: bash
-        run: make package-windows
+        run: make installer-windows
+      - name: Sign the installer
+        if: env.WINDOWS_CERTIFICATE != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'certificate.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -like '*x64*' } | Select-Object -Last 1
+          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 (Get-ChildItem dist\*-setup.exe).FullName
+          Remove-Item $pfx
       - name: Upload the Windows build
         uses: actions/upload-artifact@v4
         with:
           name: BorbaDraw-windows-x64
-          path: dist/BorbaDraw-windows-x64.zip
+          path: |
+            dist/BorbaDraw-windows-x64.zip
+            dist/*-setup.exe
 
   release:
     name: publish the release
@@ -78,4 +94,6 @@ jobs:
           name: BorbaDraw-windows-x64
       - uses: softprops/action-gh-release@v2
         with:
-          files: BorbaDraw-windows-x64.zip
+          files: |
+            BorbaDraw-windows-x64.zip
+            *-setup.exe

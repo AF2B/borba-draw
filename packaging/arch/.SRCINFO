@@ -1,0 +1,18 @@
+pkgbase = borba-draw
+	pkgdesc = BorbaDraw: vector illustration with the BORBA look (Qt 6, C++23)
+	pkgver = 2.0.0
+	pkgrel = 1
+	url = https://github.com/AF2B/borba-draw
+	arch = x86_64
+	license = MIT OR Apache-2.0
+	makedepends = git
+	makedepends = cmake
+	makedepends = ninja
+	makedepends = qt6-tools
+	depends = qt6-base
+	depends = qt6-svg
+	optdepends = qt6-translations: Qt dialogs in Brazilian Portuguese
+	source = git+https://github.com/AF2B/borba-draw.git#tag=v2.0.0
+	sha256sums = SKIP
+
+pkgname = borba-draw
