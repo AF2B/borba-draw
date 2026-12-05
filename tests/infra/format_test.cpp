@@ -20,15 +20,21 @@ domain::Document sample() {
     rect.style.opacity = *domain::Opacity::of(0.4);
     REQUIRE(document.insert(document.with_fresh_ids(rect)));
 
-    domain::Shape text;
-    text.geometry = domain::TextGeometry{
-        {5, 5},
-        "Olá\nBORBA.",
-        {"Inter", 18, domain::FontWeight::Bold, domain::FontSlant::Italic},
-        {20, 12},
-        {domain::TextAlignment::Center, 120.0, 1.5},
-        domain::Path{
-            {domain::SubPath{{0, 0}, {domain::LineSegment{{50, 0}}}, domain::Closure::Open}}}};
+    domain::Shape text{
+        {},
+        {},
+        domain::TextGeometry{
+            {5, 5},
+            "Olá\nBORBA.",
+            {"Inter", 18, domain::FontWeight::Bold, domain::FontSlant::Italic},
+            {20, 12},
+            {domain::TextAlignment::Center, 120.0, 1.5},
+            domain::Path{
+                {domain::SubPath{{0, 0}, {domain::LineSegment{{50, 0}}}, domain::Closure::Open}}}},
+        {},
+        {},
+        {},
+        {}};
     text.style.stroke.reset();
     text.style.fill = domain::brand::MIDNIGHT;
     REQUIRE(document.insert(document.with_fresh_ids(text)));
