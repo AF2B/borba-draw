@@ -68,7 +68,7 @@ TEST_CASE("drawing on the canvas adds a shape that undo removes", "[ui][canvas]"
     REQUIRE(editor.document().layers().front().shapes.empty());
 }
 
-TEST_CASE("the pen tool draws a closed Bézier shape", "[ui][canvas]") {
+TEST_CASE("the pen tool draws a closed Bezier shape", "[ui][canvas]") {
     ui::MainWindow window;
     window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
     window.show();
