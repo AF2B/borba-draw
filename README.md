@@ -5,7 +5,8 @@
 ![BorbaDraw with a rectangle, an ellipse and a polygon; the ellipse is selected](docs/images/main-window.png)
 
 BorbaDraw is a desktop vector editor in the spirit of CorelDRAW: shapes, Bézier curves, text, layers,
-boolean shaping and exports to SVG, PNG and PDF. It is written in C++23 with Qt 6, organised in
+pages, gradients, PowerClip, boolean shaping, bitmap tracing, and exports to SVG, PNG, print-ready PDF
+and DXF. It is written in C++23 with Qt 6, organised in
 domain-driven layers, and styled with the Borba Design System (midnight background, Electric Blue
 accents, square corners, Inter and JetBrains Mono bundled inside the executable).
 
@@ -15,20 +16,29 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
 
 - **Drawing**: rectangles (rounded corners), ellipses, regular polygons, 2-point lines, a Bézier pen
   (click for corners, drag for smooth nodes, click the first node to close), freehand smoothed into
-  curves, and multi-line text in any installed font.
+  curves, dimension lines with their length, and multi-line text typed directly on the canvas, with
+  alignment, letter and line spacing, or set along any outline.
 - **Editing**: pick, move, scale and rotate with handles; window and crossing area selection; node
-  editing of curves (move nodes and handles, delete nodes); convert to curves; flip; rotate 90°;
-  duplicate; cut, copy and paste (also SVG pasted from other programs); undo and redo of everything,
-  each step named in the Edit menu.
-- **Arranging**: group and ungroup, stacking order, align on edges or centres, distribute evenly.
-- **Shaping**: weld (union), trim (back minus front) and intersect.
+  editing (smooth, symmetric and cusp nodes, add a node with a double click, turn segments into lines
+  or curves); knife and eraser; convert to curves; flip; rotate 90°; duplicate; cut, copy and paste
+  (also SVG pasted from other programs); undo and redo of everything, each step named in the Edit menu.
+- **Arranging**: group and ungroup, PowerClip (place inside a frame), stacking order, align, distribute,
+  grid arrays and arrays around a centre.
+- **Shaping**: weld (union), trim (back minus front), intersect, outline to object and contours.
+- **Pages and styles**: several pages per document, saved styles, an eyedropper that copies paint,
+  and the colours of the drawing next to the brand palette.
+- **Images**: import PNG, JPEG, WebP, BMP or GIF at their physical size and trace them into vectors.
 - **Precision**: millimetre rulers, guides dragged out of the rulers, an adjustable grid, and snapping
   to grid, guides, page and object edges and centres. Shift constrains angles to 15° steps.
 - **Colour**: the BORBA palette on the right edge (left click fills, right click outlines; the crossed
-  swatch removes), any other colour with alpha, outline width and object opacity.
+  swatch removes), any other colour with alpha, linear and radial gradients, dashed outlines, arrow
+  and dot ends, outline width and object opacity.
 - **Layers**: add, delete, rename, hide, lock, reorder, and move the selection between layers.
-- **Files**: the native `.bdraw` format (versioned, readable JSON, saved atomically), SVG import
-  (also by drag and drop), and export of the page to SVG, PNG (any DPI, paper or transparent) and PDF.
+- **Files**: the native `.bdraw` format (versioned, readable JSON, saved atomically, version 1 files
+  still open), SVG and DXF import (also by drag and drop), export to SVG, PNG (any DPI, paper or
+  transparent), PDF and DXF, print PDFs with bleed, crop marks and CMYK, export of the selection alone
+  or of each layer, and a recovery copy every two minutes that is offered back after a crash.
+- **Comfort**: a command palette (`Ctrl+K`) over every menu command, dark and light themes.
 
 ## Install
 
@@ -43,12 +53,15 @@ make install
 ```
 
 `make install` puts `borbadraw`, its menu entry and its icon under `~/.local`. A `PKGBUILD` for a
-system package lives in `packaging/arch/`.
+system package lives in `packaging/arch/`; `make aur` refreshes its `.SRCINFO` for publishing to the
+AUR.
 
 ### Windows
 
-Download `BorbaDraw-windows-x64.zip` from the latest release (or from the artifacts of the CI run),
-unzip it anywhere and open `borbadraw.exe`. The zip carries the Qt runtime and the BORBA fonts.
+Download `BorbaDraw-<version>-setup.exe` from the latest release (or from the artifacts of the CI run)
+and run it: it installs BorbaDraw for you or for everyone, adds it to the Start menu and opens `.bdraw`
+files with it. The installer is not signed yet, so Windows SmartScreen asks for confirmation on the
+first run. `BorbaDraw-windows-x64.zip` is the same program without installing anything.
 
 ## Use
 
@@ -62,7 +75,11 @@ unzip it anywhere and open `borbadraw.exe`. The zip carries the Qt runtime and t
 | 2-point line | `L` | Drag from start to end; Shift keeps 15° steps |
 | Bézier pen | `B` | Click corners, drag smooth nodes; Enter, double click or right click finishes |
 | Freehand | `P` / `F5` | Drag; ending where you started closes the shape |
-| Text | `T` / `F8` | Click to type; click a text to edit it |
+| Text | `T` / `F8` | Click and type on the canvas; Ctrl+Enter or a click outside finishes |
+| Dimension | `D` | Drag between two points to measure them |
+| Eyedropper | `I` | Click an object to copy its paint to the selection |
+| Knife | `K` | Drag a line across shapes to cut them in two |
+| Eraser | `X` | Drag over shapes to rub out what the pen covers |
 | Pan | `H` | Drag the view; the middle button and Space pan with any tool |
 | Zoom | `Z` | Click in, right click out, drag an area |
 
@@ -82,6 +99,8 @@ Everything goes through the `Makefile`; `make` lists the targets.
 | `make check` | Lint and tests |
 | `make translations` | Refresh `translations/*.ts` from the sources |
 | `make package-windows` | On Windows with MSVC and Qt: build, test and zip the app into `dist/` |
+| `make installer-windows` | On Windows: the zip plus the Inno Setup installer with `.bdraw` association |
+| `make aur` | Refresh `packaging/arch/.SRCINFO` (needs `makepkg`) |
 
 Requirements: CMake 3.28, Ninja, a C++23 compiler (GCC 14+, Clang 18+ or MSVC 2022) and Qt 6.8 or
 newer with the Svg and LinguistTools modules. Catch2 is fetched at a pinned tag when it is not
