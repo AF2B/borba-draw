@@ -1,0 +1,9 @@
+# Qt widgets own their children through the parent pointer given at construction:
+#  - cppcoreguidelines-owning-memory: `new QWidget{parent}` is the Qt ownership model.
+#  - readability-redundant-access-specifiers: `Q_SIGNALS:` expands to `public:`.
+#  - cppcoreguidelines-pro-type-static-cast-downcast: Qt events arrive as base classes.
+InheritParentConfig: true
+Checks: >
+  -cppcoreguidelines-owning-memory,
+  -readability-redundant-access-specifiers,
+  -cppcoreguidelines-pro-type-static-cast-downcast

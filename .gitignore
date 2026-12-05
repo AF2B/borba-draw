@@ -1,0 +1,6 @@
+.env
+.env.*
+build/
+.cache/
+*.user
+dist/
