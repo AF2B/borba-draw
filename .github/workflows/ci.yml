@@ -1,0 +1,81 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+# A newer push to the same pull request makes the older run pointless. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ARCH_PACKAGES: base-devel git cmake ninja clang qt6-base qt6-svg qt6-tools qt6-translations ttf-dejavu
+
+jobs:
+  lint:
+    name: format and static analysis on Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install toolchain
+        run: pacman -Syu --noconfirm $ARCH_PACKAGES
+      - uses: actions/checkout@v4
+      - name: Format and static analysis
+        run: make lint
+
+  arch:
+    name: build and tests on Arch Linux (${{ matrix.preset }})
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [release, asan]
+    steps:
+      - name: Install toolchain
+        run: pacman -Syu --noconfirm $ARCH_PACKAGES
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: make test PRESET=${{ matrix.preset }}
+
+  windows:
+    name: build, tests and package on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Install make
+        run: choco install make --no-progress -y
+      - name: Build, test and package
+        shell: bash
+        run: make package-windows
+      - name: Upload the Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BorbaDraw-windows-x64
+          path: dist/BorbaDraw-windows-x64.zip
+
+  release:
+    name: publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, arch, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BorbaDraw-windows-x64
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: BorbaDraw-windows-x64.zip

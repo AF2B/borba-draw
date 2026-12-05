@@ -1,0 +1,27 @@
+# Maintainer: André Borba
+pkgname=borba-draw
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='BorbaDraw: vector illustration with the BORBA look (Qt 6, C++23)'
+arch=('x86_64')
+url='https://github.com/AF2B/borba-draw'
+license=('MIT OR Apache-2.0')
+depends=('qt6-base' 'qt6-svg')
+makedepends=('git' 'cmake' 'ninja' 'qt6-tools')
+optdepends=('qt6-translations: Qt dialogs in Brazilian Portuguese')
+source=("git+${url}.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+
+build() {
+    cmake -S borba-draw -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTING=OFF
+    cmake --build build
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install build
+    install -Dm644 borba-draw/LICENSE-MIT "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
+    install -Dm644 borba-draw/LICENSE-APACHE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-APACHE"
+}
