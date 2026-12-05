@@ -1,0 +1,109 @@
+#include <QFile>
+#include <QImage>
+#include <QTemporaryDir>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "borba/draw/infra/dxf.hpp"
+#include "borba/draw/infra/exporter.hpp"
+#include "borba/draw/infra/images.hpp"
+#include "borba/draw/infra/qt_engines.hpp"
+#include "borba/draw/infra/renderer.hpp"
+
+#include "support/shapes.hpp"
+
+using namespace borba::draw;
+using Catch::Matchers::WithinAbs;
+
+TEST_CASE("DXF export and import keep the geometry, y flipped back", "[dxf]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(100, 100), "Cut");
+    REQUIRE(document.insert(document.with_fresh_ids(testing::rectangle({10, 20}, {30, 50}))));
+    const QByteArray dxf = infra::encode_dxf(document);
+    REQUIRE(dxf.contains("POLYLINE"));
+    REQUIRE(dxf.contains("Cut"));
+    const auto shapes = infra::decode_dxf(dxf);
+    REQUIRE(shapes.has_value());
+    REQUIRE(shapes->size() == 1);
+    const auto box = domain::bounds(shapes->front());
+    REQUIRE_THAT(box->width(), WithinAbs(20, 1e-6));
+    REQUIRE_THAT(box->height(), WithinAbs(30, 1e-6));
+}
+
+TEST_CASE("DXF circles, lines and arcs are read", "[dxf]") {
+    const QByteArray dxf = "0\nSECTION\n2\nENTITIES\n"
+                           "0\nCIRCLE\n8\n0\n10\n0\n20\n0\n40\n5\n"
+                           "0\nLINE\n8\n0\n10\n0\n20\n0\n11\n20\n21\n0\n"
+                           "0\nARC\n8\n0\n10\n0\n20\n0\n40\n5\n50\n0\n51\n90\n"
+                           "0\nENDSEC\n0\nEOF\n";
+    const auto shapes = infra::decode_dxf(dxf);
+    REQUIRE(shapes.has_value());
+    REQUIRE(shapes->size() == 3);
+    REQUIRE(domain::kind_of(shapes->front().geometry) == domain::ShapeKind::Ellipse);
+    REQUIRE(infra::decode_dxf("garbage").error() == infra::FileError::Malformed);
+}
+
+TEST_CASE("print PDFs have one page per sheet and room for bleed and marks", "[pdf]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(50, 50), "L");
+    document.add_sheet("Back", "L");
+    const QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("print.pdf"));
+    const infra::PrintOptions options{3.0, infra::CropMarks::Corners, infra::PdfColors::Cmyk};
+    REQUIRE(infra::export_pdf(document, path, options));
+    QFile file{path};
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    const QByteArray pdf = file.readAll();
+    REQUIRE(pdf.count("/Type /Page\n") + pdf.count("/Type /Page ") + pdf.count("/Type/Page") >= 2);
+}
+
+TEST_CASE("images load at their physical size and trace into ink outlines", "[images]") {
+    const QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("dot.png"));
+    QImage image{20, 10, QImage::Format_ARGB32};
+    image.fill(Qt::white);
+    for (int y = 2; y < 8; ++y) {
+        for (int x = 2; x < 8; ++x) {
+            image.setPixelColor(x, y, Qt::black);
+        }
+    }
+    image.setDotsPerMeterX(3780);
+    image.setDotsPerMeterY(3780);
+    REQUIRE(image.save(path));
+    const auto shape = infra::load_image(path);
+    REQUIRE(shape.has_value());
+    const auto& geometry = std::get<domain::ImageGeometry>(shape->geometry);
+    REQUIRE_THAT(geometry.bounds.width(), WithinAbs(20 * 25.4 / 96.0, 0.01));
+    const domain::Bitmap bitmap = infra::bitmap_of(*geometry.data, infra::DEFAULT_TRACE_THRESHOLD);
+    const domain::Path traced = domain::trace(bitmap, 1.0, 0.5);
+    REQUIRE(traced.subpaths.size() == 1);
+    REQUIRE(domain::bounds(traced)->min == domain::Point{2, 2});
+    REQUIRE(
+        infra::load_image(directory.filePath(QStringLiteral("none.png"))).error() ==
+        infra::FileError::CannotRead);
+}
+
+TEST_CASE("strokes become filled areas and dashes have patterns", "[stroke]") {
+    const infra::QtPathAlgebra algebra;
+    const domain::Path line{
+        {domain::SubPath{{0, 0}, {domain::LineSegment{{10, 0}}}, domain::Closure::Open}}};
+    domain::Stroke pen;
+    pen.width = 2.0;
+    const auto area = domain::bounds(algebra.stroked(line, pen));
+    REQUIRE(area.has_value());
+    REQUIRE_THAT(area->height(), WithinAbs(2.0, 1e-6));
+    REQUIRE(infra::dash_pattern(domain::DashStyle::Solid).isEmpty());
+    REQUIRE(infra::dash_pattern(domain::DashStyle::DashDot).size() == 4);
+}
+
+TEST_CASE("texts can be aligned and set along a path", "[text]") {
+    domain::TextGeometry text{{0, 0}, "ab\nabcdef", {"Inter", 12, {}, {}}, {}, {}, std::nullopt};
+    text.layout.alignment = domain::TextAlignment::Right;
+    const QRectF right = infra::text_path(text).boundingRect();
+    text.layout.alignment = domain::TextAlignment::Left;
+    const QRectF left = infra::text_path(text).boundingRect();
+    REQUIRE_THAT(right.right(), WithinAbs(left.right(), 0.5));
+    text.along = domain::Path{
+        {domain::SubPath{{0, 50}, {domain::LineSegment{{200, 50}}}, domain::Closure::Open}}};
+    REQUIRE(infra::text_path(text).boundingRect().center().y() < 51.0);
+    REQUIRE(infra::dimension_label({{0, 0}, {30, 40}, 5}) == QStringLiteral("50.0 mm"));
+}

@@ -457,7 +457,9 @@ std::optional<domain::Geometry> geometry_of(
                 state.font_size / domain::MM_PER_POINT,
                 state.weight,
                 state.slant},
-            {}};
+            {},
+            {},
+            std::nullopt};
     }
     return std::nullopt;
 }

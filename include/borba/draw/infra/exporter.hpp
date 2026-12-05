@@ -58,9 +58,33 @@ std::expected<void, FileError> export_svg(const domain::Document& document, cons
 std::expected<void, FileError>
 export_png(const domain::Document& document, const QString& path, Dpi dpi, Background background);
 
-/// One page, the size of the document page, vector.
+/// Colours written into a PDF.
+enum class PdfColors : std::uint8_t {
+    Rgb,  ///< Screen colours.
+    Cmyk, ///< Converted to cyan, magenta, yellow and black for the printer.
+};
+
+/// Whether crop marks are drawn around the trimmed page.
+enum class CropMarks : std::uint8_t {
+    None,
+    Corners,
+};
+
+/// Largest bleed accepted, in millimetres.
+inline constexpr double MAX_BLEED_MM = 20.0;
+
+/// How a PDF is prepared for print.
+struct PrintOptions {
+    double bleed = 0.0; ///< Extra drawing kept past the page edges, in millimetres.
+    CropMarks marks = CropMarks::None;
+    PdfColors colors = PdfColors::Rgb;
+};
+
+/// Every page of the document, vector, one PDF page each.
 /// @param document the document exported
 /// @param path the PDF file written
-std::expected<void, FileError> export_pdf(const domain::Document& document, const QString& path);
+/// @param options bleed, crop marks and colours
+std::expected<void, FileError>
+export_pdf(const domain::Document& document, const QString& path, const PrintOptions& options = {});
 
 } // namespace borba::draw::infra

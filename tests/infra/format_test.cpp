@@ -1,4 +1,5 @@
 #include <QTemporaryDir>
+#include <memory>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -24,7 +25,10 @@ domain::Document sample() {
         {5, 5},
         "Olá\nBORBA.",
         {"Inter", 18, domain::FontWeight::Bold, domain::FontSlant::Italic},
-        {20, 12}};
+        {20, 12},
+        {domain::TextAlignment::Center, 120.0, 1.5},
+        domain::Path{
+            {domain::SubPath{{0, 0}, {domain::LineSegment{{50, 0}}}, domain::Closure::Open}}}};
     text.style.stroke.reset();
     text.style.fill = domain::brand::MIDNIGHT;
     REQUIRE(document.insert(document.with_fresh_ids(text)));
@@ -42,6 +46,38 @@ domain::Document sample() {
     domain::Shape group;
     group.geometry = domain::GroupGeometry{{curve, polygon, ellipse}};
     REQUIRE(document.insert(document.with_fresh_ids(group)));
+
+    domain::Shape faded;
+    faded.geometry = domain::RectangleGeometry{{{0, 0}, {10, 10}}, 2.0};
+    faded.style.fill = domain::Gradient{
+        domain::GradientKind::Radial,
+        {0.25, 0.5},
+        {1.0, 1.0},
+        {{0.0, domain::brand::WHITE}, {0.4, domain::brand::GREY}, {1.0, domain::brand::BLACK}}};
+    faded.style.stroke = domain::Stroke{
+        domain::brand::ELECTRIC_BLUE,
+        0.5,
+        domain::LineJoin::Round,
+        domain::LineCap::Square,
+        domain::DashStyle::DashDot,
+        domain::Marker::Arrow,
+        domain::Marker::Circle};
+    domain::Shape picture;
+    auto pixels = std::make_shared<domain::ImageData>();
+    pixels->encoded = {0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF};
+    pixels->width = 3;
+    pixels->height = 2;
+    picture.geometry = domain::ImageGeometry{{{1, 1}, {4, 3}}, pixels};
+    domain::Shape measure;
+    measure.geometry = domain::DimensionGeometry{{0, 0}, {100, 0}, -8.5};
+    domain::Shape clipped;
+    clipped.geometry = domain::GroupGeometry{{faded, picture}, domain::ClipMode::FirstChildClips};
+    REQUIRE(document.insert(document.with_fresh_ids(clipped)));
+    REQUIRE(document.insert(document.with_fresh_ids(measure)));
+    document.save_style({"Destaque", faded.style});
+    document.add_sheet("Verso", "Base");
+    REQUIRE(document.insert(document.with_fresh_ids(testing::rectangle({5, 5}, {6, 6}))));
+    REQUIRE(document.activate_sheet(0));
 
     document.add_layer("Frente");
     REQUIRE(document.set_layer_lock(document.active_layer(), domain::Lock::Locked));
@@ -92,4 +128,21 @@ TEST_CASE("shapes survive a round trip through the clipboard format", "[format]"
     REQUIRE(decoded.has_value());
     REQUIRE(*decoded == shapes);
     REQUIRE(infra::decode_shapes(infra::encode(document)).error() == FileError::NotBorbaDraw);
+}
+
+TEST_CASE("version 1 files still open as a single page", "[format]") {
+    const QByteArray version_one = R"({
+        "format": "borbadraw", "version": 1, "page": {"width": 210, "height": 297},
+        "activeLayer": 1, "guides": [],
+        "layers": [{"id": 1, "name": "Layer 1", "visibility": "visible", "lock": "unlocked", "shapes": [
+            {"id": 2, "name": "", "kind": "rectangle", "transform": [1, 0, 0, 1, 0, 0],
+             "style": {"fill": "#0074D9", "stroke": {"color": "#000000", "width": 0.35, "join": "miter", "cap": "butt"},
+                       "opacity": 1},
+             "visibility": "visible", "lock": "unlocked", "bounds": [0, 0, 10, 10], "cornerRadius": 0}]}]})";
+    const auto document = infra::decode(version_one);
+    REQUIRE(document.has_value());
+    REQUIRE(document->sheets().size() == 1);
+    const auto& shape = document->layers().front().shapes.front();
+    REQUIRE(domain::solid_color(shape.style.fill) == domain::brand::ELECTRIC_BLUE);
+    REQUIRE(shape.style.stroke->dash == domain::DashStyle::Solid);
 }

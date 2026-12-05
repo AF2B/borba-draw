@@ -1,7 +1,14 @@
 #include "borba/draw/infra/renderer.hpp"
 
+#include <QHash>
+#include <QLinearGradient>
 #include <QPen>
+#include <QRadialGradient>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
 
+#include "borba/draw/domain/overloaded.hpp"
 #include "borba/draw/infra/qt_engines.hpp"
 #include "borba/draw/infra/qt_geometry.hpp"
 
@@ -9,7 +16,25 @@ namespace borba::draw::infra {
 
 namespace {
 
-Qt::PenJoinStyle to_qt(domain::LineJoin join) {
+/// Markers grow with the stroke: an arrow is this many widths long, a dot this many wide.
+constexpr double ARROW_LENGTH_WIDTHS = 5.0;
+constexpr double ARROW_HALF_WIDTH_WIDTHS = 2.0;
+constexpr double DOT_DIAMETER_WIDTHS = 3.0;
+/// Markers never get smaller than this, in millimetres.
+constexpr double MIN_MARKER_MM = 1.0;
+/// Dimensions: arrow size, label size and the gap between label and line, in millimetres.
+constexpr double DIMENSION_ARROW_MM = 2.0;
+constexpr double DIMENSION_LABEL_PT = 8.0;
+constexpr double DIMENSION_LABEL_GAP_MM = 1.0;
+constexpr double DIMENSION_LINE_MM = 0.2;
+constexpr auto DIMENSION_FONT = "Inter";
+constexpr int LABEL_DECIMALS = 1;
+/// Decoded images kept at most; the cache is cleared beyond.
+constexpr qsizetype IMAGE_CACHE_LIMIT = 64;
+/// Bytes of an encoded image hashed to tell it apart from an image freed at the same address.
+constexpr std::size_t FINGERPRINT_BYTES = 4096;
+
+Qt::PenJoinStyle qt_join(domain::LineJoin join) {
     switch (join) {
     case domain::LineJoin::Miter:
         return Qt::MiterJoin;
@@ -21,7 +46,7 @@ Qt::PenJoinStyle to_qt(domain::LineJoin join) {
     return Qt::MiterJoin;
 }
 
-Qt::PenCapStyle to_qt(domain::LineCap cap) {
+Qt::PenCapStyle qt_cap(domain::LineCap cap) {
     switch (cap) {
     case domain::LineCap::Butt:
         return Qt::FlatCap;
@@ -39,21 +64,211 @@ QPen pen_for(const domain::Style& style) {
     }
     QPen pen{infra::to_qt(style.stroke->color)};
     pen.setWidthF(style.stroke->width);
-    pen.setJoinStyle(to_qt(style.stroke->join));
-    pen.setCapStyle(to_qt(style.stroke->cap));
+    pen.setJoinStyle(qt_join(style.stroke->join));
+    pen.setCapStyle(qt_cap(style.stroke->cap));
+    const QList<qreal> dashes = dash_pattern(style.stroke->dash);
+    if (!dashes.isEmpty()) {
+        pen.setDashPattern(dashes);
+    }
     return pen;
 }
 
-QBrush brush_for(const domain::Style& style) {
-    return style.fill ? QBrush{infra::to_qt(*style.fill)} : QBrush{Qt::NoBrush};
+QPointF fraction_of(const QRectF& box, domain::Point fraction) {
+    return {box.left() + (box.width() * fraction.x), box.top() + (box.height() * fraction.y)};
 }
 
-QPainterPath outline_of(const domain::Shape& shape) {
+QBrush gradient_brush(const domain::Gradient& gradient, const QRectF& box) {
+    const QPointF start = fraction_of(box, gradient.start);
+    const QPointF end = fraction_of(box, gradient.end);
+    QGradientStops stops;
+    for (const domain::GradientStop& stop : gradient.stops) {
+        stops.append({stop.offset, infra::to_qt(stop.color)});
+    }
+    switch (gradient.kind) {
+    case domain::GradientKind::Linear: {
+        QLinearGradient linear{start, end};
+        linear.setStops(stops);
+        return QBrush{linear};
+    }
+    case domain::GradientKind::Radial: {
+        QRadialGradient radial{start, QLineF{start, end}.length()};
+        radial.setStops(stops);
+        return QBrush{radial};
+    }
+    }
+    return QBrush{Qt::NoBrush};
+}
+
+QBrush brush_for(const domain::Style& style, const QRectF& box) {
+    if (!style.fill) {
+        return QBrush{Qt::NoBrush};
+    }
+    return std::visit(
+        domain::Overloaded{
+            [](const domain::Color& color) { return QBrush{infra::to_qt(color)}; },
+            [&box](const domain::Gradient& gradient) { return gradient_brush(gradient, box); }},
+        *style.fill);
+}
+
+QPainterPath local_outline(const domain::Shape& shape) {
     if (const auto* text = std::get_if<domain::TextGeometry>(&shape.geometry)) {
         return text_path(*text);
     }
     const std::optional<domain::Path> outline = domain::primitive_outline(shape.geometry);
     return outline ? infra::to_qt(*outline) : QPainterPath{};
+}
+
+/// End point and direction (pointing outwards) of the open ends of a path.
+struct PathEnd {
+    QPointF tip;
+    QPointF from;
+};
+
+void paint_marker(QPainter& painter, domain::Marker marker, const PathEnd& end, double width) {
+    const QLineF axis{end.from, end.tip};
+    if (axis.length() < domain::LENGTH_EPSILON) {
+        return;
+    }
+    const QPointF direction = (end.tip - end.from) / axis.length();
+    const QPointF normal{-direction.y(), direction.x()};
+    switch (marker) {
+    case domain::Marker::None:
+        return;
+    case domain::Marker::Arrow: {
+        const double reach = std::max(width * ARROW_LENGTH_WIDTHS, MIN_MARKER_MM);
+        const double half =
+            std::max(width * ARROW_HALF_WIDTH_WIDTHS, MIN_MARKER_MM * domain::HALFWAY);
+        const QPointF base = end.tip - (direction * reach);
+        painter.drawPolygon(QPolygonF{{end.tip, base + (normal * half), base - (normal * half)}});
+        return;
+    }
+    case domain::Marker::Circle: {
+        const double radius =
+            std::max(width * DOT_DIAMETER_WIDTHS, MIN_MARKER_MM) * domain::HALFWAY;
+        painter.drawEllipse(end.tip, radius, radius);
+        return;
+    }
+    }
+}
+
+void paint_markers(QPainter& painter, const domain::Shape& shape) {
+    const auto& stroke = shape.style.stroke;
+    if (!stroke || (stroke->start_marker == domain::Marker::None &&
+                    stroke->end_marker == domain::Marker::None)) {
+        return;
+    }
+    const std::optional<domain::Path> outline = domain::primitive_outline(shape.geometry);
+    if (!outline) {
+        return;
+    }
+    painter.save();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(infra::to_qt(stroke->color));
+    for (const domain::Polyline& line : domain::flatten(*outline)) {
+        if (line.closure == domain::Closure::Closed || line.points.size() < 2) {
+            continue;
+        }
+        const auto& points = line.points;
+        paint_marker(
+            painter,
+            stroke->start_marker,
+            {to_qt(points.front()), to_qt(points[1])},
+            stroke->width);
+        paint_marker(
+            painter,
+            stroke->end_marker,
+            {to_qt(points.back()), to_qt(points[points.size() - 2])},
+            stroke->width);
+    }
+    painter.restore();
+}
+
+void paint_dimension(
+    QPainter& painter, const domain::DimensionGeometry& dimension, const domain::Style& style) {
+    const domain::Vector along = dimension.to - dimension.from;
+    const double reach = std::max(domain::length(along), domain::LENGTH_EPSILON);
+    const domain::Vector normal{-along.dy / reach, along.dx / reach};
+    const domain::Point start = dimension.from + (normal * dimension.offset);
+    const domain::Point end = dimension.to + (normal * dimension.offset);
+    const domain::Color color = style.stroke ? style.stroke->color : domain::brand::BLACK;
+    QPen pen{infra::to_qt(color)};
+    pen.setWidthF(style.stroke ? style.stroke->width : DIMENSION_LINE_MM);
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawLine(to_qt(dimension.from), to_qt(start));
+    painter.drawLine(to_qt(dimension.to), to_qt(end));
+    painter.drawLine(to_qt(start), to_qt(end));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(infra::to_qt(color));
+    paint_marker(
+        painter,
+        domain::Marker::Arrow,
+        {to_qt(start), to_qt(end)},
+        DIMENSION_ARROW_MM / ARROW_LENGTH_WIDTHS);
+    paint_marker(
+        painter,
+        domain::Marker::Arrow,
+        {to_qt(end), to_qt(start)},
+        DIMENSION_ARROW_MM / ARROW_LENGTH_WIDTHS);
+    const domain::TextGeometry label{
+        {},
+        dimension_label(dimension).toStdString(),
+        {DIMENSION_FONT, DIMENSION_LABEL_PT, {}, {}},
+        {},
+        {},
+        {}};
+    const QPainterPath text = text_path(label);
+    const QPointF middle = to_qt(domain::lerp(start, end, domain::HALFWAY));
+    QTransform placement;
+    placement.translate(middle.x(), middle.y());
+    double angle = std::atan2(along.dy, along.dx);
+    if (std::abs(angle) > std::numbers::pi * domain::HALFWAY) {
+        angle += std::numbers::pi;
+    }
+    placement.rotateRadians(angle);
+    placement.translate(
+        -text.boundingRect().width() * domain::HALFWAY,
+        -text.boundingRect().height() - DIMENSION_LABEL_GAP_MM);
+    painter.drawPath(placement.map(text));
+}
+
+void paint_group(QPainter& painter, const domain::GroupGeometry& group) {
+    if (group.clip == domain::ClipMode::None || group.children.empty()) {
+        for (const domain::Shape& child : group.children) {
+            paint_shape(painter, child);
+        }
+        return;
+    }
+    const domain::Shape& container = group.children.front();
+    paint_shape(painter, container);
+    painter.save();
+    painter.setClipPath(shape_outline(container), Qt::IntersectClip);
+    for (std::size_t index = 1; index < group.children.size(); ++index) {
+        paint_shape(painter, group.children[index]);
+    }
+    painter.restore();
+}
+
+void paint_geometry(QPainter& painter, const domain::Shape& shape) {
+    std::visit(
+        domain::Overloaded{
+            [&](const domain::GroupGeometry& group) { paint_group(painter, group); },
+            [&](const domain::ImageGeometry& image) {
+                if (image.data) {
+                    painter.drawImage(infra::to_qt(image.bounds), decoded(*image.data));
+                }
+            },
+            [&](const domain::DimensionGeometry& dimension) {
+                paint_dimension(painter, dimension, shape.style);
+            },
+            [&](const auto&) {
+                const QPainterPath outline = local_outline(shape);
+                painter.setPen(pen_for(shape.style));
+                painter.setBrush(brush_for(shape.style, outline.boundingRect()));
+                painter.drawPath(outline);
+                paint_markers(painter, shape);
+            }},
+        shape.geometry);
 }
 
 } // namespace
@@ -65,20 +280,12 @@ void paint_shape(QPainter& painter, const domain::Shape& shape) {
     painter.save();
     painter.setTransform(infra::to_qt(shape.transform), true);
     painter.setOpacity(painter.opacity() * shape.style.opacity.value());
-    if (const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-        for (const domain::Shape& child : group->children) {
-            paint_shape(painter, child);
-        }
-    } else {
-        painter.setPen(pen_for(shape.style));
-        painter.setBrush(brush_for(shape.style));
-        painter.drawPath(outline_of(shape));
-    }
+    paint_geometry(painter, shape);
     painter.restore();
 }
 
-void paint_layers(QPainter& painter, const domain::Document& document) {
-    for (const domain::Layer& layer : document.layers()) {
+void paint_sheet(QPainter& painter, const domain::Sheet& sheet) {
+    for (const domain::Layer& layer : sheet.layers) {
         if (layer.visibility == domain::Visibility::Hidden) {
             continue;
         }
@@ -88,12 +295,61 @@ void paint_layers(QPainter& painter, const domain::Document& document) {
     }
 }
 
+void paint_layers(QPainter& painter, const domain::Document& document) {
+    paint_sheet(painter, document.sheets()[document.active_sheet()]);
+}
+
 void paint_paper(QPainter& painter, domain::PageSize page) {
     painter.save();
     painter.setPen(Qt::NoPen);
     painter.setBrush(infra::to_qt(domain::brand::WHITE));
     painter.drawRect(infra::to_qt(page.rect()));
     painter.restore();
+}
+
+QPainterPath shape_outline(const domain::Shape& shape) {
+    QPainterPath outline;
+    if (const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+        for (const domain::Shape& child : group->children) {
+            outline.addPath(shape_outline(child));
+        }
+    } else if (
+        const auto box = domain::local_bounds(shape.geometry);
+        box && (domain::kind_of(shape.geometry) == domain::ShapeKind::Image ||
+                domain::kind_of(shape.geometry) == domain::ShapeKind::Dimension)) {
+        outline.addRect(infra::to_qt(*box));
+    } else {
+        outline = local_outline(shape);
+    }
+    return infra::to_qt(shape.transform).map(outline);
+}
+
+QImage decoded(const domain::ImageData& data) {
+    struct Entry {
+        QImage image;
+        std::size_t fingerprint = 0;
+    };
+    static QHash<const domain::ImageData*, Entry> cache;
+    const auto sample =
+        static_cast<qsizetype>(std::min<std::size_t>(data.encoded.size(), FINGERPRINT_BYTES));
+    const std::size_t fingerprint =
+        qHashBits(data.encoded.data(), static_cast<std::size_t>(sample)) ^ data.encoded.size();
+    if (const auto found = cache.constFind(&data);
+        found != cache.constEnd() && found->fingerprint == fingerprint) {
+        return found->image;
+    }
+    if (cache.size() >= IMAGE_CACHE_LIMIT) {
+        cache.clear();
+    }
+    QImage image;
+    image.loadFromData(data.encoded.data(), static_cast<int>(data.encoded.size()));
+    cache.insert(&data, Entry{image, fingerprint});
+    return image;
+}
+
+QString dimension_label(const domain::DimensionGeometry& dimension) {
+    return QStringLiteral("%1 mm").arg(
+        domain::distance(dimension.from, dimension.to), 0, 'f', LABEL_DECIMALS);
 }
 
 } // namespace borba::draw::infra

@@ -78,7 +78,7 @@ TEST_CASE("an SVG file becomes shapes in millimetres", "[svg][import]") {
     REQUIRE(shapes->size() == 3);
 
     const domain::Shape& rect = shapes->at(0);
-    REQUIRE(rect.style.fill == domain::brand::ELECTRIC_BLUE);
+    REQUIRE(domain::solid_color(rect.style.fill) == domain::brand::ELECTRIC_BLUE);
     REQUIRE_FALSE(rect.style.stroke.has_value());
     const auto box = domain::bounds(rect);
     REQUIRE_THAT(box->min.x, WithinAbs(5, TOLERANCE));
@@ -87,7 +87,7 @@ TEST_CASE("an SVG file becomes shapes in millimetres", "[svg][import]") {
     const domain::Shape& group = shapes->at(1);
     const auto& children = std::get<domain::GroupGeometry>(group.geometry).children;
     REQUIRE(children.size() == 2);
-    REQUIRE(children.front().style.fill == domain::Color::rgb(0xFF, 0, 0));
+    REQUIRE(domain::solid_color(children.front().style.fill) == domain::Color::rgb(0xFF, 0, 0));
     REQUIRE(children.front().style.stroke->width == 2.0);
     REQUIRE_THAT(domain::bounds(group)->min.x, WithinAbs(50, TOLERANCE));
 

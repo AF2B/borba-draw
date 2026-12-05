@@ -26,7 +26,7 @@ enum class FileError : std::uint8_t {
 };
 
 /// Version written into every file; files with a newer version are refused.
-inline constexpr int FORMAT_VERSION = 1;
+inline constexpr int FORMAT_VERSION = 2;
 
 /// Extension of BorbaDraw documents, without the dot.
 inline constexpr auto FILE_EXTENSION = "bdraw";
