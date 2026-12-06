@@ -305,7 +305,11 @@ PaletteBar::PaletteBar(DocumentController& controller, QWidget* parent)
     used_layout->setSpacing(PALETTE_SPACING_PX);
     layout->addWidget(document_colors_);
     layout->addStretch();
-    connect(&controller_, &DocumentController::changed, this, &PaletteBar::refresh_document_colors);
+    connect(&controller_, &DocumentController::changed, this, [this] {
+        if (controller_.document_changed_since(shown_generation_)) {
+            refresh_document_colors();
+        }
+    });
     refresh_document_colors();
     setToolTip(QCoreApplication::translate("Palette", "Left click: fill · Right click: outline"));
 }

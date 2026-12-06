@@ -1,6 +1,10 @@
 #pragma once
 
+#include <QIcon>
 #include <QWidget>
+#include <map>
+#include <utility>
+#include <vector>
 
 #include "borba/draw/ui/document_controller.hpp"
 
@@ -37,6 +41,9 @@ private:
     [[nodiscard]] std::optional<domain::SymbolId> current() const;
 
     DocumentController& controller_;
+    std::uint64_t shown_generation_ = DocumentController::NEVER_SEEN;
+    /// Thumbnails by symbol, kept while the symbol's shapes stay the same.
+    std::map<std::uint64_t, std::pair<std::vector<domain::Shape>, QIcon>> thumbnails_;
     QWidget* editing_bar_ = nullptr;
     QLabel* editing_label_ = nullptr;
     QListWidget* list_ = nullptr;

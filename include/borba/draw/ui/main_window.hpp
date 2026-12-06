@@ -166,6 +166,8 @@ private:
     QString recovery_file_;
     std::unique_ptr<QLockFile> recovery_lock_;
     SymbolsPanel* symbols_ = nullptr;
+    /// The recent files the Open Recent menu lists.
+    QStringList shown_recent_;
 };
 
 } // namespace borba::draw::ui

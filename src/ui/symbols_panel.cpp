@@ -96,7 +96,11 @@ SymbolsPanel::SymbolsPanel(DocumentController& controller, QWidget* parent)
     connect(list_, &QListWidget::itemChanged, this, [this](QListWidgetItem* item) {
         renamed(list_->row(item));
     });
-    connect(&controller_, &DocumentController::changed, this, &SymbolsPanel::refresh);
+    connect(&controller_, &DocumentController::changed, this, [this] {
+        if (controller_.document_changed_since(shown_generation_)) {
+            refresh();
+        }
+    });
     refresh();
 }
 
@@ -106,8 +110,11 @@ void SymbolsPanel::refresh() {
     list_->clear();
     const domain::Document& document = controller_.document();
     for (const domain::Symbol& symbol : document.symbols()) {
-        auto* item = new QListWidgetItem{
-            QIcon{thumbnail(symbol)}, QString::fromStdString(symbol.name), list_};
+        auto& cached = thumbnails_[symbol.id.value];
+        if (cached.second.isNull() || cached.first != symbol.shapes) {
+            cached = {symbol.shapes, QIcon{thumbnail(symbol)}};
+        }
+        auto* item = new QListWidgetItem{cached.second, QString::fromStdString(symbol.name), list_};
         item->setData(SYMBOL_ID_ROLE, QVariant::fromValue(symbol.id.value));
         item->setFlags(item->flags() | Qt::ItemIsEditable);
         item->setToolTip(

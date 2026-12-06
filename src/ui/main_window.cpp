@@ -598,8 +598,12 @@ void MainWindow::refresh_title() {
 }
 
 void MainWindow::refresh_recent() {
-    recent_menu_->clear();
     const QStringList recent = QSettings{}.value(QString::fromLatin1(RECENT_KEY)).toStringList();
+    if (recent == shown_recent_ && !recent_menu_->isEmpty()) {
+        return; // Most changes are edits and clicks: the list rarely moves.
+    }
+    shown_recent_ = recent;
+    recent_menu_->clear();
     for (const QString& path : recent) {
         recent_menu_->addAction(path, this, [this, path] { open_path(path); });
     }
