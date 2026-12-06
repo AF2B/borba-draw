@@ -5,7 +5,8 @@ PRESET ?= release
 PREFIX ?= $(HOME)/.local
 SOURCES := $(shell find include src tests tools -name '*.cpp' -o -name '*.hpp' 2>/dev/null)
 TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
-JOBS ?= $(shell nproc)
+# Half the cores by default, so the machine stays usable while it builds; CI passes all of them.
+JOBS ?= $(shell cores=$$(nproc 2>/dev/null || echo 2); echo $$(( cores > 1 ? cores / 2 : 1 )))
 EXECUTABLE := ./build/$(PRESET)/src/app/borbadraw
 VERSION := $(shell sed -n 's/^ *VERSION \([0-9.]*\).*$$/\1/p' CMakeLists.txt)
 
@@ -24,8 +25,8 @@ configure: ## Configure the build for PRESET (debug, release, asan)
 	cmake --preset $(PRESET)
 
 .PHONY: build
-build: configure ## Build everything with PRESET
-	cmake --build --preset $(PRESET)
+build: configure ## Build everything with PRESET, on JOBS cores (half of them by default)
+	cmake --build --preset $(PRESET) --parallel $(JOBS)
 
 .PHONY: run
 run: build ## Open BorbaDraw
@@ -33,7 +34,7 @@ run: build ## Open BorbaDraw
 
 .PHONY: test
 test: build ## Run every test suite with PRESET
-	ctest --preset $(PRESET)
+	ctest --preset $(PRESET) --parallel $(JOBS)
 
 .PHONY: showcase
 showcase: build ## Redraw the README showcase (docs/examples/showcase.bdraw and its PNG)
@@ -53,9 +54,9 @@ format-check: ## Check the formatting without rewriting anything
 	clang-format --dry-run --Werror $(SOURCES)
 
 .PHONY: tidy
-tidy: ## Static analysis of every source with clang (the lint preset), one process per core (JOBS)
+tidy: ## Static analysis of every source with clang (the lint preset), on JOBS cores
 	cmake --preset lint
-	cmake --build --preset lint
+	cmake --build --preset lint --parallel $(JOBS)
 	printf '%s\n' $(TIDY_SOURCES) | xargs -P $(JOBS) -n 1 \
 		clang-tidy -p build/lint --quiet --extra-arg=-Wno-unknown-warning-option --warnings-as-errors='*'
 

@@ -24,7 +24,7 @@ jobs:
         run: pacman -Syu --noconfirm $ARCH_PACKAGES
       - uses: actions/checkout@v4
       - name: Format and static analysis
-        run: make lint
+        run: make lint JOBS=$(nproc)
 
   arch:
     name: build and tests on Arch Linux (${{ matrix.preset }})
@@ -39,7 +39,7 @@ jobs:
         run: pacman -Syu --noconfirm $ARCH_PACKAGES
       - uses: actions/checkout@v4
       - name: Build and test
-        run: make test PRESET=${{ matrix.preset }}
+        run: make test PRESET=${{ matrix.preset }} JOBS=$(nproc)
 
   windows:
     name: build, tests and package on Windows

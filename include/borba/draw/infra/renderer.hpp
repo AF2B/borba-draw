@@ -42,9 +42,14 @@ void paint_paper(QPainter& painter, domain::PageSize page);
 /// @param shape the shape
 QPainterPath shape_outline(const domain::Shape& shape);
 
-/// The pixels of an image, decoded once and kept while the image is alive.
+/// The pixels of an image, decoded once and kept while the image is alive and recently
+/// painted, within a memory budget.
 /// @param data the encoded image
 QImage decoded(const std::shared_ptr<const domain::ImageData>& data);
+
+/// Memory held by decoded pictures, in bytes: at most 512 MB, or the single newest picture
+/// when it is larger on its own.
+qsizetype decoded_image_bytes();
 
 /// Label of a dimension: its length in millimetres, one decimal.
 /// @param dimension the dimension

@@ -1,5 +1,6 @@
 // The Bitmaps menu: tracing, background removal, cropping, tone changes and compression of
 // the images placed in the drawing.
+#include <QApplication>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -183,6 +184,27 @@ void MainWindow::build_bitmap_menu() {
         tr("Image &Information"), this, &MainWindow::image_info);
 }
 
+namespace {
+
+/// Shows the busy cursor while pictures are reworked: a large photo takes a second or more.
+class BusyCursor final {
+public:
+    BusyCursor() {
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+    }
+
+    ~BusyCursor() {
+        QApplication::restoreOverrideCursor();
+    }
+
+    BusyCursor(const BusyCursor&) = delete;
+    BusyCursor& operator=(const BusyCursor&) = delete;
+    BusyCursor(BusyCursor&&) = delete;
+    BusyCursor& operator=(BusyCursor&&) = delete;
+};
+
+} // namespace
+
 void MainWindow::edit_selected_images(
     const std::function<std::optional<domain::Raster>(const domain::Raster&)>& edit) {
     const std::vector<domain::Shape> images = selected_images(controller_.editor());
@@ -190,6 +212,7 @@ void MainWindow::edit_selected_images(
         show_failure(tr("Select an image."));
         return;
     }
+    const BusyCursor busy;
     for (const domain::Shape& shape : images) {
         const auto& image = std::get<domain::ImageGeometry>(shape.geometry);
         const auto changed = edit(infra::raster_of(image.data));

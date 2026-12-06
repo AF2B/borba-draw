@@ -29,8 +29,50 @@ constexpr double DIMENSION_LABEL_GAP_MM = 1.0;
 constexpr double DIMENSION_LINE_MM = 0.2;
 constexpr auto DIMENSION_FONT = "Inter";
 constexpr int LABEL_DECIMALS = 1;
-/// Decoded images kept at most; the cache is cleared beyond.
-constexpr qsizetype IMAGE_CACHE_LIMIT = 64;
+/// Memory decoded pictures may hold, in bytes: past it, the least recently painted go first.
+/// The undo history keeps every edited version of a photo alive, so a count limit is not
+/// enough: twenty edits of a 48-megapixel photo would hold 4 GB.
+constexpr qsizetype IMAGE_CACHE_BUDGET = qsizetype{512} * 1024 * 1024;
+
+/// Decoded pictures by the encoded data they come from.
+struct DecodedImages {
+    struct Entry {
+        std::weak_ptr<const domain::ImageData> owner;
+        QImage image;
+        std::uint64_t last_use = 0;
+    };
+
+    QHash<const domain::ImageData*, Entry> entries;
+    qsizetype bytes = 0;
+    std::uint64_t clock = 0;
+
+    void forget(QHash<const domain::ImageData*, Entry>::iterator entry) {
+        bytes -= entry->image.sizeInBytes();
+        entries.erase(entry);
+    }
+
+    /// Drops pictures whose data is gone, then the least recently used ones while over budget;
+    /// the newest one always stays, however large.
+    void trim() {
+        for (auto entry = entries.begin(); entry != entries.end();) {
+            if (entry->owner.expired()) {
+                bytes -= entry->image.sizeInBytes();
+                entry = entries.erase(entry);
+            } else {
+                ++entry;
+            }
+        }
+        while (bytes > IMAGE_CACHE_BUDGET && entries.size() > 1) {
+            const auto oldest = std::ranges::min_element(entries, {}, &Entry::last_use);
+            forget(oldest);
+        }
+    }
+};
+
+DecodedImages& decoded_images() {
+    static DecodedImages cache;
+    return cache;
+}
 
 Qt::PenJoinStyle qt_join(domain::LineJoin join) {
     switch (join) {
@@ -342,25 +384,28 @@ QPainterPath shape_outline(const domain::Shape& shape) {
 }
 
 QImage decoded(const std::shared_ptr<const domain::ImageData>& data) {
-    struct Entry {
-        std::weak_ptr<const domain::ImageData> owner;
-        QImage image;
-    };
-    static QHash<const domain::ImageData*, Entry> cache;
     if (!data) {
         return {};
     }
-    if (const auto found = cache.constFind(data.get());
-        found != cache.constEnd() && found->owner.lock() == data) {
+    DecodedImages& cache = decoded_images();
+    if (const auto found = cache.entries.find(data.get());
+        found != cache.entries.end() && found->owner.lock() == data) {
+        found->last_use = ++cache.clock;
         return found->image;
     }
-    if (cache.size() >= IMAGE_CACHE_LIMIT) {
-        cache.clear();
+    if (const auto stale = cache.entries.find(data.get()); stale != cache.entries.end()) {
+        cache.forget(stale); // Same address, new data: the old pixels are someone else's.
     }
     QImage image;
     image.loadFromData(data->encoded.data(), static_cast<int>(data->encoded.size()));
-    cache.insert(data.get(), Entry{data, image});
+    cache.entries.insert(data.get(), DecodedImages::Entry{data, image, ++cache.clock});
+    cache.bytes += image.sizeInBytes();
+    cache.trim();
     return image;
+}
+
+qsizetype decoded_image_bytes() {
+    return decoded_images().bytes;
 }
 
 QString dimension_label(const domain::DimensionGeometry& dimension) {
