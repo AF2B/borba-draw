@@ -43,7 +43,8 @@ enum class CornerStyle : std::uint8_t {
 Path with_corners(const Path& path, double radius, CornerStyle style);
 
 /// Parallel lines `spacing` apart, at `angle_degrees`, filling the inside of a closed outline
-/// (non-zero rule): the passes of a laser engraving.
+/// (non-zero rule): the passes of a laser engraving. Empty when it would take more than
+/// 20 000 rows.
 /// @param outline the filled outline
 /// @param spacing distance between lines
 /// @param angle_degrees direction of the lines, counter-clockwise from horizontal

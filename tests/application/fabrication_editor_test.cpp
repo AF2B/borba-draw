@@ -187,3 +187,18 @@ TEST_CASE("the history lists done and undone steps", "[shaping]") {
     REQUIRE(fixture.editor.done_steps().size() == 1);
     REQUIRE(fixture.editor.undone_steps().size() == 1);
 }
+
+TEST_CASE("outline commands leave images alone", "[shaping]") {
+    Fixture fixture;
+    const domain::ShapeId box = fixture.draw({0, 0}, {10, 10});
+    domain::Shape picture;
+    picture.geometry =
+        domain::ImageGeometry{{{20, 0}, {40, 20}}, std::make_shared<domain::ImageData>()};
+    const auto image = fixture.editor.add(picture);
+    REQUIRE(image);
+    fixture.editor.select({box, *image});
+    REQUIRE(fixture.editor.reshape_selection(
+        [](const domain::Path& outline) { return outline; }, EditAction::Corners));
+    REQUIRE(domain::kind_of(fixture.shape(*image).geometry) == domain::ShapeKind::Image);
+    REQUIRE(fixture.editor.selected_outlines().size() == 1);
+}

@@ -105,6 +105,11 @@ enum class InkTone : std::uint8_t {
     Light, ///< Pixels at least as light as the threshold.
 };
 
+/// The colour most of the picture's border has (the mean of its most common colour group);
+/// transparent when no border pixel is visible.
+/// @param raster the picture
+Rgba dominant_border_colour(const Raster& raster);
+
 /// The pixels of one tone, transparent pixels never included.
 /// @param raster the picture
 /// @param threshold luminance limit, 0 to 255

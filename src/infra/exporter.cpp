@@ -38,6 +38,16 @@ constexpr double TILE_CROSS_MM = 4.0;
 constexpr double TILE_LABEL_POINTS = 9.0;
 constexpr double TILE_LABEL_INSET = 3.0;
 constexpr auto LABEL_FONT = "Inter";
+constexpr int LETTERS = 26;
+
+/// A row of sheets named like a spreadsheet column: A … Z, AA, AB …
+QString row_name(int row) {
+    QString name;
+    for (int rest = row + 1; rest > 0; rest = (rest - 1) / LETTERS) {
+        name.prepend(QChar{static_cast<char16_t>(u'A' + ((rest - 1) % LETTERS))});
+    }
+    return name;
+}
 constexpr double MARK_WIDTH_MM = 0.1;
 /// A margin or bleed counts twice across a page: once per side.
 constexpr double BOTH_SIDES = 2.0;
@@ -240,7 +250,7 @@ std::expected<std::size_t, FileError> export_tiled_pdf(
         painter.setFont(label);
         painter.drawText(
             QPointF{options.margin + TILE_LABEL_INSET, options.margin + (TILE_LABEL_INSET * 2)},
-            QStringLiteral("%1%2").arg(QChar(u'A' + row)).arg(column + 1));
+            QStringLiteral("%1%2").arg(row_name(row)).arg(column + 1));
     }
     painter.end();
     if (!QFileInfo::exists(path)) {

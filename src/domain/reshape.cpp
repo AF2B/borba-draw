@@ -17,6 +17,8 @@ constexpr double STRAIGHT_DEGREES = 180.0;
 /// Handle length of an arc of angle φ, over its radius, is 4/3·tan(φ/4).
 constexpr double ARC_HANDLE = 4.0 / 3.0;
 constexpr double QUARTER = 0.25;
+/// A hatch with more rows than this is refused: it would freeze the drawing.
+constexpr std::size_t MAX_HATCH_ROWS = 20'000;
 /// Fewer points than this are kept as they are.
 constexpr std::size_t MIN_FITTED_POINTS = 3;
 /// Corners this close to straight are left alone.
@@ -419,6 +421,9 @@ Path hatch(const Path& outline, double spacing, double angle_degrees) {
     }
     bool forwards = true;
     const auto rows = static_cast<std::size_t>(std::ceil(box->height() / spacing));
+    if (rows > MAX_HATCH_ROWS) {
+        return lines;
+    }
     for (std::size_t line = 0; line < rows; ++line) {
         const double y = box->min.y + (spacing * HALFWAY) + (spacing * static_cast<double>(line));
         if (y >= box->max.y) {
@@ -466,7 +471,7 @@ std::optional<PixelRect> content_rect(const Raster& raster, int tolerance_percen
     if (raster.empty()) {
         return std::nullopt;
     }
-    const Rgba reference = raster.at(0, 0);
+    const Rgba reference = dominant_border_colour(raster);
     const double tolerance = distance_of_tolerance(tolerance_percent);
     const auto margin = [&](Rgba pixel) {
         return !visible(pixel) ||

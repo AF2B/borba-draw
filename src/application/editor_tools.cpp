@@ -606,6 +606,10 @@ Shape Editor::reshaped(
         }
         return result;
     }
+    // Images (and anything else without an outline of its own) are left as they are.
+    if (domain::kind_of(shape.geometry) == domain::ShapeKind::Image) {
+        return shape;
+    }
     const auto outline = outline_in_parent(shape);
     const auto to_parent = parent_to_page.inverted();
     if (!outline || !to_parent) {
@@ -680,6 +684,10 @@ EditResult<> Editor::blend_selection(int steps) {
 std::vector<std::pair<ShapeId, domain::Path>> Editor::selected_outlines() const {
     std::vector<std::pair<ShapeId, domain::Path>> outlines;
     for (const Shape& shape : selected_shapes()) {
+        // An image's box is not an outline: commands that reshape outlines leave it alone.
+        if (domain::kind_of(shape.geometry) == domain::ShapeKind::Image) {
+            continue;
+        }
         if (auto outline = outline_in_parent(shape)) {
             outlines.emplace_back(shape.id, std::move(*outline));
         }
