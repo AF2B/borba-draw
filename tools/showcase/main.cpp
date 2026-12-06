@@ -289,7 +289,7 @@ void title(Builder& builder) {
     builder.add(
         text_shape(
             {28.0, 30.0},
-            "BORBADRAW  2.0  ·  VECTOR ILLUSTRATION",
+            "BORBADRAW  3.0  ·  VECTOR ILLUSTRATION",
             MONO,
             11.0,
             domain::FontWeight::Regular,
