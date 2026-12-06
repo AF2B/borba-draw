@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.1.0
+
+- Production menu: production sheet (cut length, area, pierces, weight and cost by material),
+  G-code export with kerf, lead-ins, cut order and arcs, nesting on a sheet, bridges for stencils,
+  clean-up for cutting and a generator of ironwork parts.
+- Real size of an image from two points of known distance, and perspective correction from four
+  corners.
+- Blend and envelope effects.
+
 ## v3.0.0
 
 - Bitmap tracing rebuilt: Bézier outlines with corner detection, automatic threshold, backdrop

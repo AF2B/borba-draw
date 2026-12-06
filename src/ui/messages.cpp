@@ -71,6 +71,8 @@ QString describe_failure(application::EditFailure failure) {
         return QCoreApplication::translate("Messages", "The line does not cross the selection.");
     case application::EditFailure::NotAnImage:
         return QCoreApplication::translate("Messages", "Select an image.");
+    case application::EditFailure::NoHoles:
+        return QCoreApplication::translate("Messages", "The selection has no holes to bridge.");
     }
     return {};
 }
@@ -174,6 +176,16 @@ QString describe(application::EditAction action) {
         return QCoreApplication::translate("Messages", "Pages");
     case application::EditAction::EditImage:
         return QCoreApplication::translate("Messages", "Edit Image");
+    case application::EditAction::Nest:
+        return QCoreApplication::translate("Messages", "Nest on a Sheet");
+    case application::EditAction::Bridges:
+        return QCoreApplication::translate("Messages", "Bridges");
+    case application::EditAction::CleanUp:
+        return QCoreApplication::translate("Messages", "Clean Up for Cutting");
+    case application::EditAction::Blend:
+        return QCoreApplication::translate("Messages", "Blend");
+    case application::EditAction::Envelope:
+        return QCoreApplication::translate("Messages", "Envelope");
     }
     return {};
 }
