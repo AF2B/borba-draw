@@ -58,6 +58,8 @@ jobs:
         with:
           version: '6.8.3'
           arch: win64_msvc2022_64
+          # TIFF, WebP and the other image formats BorbaDraw imports.
+          modules: 'qtimageformats'
           cache: true
       - name: Install make and Inno Setup
         run: choco install make innosetup --no-progress -y

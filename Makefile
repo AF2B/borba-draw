@@ -17,7 +17,7 @@ help: ## List the targets
 
 .PHONY: install-deps
 install-deps: ## Install the Arch packages needed to build (asks for sudo)
-	sudo pacman -S --needed base-devel git cmake ninja clang qt6-base qt6-svg qt6-tools qt6-translations
+	sudo pacman -S --needed base-devel git cmake ninja clang qt6-base qt6-svg qt6-tools qt6-translations qt6-imageformats
 
 .PHONY: configure
 configure: ## Configure the build for PRESET (debug, release, asan)
