@@ -113,6 +113,8 @@ std::string_view icon_path_data(ToolKind kind) {
         return "M5 22 H27 M5 18 V26 M27 18 V26 M9 19 L5 22 L9 25 M23 19 L27 22 L23 25 M12 12 H20";
     case ToolKind::Eyedropper:
         return "M22 4 L28 10 L24 14 L18 8 Z M20 12 L8 24 L6 28 L10 26 L22 14";
+    case ToolKind::MagicWand:
+        return "M5 27 L19 13 M23 3 V9 M20 6 H26 M26 12 L28 14 M16 4 L18 6";
     case ToolKind::Knife:
         return "M5 27 L24 8 L28 4 L27 10 L9 27 Z";
     case ToolKind::Eraser:

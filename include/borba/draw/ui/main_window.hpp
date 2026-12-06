@@ -5,8 +5,10 @@
 #include <QStringList>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 
+#include "borba/draw/domain/raster.hpp"
 #include "borba/draw/infra/qt_engines.hpp"
 #include "borba/draw/ui/canvas.hpp"
 #include "borba/draw/ui/document_controller.hpp"
@@ -65,10 +67,22 @@ private:
     void build_settings_menu();
     void build_help_menu();
     void build_page_menu();
+    void build_bitmap_menu();
+    /// Replaces the pixels of every selected image with `edit` of them, as one step each.
+    /// @param edit the change, or nothing to leave an image alone
+    void edit_selected_images(
+        const std::function<std::optional<domain::Raster>(const domain::Raster&)>& edit);
+    void crop_image();
+    void resample_images();
+    void image_info();
     void add_file_extras(QMenu* file);
     void add_object_extras(QMenu* object);
-    void import_image();
-    void import_dxf();
+    void import_files();
+    /// The shapes of each readable file; failures are reported and skipped.
+    std::vector<PendingPlacement> read_imports(const QStringList& paths);
+    /// Places files at once, the first one's top-left corner at `top_left`, the next ones
+    /// stepped down and to the right.
+    void place_imports(std::vector<PendingPlacement> pending, domain::Point top_left);
     void export_dxf();
     void export_selection();
     void export_layers();
@@ -96,7 +110,6 @@ private:
     void open_document();
     bool save_document();
     bool save_document_as();
-    void import_svg();
     void import_svg_from(const QString& path);
     void export_svg();
     void export_png();

@@ -83,15 +83,30 @@ Canvas::Canvas(DocumentController& controller, QWidget* parent)
 Canvas::~Canvas() = default;
 
 void Canvas::set_tool(ToolKind kind) {
-    if (kind == active_) {
+    if (kind == active_ && !placement_) {
         return;
     }
     active_tool().cancel();
+    retired_placement_ = std::move(placement_);
     clear_preview();
     active_ = kind;
     setCursor(active_tool().cursor());
     controller_.inform(active_tool().hint());
     Q_EMIT tool_changed(kind);
+    update();
+}
+
+void Canvas::begin_placement(std::vector<PendingPlacement> pending) {
+    if (pending.empty()) {
+        return;
+    }
+    active_tool().cancel();
+    clear_preview();
+    retired_placement_ = std::move(placement_);
+    placement_ = std::make_unique<PlaceTool>(*this, std::move(pending));
+    setCursor(active_tool().cursor());
+    controller_.inform(active_tool().hint());
+    setFocus();
     update();
 }
 
@@ -481,6 +496,9 @@ PointerEvent Canvas::pointer(const QMouseEvent& event) const {
 }
 
 Tool& Canvas::active_tool() const {
+    if (placement_) {
+        return *placement_;
+    }
     return *tools_.at(index_of(active_));
 }
 

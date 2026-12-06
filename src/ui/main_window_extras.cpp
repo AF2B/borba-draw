@@ -15,14 +15,15 @@
 
 #include "borba/draw/domain/arrange.hpp"
 #include "borba/draw/domain/excerpt.hpp"
-#include "borba/draw/domain/trace.hpp"
 #include "borba/draw/infra/dxf.hpp"
 #include "borba/draw/infra/exporter.hpp"
 #include "borba/draw/infra/images.hpp"
+#include "borba/draw/infra/svg_import.hpp"
 #include "borba/draw/ui/dialogs.hpp"
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/messages.hpp"
 #include "borba/draw/ui/panels.hpp"
+#include "borba/draw/ui/trace_dialog.hpp"
 
 #include "file_paths.hpp"
 
@@ -42,18 +43,15 @@ constexpr auto PDF_EXTENSION = "pdf";
 constexpr auto RECOVERY_FOLDER = "recovery";
 constexpr auto RECOVERY_SUFFIX = ".recovery.bdraw";
 constexpr auto LOCK_SUFFIX = ".lock";
-constexpr auto IMAGE_FILTER = "*.png *.jpg *.jpeg *.webp *.bmp *.gif";
+constexpr auto SVGZ_EXTENSION = "svgz";
+/// Files dropped or imported together land this far apart, in millimetres.
+constexpr double CASCADE_MM = 10.0;
 /// Margin kept around a selection exported alone, in millimetres.
 constexpr double SELECTION_MARGIN_MM = 2.0;
 /// Contour distance offered first, in millimetres; and its limits.
 constexpr double DEFAULT_CONTOUR_MM = 2.0;
 constexpr double MAX_CONTOUR_MM = 500.0;
 constexpr int CONTOUR_DECIMALS = 2;
-/// Luminance limits of the trace threshold.
-constexpr int MAX_THRESHOLD = 255;
-/// Traced outlines may stray this many pixels from the pixel edges.
-constexpr double TRACE_TOLERANCE_PX = 0.8;
-constexpr int MIN_THRESHOLD = 1;
 
 QString recovery_folder() {
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1Char('/') +
@@ -70,12 +68,58 @@ QString layer_file(const QString& folder, const domain::Layer& layer, std::size_
     return QStringLiteral("%1/%2.%3").arg(folder, name, QString::fromLatin1(SVG_EXTENSION));
 }
 
+/// The pieces of a tracing as shapes laid over the image, grouped when asked.
+std::vector<domain::Shape>
+traced_shapes(const TraceChoice& choice, const domain::Transform& pixels_to_page) {
+    std::vector<domain::Shape> pieces;
+    for (const domain::TracedPiece& piece : choice.result.pieces) {
+        // Styles are built whole: GCC reports false "maybe uninitialized" warnings when the
+        // optional fill of a default style is assigned afterwards.
+        const domain::Style style =
+            piece.style == domain::PieceStyle::Filled
+                ? domain::
+                      Style{domain::Paint{piece.colour}, std::nullopt, domain::Opacity::opaque()}
+                : domain::Style{
+                      std::nullopt,
+                      domain::Stroke{
+                          piece.colour,
+                          piece.stroke_width,
+                          domain::LineJoin::Round,
+                          domain::LineCap::Round},
+                      domain::Opacity::opaque()};
+        domain::Shape shape;
+        shape.geometry = domain::PathGeometry{piece.path};
+        shape.transform = pixels_to_page;
+        shape.style = style;
+        pieces.push_back(std::move(shape));
+    }
+    if (!choice.grouped || pieces.size() < 2) {
+        return pieces;
+    }
+    domain::Shape group;
+    group.geometry = domain::GroupGeometry{std::move(pieces), domain::ClipMode::None};
+    group.style.stroke.reset();
+    return {std::move(group)};
+}
+
+/// The shapes of a drawing or picture file, by its extension.
+std::expected<std::vector<domain::Shape>, infra::FileError> shapes_of_file(const QString& path) {
+    const QString suffix = QFileInfo{path}.suffix().toLower();
+    if (suffix == QString::fromLatin1(SVG_EXTENSION) ||
+        suffix == QString::fromLatin1(SVGZ_EXTENSION)) {
+        return infra::import_svg_file(path);
+    }
+    if (suffix == QString::fromLatin1(DXF_EXTENSION)) {
+        return infra::import_dxf_file(path);
+    }
+    return infra::load_image(path).transform(
+        [](domain::Shape shape) { return std::vector<domain::Shape>{std::move(shape)}; });
+}
+
 } // namespace
 
 void MainWindow::add_file_extras(QMenu* file) {
-    file->addAction(
-        tr("Import &Image…"), QKeySequence{tr("Ctrl+Shift+I")}, this, &MainWindow::import_image);
-    file->addAction(tr("Import &DXF…"), this, &MainWindow::import_dxf);
+    file->addAction(tr("&Import…"), QKeySequence{tr("Ctrl+I")}, this, &MainWindow::import_files);
     QMenu* more = file->addMenu(tr("Export &More"));
     more->addAction(tr("DXF (plotters and lasers)…"), this, &MainWindow::export_dxf);
     selection_actions_ << more->addAction(
@@ -104,7 +148,6 @@ void MainWindow::add_object_extras(QMenu* object) {
             controller_.apply(editor.outline_to_object());
         });
     selection_actions_ << object->addAction(tr("Con&tour…"), this, &MainWindow::contour);
-    selection_actions_ << object->addAction(tr("Trace &Bitmap…"), this, &MainWindow::trace_image);
     QMenu* text = object->addMenu(tr("Te&xt"));
     selection_actions_ << text->addAction(
         tr("Fit Text to Path"), this, &MainWindow::fit_text_to_path);
@@ -155,45 +198,68 @@ void MainWindow::build_page_menu() {
     page->addAction(tr("Page Set&up…"), this, &MainWindow::page_setup);
 }
 
-void MainWindow::import_image() {
-    const QString path = QFileDialog::getOpenFileName(
-        this,
-        tr("Import Image"),
-        last_directory(),
-        QStringLiteral("%1 (%2)").arg(tr("Images"), QString::fromLatin1(IMAGE_FILTER)));
-    if (path.isEmpty()) {
+void MainWindow::import_files() {
+    QStringList patterns = infra::readable_image_patterns();
+    patterns << QStringLiteral("*.") + QString::fromLatin1(SVG_EXTENSION)
+             << QStringLiteral("*.") + QString::fromLatin1(DXF_EXTENSION);
+    const QString filters =
+        QStringLiteral("%1 (%2);;").arg(tr("Everything BorbaDraw imports"), patterns.join(u' ')) +
+        QStringLiteral("%1 (%2);;").arg(tr("Images"), infra::readable_image_patterns().join(u' ')) +
+        filter(tr("SVG drawing"), SVG_EXTENSION) + QStringLiteral(";;") +
+        filter(tr("DXF drawing"), DXF_EXTENSION);
+    const QStringList paths =
+        QFileDialog::getOpenFileNames(this, tr("Import"), last_directory(), filters);
+    if (paths.isEmpty()) {
         return;
     }
-    auto shape = infra::load_image(path);
-    if (!shape) {
-        show_failure(messages::describe(shape.error()));
-        return;
+    remember_directory(paths.front());
+    std::vector<PendingPlacement> pending = read_imports(paths);
+    if (!pending.empty()) {
+        canvas_->begin_placement(std::move(pending));
     }
-    remember_directory(path);
-    const auto box = domain::bounds(*shape);
-    const domain::Point page_center = controller_.document().page().rect().center();
-    if (box) {
-        *shape = domain::transformed(
-            std::move(*shape), domain::Transform::translation(page_center - box->center()));
-    }
-    controller_.apply(
-        controller_.editor().insert({std::move(*shape)}, application::EditAction::Import));
 }
 
-void MainWindow::import_dxf() {
-    const QString path = QFileDialog::getOpenFileName(
-        this, tr("Import DXF"), last_directory(), filter(tr("DXF drawing"), DXF_EXTENSION));
-    if (path.isEmpty()) {
+std::vector<PendingPlacement> MainWindow::read_imports(const QStringList& paths) {
+    std::vector<PendingPlacement> pending;
+    for (const QString& path : paths) {
+        auto shapes = shapes_of_file(path);
+        if (!shapes) {
+            show_failure(QStringLiteral("%1: %2").arg(
+                QFileInfo{path}.fileName(), messages::describe(shapes.error())));
+            continue;
+        }
+        if (!shapes->empty()) {
+            pending.push_back({QFileInfo{path}.fileName(), std::move(*shapes)});
+        }
+    }
+    return pending;
+}
+
+void MainWindow::place_imports(std::vector<PendingPlacement> pending, domain::Point top_left) {
+    std::vector<domain::Shape> placed;
+    domain::Point corner = top_left;
+    for (PendingPlacement& file : pending) {
+        std::vector<domain::Rect> boxes;
+        for (const domain::Shape& shape : file.shapes) {
+            if (const auto box = domain::bounds(shape)) {
+                boxes.push_back(*box);
+            }
+        }
+        const auto box = domain::united(boxes);
+        const domain::Transform move =
+            domain::Transform::translation(box ? corner - box->min : domain::Vector{});
+        for (domain::Shape& shape : file.shapes) {
+            placed.push_back(domain::transformed(std::move(shape), move));
+        }
+        corner = corner + domain::Vector{CASCADE_MM, CASCADE_MM};
+    }
+    if (placed.empty()) {
         return;
     }
-    auto shapes = infra::import_dxf_file(path);
-    if (!shapes) {
-        show_failure(messages::describe(shapes.error()));
-        return;
+    if (controller_.apply(
+            controller_.editor().insert(std::move(placed), application::EditAction::Import))) {
+        canvas_->set_tool(ToolKind::Select);
     }
-    remember_directory(path);
-    controller_.apply(
-        controller_.editor().insert(std::move(*shapes), application::EditAction::Import));
 }
 
 void MainWindow::export_dxf() {
@@ -310,38 +376,16 @@ void MainWindow::trace_image() {
     if (!image.data || image.data->width <= 0 || image.data->height <= 0) {
         return;
     }
-    bool accepted = false;
-    const int threshold = QInputDialog::getInt(
-        this,
-        tr("Trace Bitmap"),
-        tr("Darkness threshold (0–255)"),
-        infra::DEFAULT_TRACE_THRESHOLD,
-        MIN_THRESHOLD,
-        MAX_THRESHOLD,
-        1,
-        &accepted);
-    if (!accepted) {
+    const auto choice = TraceDialog::ask(this, infra::raster_of(image.data));
+    if (!choice || choice->result.pieces.empty()) {
         return;
     }
-    const domain::Path traced =
-        domain::trace(infra::bitmap_of(image.data, threshold), 1.0, TRACE_TOLERANCE_PX);
-    if (traced.empty()) {
-        show_failure(tr("Nothing dark enough to trace."));
-        return;
-    }
-    const domain::Transform pixels_to_image =
-        domain::Transform::scaling(
-            {image.bounds.width() / image.data->width, image.bounds.height() / image.data->height},
-            {})
-            .then(domain::Transform::translation(image.bounds.min - domain::Point{}))
-            .then(image_shape->transform);
-    domain::Shape outline;
-    outline.geometry = domain::PathGeometry{traced};
-    outline.transform = pixels_to_image;
-    outline.style.fill = domain::brand::BLACK;
-    outline.style.stroke.reset();
-    controller_.apply(
-        controller_.editor().insert({std::move(outline)}, application::EditAction::Trace));
+    const domain::Transform pixels_to_page = infra::pixels_to_parent(*image_shape, image);
+    controller_.apply(controller_.editor().place_over(
+        image_shape->id,
+        traced_shapes(*choice, pixels_to_page),
+        application::EditAction::Trace,
+        choice->image));
 }
 
 void MainWindow::grid_array() {
