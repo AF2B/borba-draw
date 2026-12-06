@@ -100,8 +100,10 @@ bool is_readable_image(const QString& path) {
     return !suffix.isEmpty() && readable_image_patterns().contains(QStringLiteral("*.") + suffix);
 }
 
-domain::Raster raster_of(const std::shared_ptr<const domain::ImageData>& data) {
-    const QImage image = decoded(data).convertToFormat(QImage::Format_RGBA8888);
+namespace {
+
+domain::Raster raster_from(const QImage& decoded_image) {
+    const QImage image = decoded_image.convertToFormat(QImage::Format_RGBA8888);
     domain::Raster raster{image.width(), image.height(), {}};
     raster.pixels.resize(
         static_cast<std::size_t>(image.width()) * static_cast<std::size_t>(image.height()));
@@ -112,6 +114,18 @@ domain::Raster raster_of(const std::shared_ptr<const domain::ImageData>& data) {
             static_cast<std::size_t>(image.width()) * sizeof(domain::Rgba));
     }
     return raster;
+}
+
+} // namespace
+
+domain::Raster decoded_raster(const domain::ImageData& data) {
+    QImage image;
+    image.loadFromData(data.encoded.data(), static_cast<int>(data.encoded.size()));
+    return raster_from(image);
+}
+
+domain::Raster raster_of(const std::shared_ptr<const domain::ImageData>& data) {
+    return raster_from(decoded(data));
 }
 
 QImage image_of(const domain::Raster& raster) {

@@ -2,6 +2,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDialogButtonBox>
+#include <QElapsedTimer>
+#include <QElapsedTimer>
 #include <QPainter>
 #include <QPushButton>
 #include <QTest>
@@ -16,6 +18,9 @@
 using namespace borba::draw;
 
 namespace {
+
+constexpr qint64 PICTURE_EDIT_TIMEOUT_MS = 10000;
+constexpr int PICTURE_EDIT_POLL_MS = 10;
 
 constexpr int WINDOW_WIDTH = 1440;
 constexpr int WINDOW_HEIGHT = 900;
@@ -146,6 +151,13 @@ TEST_CASE("bitmap commands change the selected image and undo restores it", "[ui
     QAction* negative = action_named(window, "&Negative");
     REQUIRE(negative != nullptr);
     negative->trigger();
+    // The edit runs on its own thread and lands through the event loop.
+    QElapsedTimer waited;
+    waited.start();
+    while (canvas.controller().editor().next_undo() != application::EditAction::EditImage &&
+           waited.elapsed() < PICTURE_EDIT_TIMEOUT_MS) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, PICTURE_EDIT_POLL_MS);
+    }
     const auto found = canvas.controller().document().find(id);
     REQUIRE(found.has_value());
     const auto& image = std::get<domain::ImageGeometry>(found->get().geometry);
