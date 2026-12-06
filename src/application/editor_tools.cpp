@@ -2,9 +2,12 @@
 // outlines, contours, text on paths and pages.
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 #include "borba/draw/application/editor.hpp"
+#include "borba/draw/domain/fabrication.hpp"
+#include "borba/draw/domain/warp.hpp"
 
 namespace borba::draw::application {
 
@@ -15,6 +18,8 @@ using domain::DocumentError;
 using domain::Shape;
 using domain::ShapeId;
 
+/// A blend runs between exactly two shapes.
+constexpr std::size_t MIN_BLENDED = 2;
 /// Fewest shapes a PowerClip needs: a container and something inside it.
 constexpr std::size_t MIN_POWERCLIP = 2;
 /// The knife cuts with two half-planes this far across, in millimetres.
@@ -69,6 +74,26 @@ Shape path_shape(domain::Path path, const Shape& source) {
 domain::Stroke round_pen(double width) {
     return domain::Stroke{
         domain::brand::BLACK, width, domain::LineJoin::Round, domain::LineCap::Round};
+}
+
+/// The colour a share of the way from one colour to another.
+domain::Color mixed(domain::Color from, domain::Color to, double share) {
+    const auto channel = [share](std::uint8_t a, std::uint8_t b) {
+        return static_cast<std::uint8_t>(std::lround(a + ((b - a) * share)));
+    };
+    return domain::Color::rgba(
+        channel(from.red(), to.red()),
+        channel(from.green(), to.green()),
+        channel(from.blue(), to.blue()),
+        channel(from.alpha(), to.alpha()));
+}
+
+/// The colour that stands for a shape's paint: its fill, else its outline, else black.
+domain::Color colour_of(const domain::Style& style) {
+    if (style.fill) {
+        return domain::representative(*style.fill);
+    }
+    return style.stroke ? style.stroke->color : domain::brand::BLACK;
 }
 
 } // namespace
@@ -477,6 +502,170 @@ EditResult<> Editor::activate_sheet(std::size_t index) {
     history_.amend(std::move(next));
     selection_.clear();
     return {};
+}
+
+EditResult<> Editor::transform_each(
+    std::span<const std::pair<ShapeId, domain::Transform>> moves, EditAction action) {
+    if (moves.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    return commit(action, [&](Document& next) -> EditResult<> {
+        for (const auto& [id, map] : moves) {
+            if (const auto moved = next.update(
+                    id, [&map](Shape& shape) { shape = domain::transformed(shape, map); });
+                !moved) {
+                return lift(moved);
+            }
+        }
+        return {};
+    });
+}
+
+EditResult<> Editor::replace_outlines(
+    std::span<const std::pair<ShapeId, domain::Path>> outlines, EditAction action) {
+    if (outlines.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    return commit(action, [&](Document& next) -> EditResult<> {
+        for (const auto& [id, outline] : outlines) {
+            const auto found = next.find(id);
+            if (!found) {
+                continue;
+            }
+            const Shape replacement = path_shape(outline, found->get());
+            if (const auto changed = next.update(
+                    id,
+                    [&replacement](Shape& shape) {
+                        shape.geometry = replacement.geometry;
+                        shape.transform = {};
+                        shape.style = replacement.style;
+                    });
+                !changed) {
+                return lift(changed);
+            }
+        }
+        return {};
+    });
+}
+
+EditResult<> Editor::add_bridges(double width) {
+    const std::vector<ShapeId> ids = ids_of(selection_);
+    if (ids.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    std::vector<std::pair<ShapeId, domain::Path>> bridged;
+    for (const ShapeId id : ids) {
+        const auto found = document().find(id);
+        const auto outline = found ? outline_in_parent(found->get()) : std::nullopt;
+        if (!outline) {
+            continue;
+        }
+        domain::Path bars;
+        for (const domain::Rect& bar : domain::bridge_bars(*outline, width)) {
+            bars = domain::concatenated(
+                std::move(bars),
+                domain::Path{{domain::SubPath{
+                    bar.min,
+                    {domain::LineSegment{{bar.max.x, bar.min.y}},
+                     domain::LineSegment{bar.max},
+                     domain::LineSegment{{bar.min.x, bar.max.y}}},
+                    domain::Closure::Closed}}});
+        }
+        if (!bars.empty()) {
+            bridged.emplace_back(
+                id, algebra_.combine(*outline, bars, domain::BooleanOperation::Subtract));
+        }
+    }
+    if (bridged.empty()) {
+        return fail(EditFailure::NoHoles);
+    }
+    return replace_outlines(bridged, EditAction::Bridges);
+}
+
+EditResult<> Editor::clean_up_for_cutting(double tolerance) {
+    std::vector<std::pair<ShapeId, domain::Path>> cleaned;
+    for (const ShapeId id : ids_of(selection_)) {
+        const auto found = document().find(id);
+        if (const auto outline = found ? outline_in_parent(found->get()) : std::nullopt) {
+            cleaned.emplace_back(id, domain::cleaned_for_cutting(*outline, tolerance));
+        }
+    }
+    return replace_outlines(cleaned, EditAction::CleanUp);
+}
+
+EditResult<> Editor::blend_selection(int steps) {
+    const std::vector<Shape> selected = selected_shapes();
+    if (selected.size() != MIN_BLENDED) {
+        return fail(EditFailure::NeedsTwoShapes);
+    }
+    const Shape& back = selected.front();
+    const Shape& front = selected.back();
+    const auto from = outline_in_parent(back);
+    const auto to = outline_in_parent(front);
+    if (!from || !to) {
+        return fail(EditFailure::NotAPath);
+    }
+    const std::vector<domain::Path> outlines = domain::blended(*from, *to, steps);
+    if (outlines.empty()) {
+        return fail(EditFailure::EmptyResult);
+    }
+    std::vector<Shape> children;
+    for (std::size_t index = 0; index < outlines.size(); ++index) {
+        const double share =
+            static_cast<double>(index + 1) / static_cast<double>(outlines.size() + 1);
+        Shape step = path_shape(outlines[index], back);
+        if (step.style.fill) {
+            step.style.fill = mixed(colour_of(back.style), colour_of(front.style), share);
+        }
+        if (step.style.stroke && back.style.stroke && front.style.stroke) {
+            step.style.stroke->color =
+                mixed(back.style.stroke->color, front.style.stroke->color, share);
+            step.style.stroke->width =
+                back.style.stroke->width +
+                ((front.style.stroke->width - back.style.stroke->width) * share);
+        }
+        children.push_back(std::move(step));
+    }
+    Shape group;
+    group.geometry = domain::GroupGeometry{std::move(children)};
+    group.style.stroke.reset();
+    return place_over(back.id, {std::move(group)}, EditAction::Blend, AnchorFate::Keep);
+}
+
+std::vector<std::pair<ShapeId, domain::Path>> Editor::selected_outlines() const {
+    std::vector<std::pair<ShapeId, domain::Path>> outlines;
+    for (const Shape& shape : selected_shapes()) {
+        if (auto outline = outline_in_parent(shape)) {
+            outlines.emplace_back(shape.id, std::move(*outline));
+        }
+    }
+    return outlines;
+}
+
+std::vector<domain::Path> Editor::cutting_outlines(double kerf) const {
+    std::vector<Shape> shapes = selected_shapes();
+    if (shapes.empty()) {
+        for (const domain::Layer& layer : document().layers()) {
+            if (layer.visibility == domain::Visibility::Visible) {
+                shapes.insert(shapes.end(), layer.shapes.begin(), layer.shapes.end());
+            }
+        }
+    }
+    std::vector<domain::Path> outlines;
+    for (const Shape& shape : shapes) {
+        const auto outline = outline_in_parent(shape);
+        if (!outline || outline->empty()) {
+            continue;
+        }
+        if (kerf <= 0.0) {
+            outlines.push_back(*outline);
+            continue;
+        }
+        // Growing the filled area by half the kerf moves outer edges out and holes in.
+        const domain::Path band = algebra_.stroked(*outline, round_pen(kerf));
+        outlines.push_back(algebra_.combine(*outline, band, domain::BooleanOperation::Union));
+    }
+    return outlines;
 }
 
 } // namespace borba::draw::application

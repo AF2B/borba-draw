@@ -4,7 +4,9 @@
 #include <expected>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -32,6 +34,7 @@ enum class EditFailure : std::uint8_t {
     InvalidArray,
     NothingToCut,
     NotAnImage,
+    NoHoles,
 };
 
 /// Whether the shape new shapes are placed over stays in the drawing.
@@ -195,6 +198,42 @@ public:
     /// @param id an image shape
     /// @param image its new pixels and bounds, in its own coordinates
     EditResult<> set_image(domain::ShapeId id, domain::ImageGeometry image);
+
+    /// Moves and turns several shapes at once, each by its own map, as one step.
+    /// @param moves the shapes and where each goes
+    /// @param action what the step is called
+    EditResult<> transform_each(
+        std::span<const std::pair<domain::ShapeId, domain::Transform>> moves, EditAction action);
+
+    /// Cuts a bar of `width` across every hole of the selected shapes, so the islands of a
+    /// stencil stay attached to the sheet.
+    /// @param width bar width, in millimetres
+    EditResult<> add_bridges(double width);
+
+    /// Simplifies the selected outlines for a cutting table (see `domain::cleaned_for_cutting`);
+    /// shapes become free paths.
+    /// @param tolerance how far the result may stray, in millimetres
+    EditResult<> clean_up_for_cutting(double tolerance);
+
+    /// Replaces the outline of each shape with a new one in page coordinates, as one step;
+    /// the shapes become free paths without a transform.
+    /// @param outlines the shapes and their new outlines
+    /// @param action what the step is called
+    EditResult<> replace_outlines(
+        std::span<const std::pair<domain::ShapeId, domain::Path>> outlines, EditAction action);
+
+    /// Shapes stepping from the backmost selected shape to the frontmost one, their colours
+    /// mixed along the way, grouped between the two.
+    /// @param steps shapes in between
+    EditResult<> blend_selection(int steps);
+
+    /// Each selected shape with its outline in page coordinates.
+    [[nodiscard]] std::vector<std::pair<domain::ShapeId, domain::Path>> selected_outlines() const;
+
+    /// The outlines of the selection (or of the whole page when nothing is selected), in page
+    /// coordinates, grown by half `kerf` so that the cut part keeps its size.
+    /// @param kerf width of the cut, in millimetres; 0 leaves the outlines as drawn
+    [[nodiscard]] std::vector<domain::Path> cutting_outlines(double kerf) const;
 
     /// Turns the outline of each selected shape into a filled shape of its own.
     EditResult<> outline_to_object();
