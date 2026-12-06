@@ -490,7 +490,8 @@ void TextTool::press(const PointerEvent& event) {
         return;
     }
     const auto& document = host().controller().document();
-    const auto hit = document.shape_at(event.document, host().pick_tolerance());
+    const auto hit =
+        host().controller().editor().index().shape_at(event.document, host().pick_tolerance());
     const auto found = hit ? document.find(*hit) : std::nullopt;
     if (hit && found && domain::kind_of(found->get().geometry) == domain::ShapeKind::Text) {
         host().edit_text(hit, event.document);

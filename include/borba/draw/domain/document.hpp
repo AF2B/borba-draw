@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "borba/draw/domain/shape.hpp"
@@ -413,6 +414,28 @@ private:
     };
 
     [[nodiscard]] std::optional<Location> locate(ShapeId id) const;
+
+    /// Where each top-level shape of the active page sits, filled when first needed. Every hit
+    /// is checked against the page, and a stale or missing entry refills it, so no edit has to
+    /// remember to clear it. Copies start empty; it never takes part in comparisons.
+    struct LocationCache {
+        std::unordered_map<std::uint64_t, Location> places;
+
+        LocationCache() = default;
+        LocationCache(const LocationCache& /*other*/) {}
+        LocationCache& operator=(const LocationCache& /*other*/) {
+            places.clear();
+            return *this;
+        }
+        LocationCache(LocationCache&&) noexcept = default;
+        LocationCache& operator=(LocationCache&&) noexcept = default;
+        ~LocationCache() = default;
+
+        friend bool operator==(const LocationCache&, const LocationCache&) {
+            return true;
+        }
+    };
+    mutable LocationCache locations_;
     [[nodiscard]] std::optional<std::size_t> layer_index(LayerId layer) const;
     [[nodiscard]] bool id_in_use(ShapeId id) const;
     std::expected<void, DocumentError> check_editable(Location location) const;

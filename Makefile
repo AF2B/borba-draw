@@ -41,6 +41,12 @@ showcase: build ## Redraw the README showcase (docs/examples/showcase.bdraw and 
 	QT_QPA_PLATFORM=offscreen ./build/$(PRESET)/tools/borbadraw_showcase resources/fonts \
 		docs/examples/showcase.bdraw docs/images/showcase.png
 
+.PHONY: bench
+bench: ## Time a large traced ornament: painting, dragging, clicking, editing, saving (release)
+	cmake --preset release
+	cmake --build --preset release --parallel $(JOBS) --target borbadraw_bench
+	QT_QPA_PLATFORM=offscreen ./build/release/tools/borbadraw_bench
+
 .PHONY: translations
 translations: configure ## Refresh translations/*.ts from the sources (lupdate)
 	cmake --build --preset $(PRESET) --target update_translations

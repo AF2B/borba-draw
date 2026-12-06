@@ -3,6 +3,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
+#include <functional>
 #include <memory>
 
 #include "borba/draw/domain/document.hpp"
@@ -15,6 +16,29 @@ namespace borba::draw::infra {
 /// @param painter the painter, in the coordinates of the shape's parent
 /// @param shape the shape painted
 void paint_shape(QPainter& painter, const domain::Shape& shape);
+
+/// Decides whether a shape is worth painting, before any work is spent on it: shapes out of
+/// sight are skipped.
+using ShapeFilter = std::function<bool(const domain::Shape&)>;
+
+/// Paints the visible layers of the active page, back to front, keeping only the top-level
+/// shapes `include` accepts.
+/// @param painter the painter, in page millimetres
+/// @param document the document painted
+/// @param include which top-level shapes are painted
+void paint_layers(QPainter& painter, const domain::Document& document, const ShapeFilter& include);
+
+/// The wireframe of the top-level shapes `include` accepts.
+/// @param painter the painter, in page millimetres
+/// @param document the document painted
+/// @param include which top-level shapes are painted
+void paint_wireframe(
+    QPainter& painter, const domain::Document& document, const ShapeFilter& include);
+
+/// The wireframe of one shape.
+/// @param painter the painter, in the coordinates of the shape's parent
+/// @param shape the shape painted
+void paint_wireframe_shape(QPainter& painter, const domain::Shape& shape);
 
 /// Paints every visible layer of the active page, back to front.
 /// @param painter the painter, in page millimetres

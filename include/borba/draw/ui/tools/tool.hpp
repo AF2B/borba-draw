@@ -109,6 +109,12 @@ public:
     /// @param preview the document shown
     virtual void show_preview(domain::Document preview) = 0;
 
+    /// Shows these shapes in place of the shapes with the same ids, painted in front, until the
+    /// preview is cleared. Much cheaper than a whole document while dragging: the rest of the
+    /// drawing is painted once and reused.
+    /// @param replacements the shapes as they would be after the drag
+    virtual void show_shapes_preview(std::vector<domain::Shape> replacements) = 0;
+
     virtual void clear_preview() = 0;
 
     /// Repaints the tool overlay.

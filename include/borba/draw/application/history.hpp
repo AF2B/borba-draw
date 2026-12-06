@@ -85,6 +85,12 @@ public:
         return present_.number;
     }
 
+    /// A number that changes whenever the current document does, by any route (edits, undo,
+    /// redo, page changes): caches keyed on it never show a stale document.
+    [[nodiscard]] std::uint64_t generation() const {
+        return generation_;
+    }
+
     /// Makes `next` current; the redo list is dropped.
     /// @param next the new state
     /// @param action what produced it
@@ -127,6 +133,7 @@ private:
     Revision present_;
     std::vector<Revision> future_;
     std::uint64_t next_number_;
+    std::uint64_t generation_ = 0;
 };
 
 } // namespace borba::draw::application
