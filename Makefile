@@ -3,7 +3,7 @@
 
 PRESET ?= release
 PREFIX ?= $(HOME)/.local
-SOURCES := $(shell find include src tests -name '*.cpp' -o -name '*.hpp' 2>/dev/null)
+SOURCES := $(shell find include src tests tools -name '*.cpp' -o -name '*.hpp' 2>/dev/null)
 TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
 JOBS ?= $(shell nproc)
 EXECUTABLE := ./build/$(PRESET)/src/app/borbadraw
@@ -34,6 +34,11 @@ run: build ## Open BorbaDraw
 .PHONY: test
 test: build ## Run every test suite with PRESET
 	ctest --preset $(PRESET)
+
+.PHONY: showcase
+showcase: build ## Redraw the README showcase (docs/examples/showcase.bdraw and its PNG)
+	QT_QPA_PLATFORM=offscreen ./build/$(PRESET)/tools/borbadraw_showcase resources/fonts \
+		docs/examples/showcase.bdraw docs/images/showcase.png
 
 .PHONY: translations
 translations: configure ## Refresh translations/*.ts from the sources (lupdate)
