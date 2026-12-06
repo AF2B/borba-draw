@@ -268,8 +268,17 @@ void MainWindow::nest_selection() {
             {origin, origin + domain::Vector{choice->sheet.width, choice->sheet.height}}, 0.0};
         sheet.style.fill.reset();
         sheet.style.stroke = domain::Stroke{domain::brand::GREY, SHEET_LINE_MM};
-        controller_.apply(
-            controller_.editor().insert({std::move(sheet)}, application::EditAction::Nest));
+        // The sheet goes on a locked layer of its own: a reference, never cut nor costed.
+        auto& editor = controller_.editor();
+        const domain::LayerId parts_layer = controller_.document().active_layer();
+        if (controller_.apply(editor.insert({std::move(sheet)}, application::EditAction::Nest))) {
+            if (const auto layer = editor.add_layer(tr("Sheet").toStdString())) {
+                controller_.apply(editor.move_selection_to_layer(*layer));
+                controller_.apply(editor.set_layer_lock(*layer, domain::Lock::Locked));
+                controller_.apply(editor.activate_layer(parts_layer));
+                controller_.touch();
+            }
+        }
     }
     controller_.inform(tr("%1 of %2 parts on the sheet, %3% of it used.")
                            .arg(result.placed.size())

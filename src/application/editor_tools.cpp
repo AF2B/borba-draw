@@ -583,14 +583,56 @@ EditResult<> Editor::add_bridges(double width) {
 }
 
 EditResult<> Editor::clean_up_for_cutting(double tolerance) {
-    std::vector<std::pair<ShapeId, domain::Path>> cleaned;
-    for (const ShapeId id : ids_of(selection_)) {
-        const auto found = document().find(id);
-        if (const auto outline = found ? outline_in_parent(found->get()) : std::nullopt) {
-            cleaned.emplace_back(id, domain::cleaned_for_cutting(*outline, tolerance));
+    return reshape_selection(
+        [tolerance](const domain::Path& outline) {
+            return domain::cleaned_for_cutting(outline, tolerance);
+        },
+        EditAction::CleanUp);
+}
+
+Shape Editor::reshaped(
+    const Shape& shape,
+    const domain::Transform& parent_to_page,
+    const std::function<domain::Path(const domain::Path&)>& reshape) const {
+    if (const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+        Shape result = shape;
+        auto& children = std::get<domain::GroupGeometry>(result.geometry).children;
+        const domain::Transform own = shape.transform.then(parent_to_page);
+        for (std::size_t index = 0; index < group->children.size(); ++index) {
+            children[index] = reshaped(group->children[index], own, reshape);
         }
+        return result;
     }
-    return replace_outlines(cleaned, EditAction::CleanUp);
+    const auto outline = outline_in_parent(shape);
+    const auto to_parent = parent_to_page.inverted();
+    if (!outline || !to_parent) {
+        return shape;
+    }
+    const domain::Path page = domain::transformed(*outline, parent_to_page);
+    Shape result = path_shape(domain::transformed(reshape(page), *to_parent), shape);
+    result.id = shape.id;
+    result.visibility = shape.visibility;
+    result.lock = shape.lock;
+    return result;
+}
+
+EditResult<> Editor::reshape_selection(
+    const std::function<domain::Path(const domain::Path&)>& reshape, EditAction action) {
+    const std::vector<Shape> selected = selected_shapes();
+    if (selected.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    return commit(action, [&](Document& next) -> EditResult<> {
+        for (const Shape& shape : selected) {
+            const Shape replacement = reshaped(shape, {}, reshape);
+            if (const auto changed =
+                    next.update(shape.id, [&replacement](Shape& target) { target = replacement; });
+                !changed) {
+                return lift(changed);
+            }
+        }
+        return {};
+    });
 }
 
 EditResult<> Editor::blend_selection(int steps) {
@@ -645,8 +687,10 @@ std::vector<std::pair<ShapeId, domain::Path>> Editor::selected_outlines() const 
 std::vector<domain::Path> Editor::cutting_outlines(double kerf) const {
     std::vector<Shape> shapes = selected_shapes();
     if (shapes.empty()) {
+        // Locked layers hold references (a sheet outline, a photo): they are not cut.
         for (const domain::Layer& layer : document().layers()) {
-            if (layer.visibility == domain::Visibility::Visible) {
+            if (layer.visibility == domain::Visibility::Visible &&
+                layer.lock == domain::Lock::Unlocked) {
                 shapes.insert(shapes.end(), layer.shapes.begin(), layer.shapes.end());
             }
         }
@@ -661,9 +705,20 @@ std::vector<domain::Path> Editor::cutting_outlines(double kerf) const {
             outlines.push_back(*outline);
             continue;
         }
-        // Growing the filled area by half the kerf moves outer edges out and holes in.
-        const domain::Path band = algebra_.stroked(*outline, round_pen(kerf));
-        outlines.push_back(algebra_.combine(*outline, band, domain::BooleanOperation::Union));
+        // Growing the filled area by half the kerf moves outer edges out and holes in; open
+        // lines are cut along, as drawn.
+        domain::Path closed;
+        domain::Path open;
+        for (const domain::SubPath& subpath : outline->subpaths) {
+            (subpath.closure == domain::Closure::Closed ? closed : open)
+                .subpaths.push_back(subpath);
+        }
+        domain::Path compensated = closed.empty() ? closed
+                                                  : algebra_.combine(
+                                                        closed,
+                                                        algebra_.stroked(closed, round_pen(kerf)),
+                                                        domain::BooleanOperation::Union);
+        outlines.push_back(domain::concatenated(std::move(compensated), open));
     }
     return outlines;
 }

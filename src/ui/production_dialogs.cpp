@@ -32,6 +32,8 @@ constexpr int WEIGHT_DECIMALS = 3;
 constexpr double MAX_THICKNESS_MM = 200.0;
 constexpr double MAX_PRICE = 1'000'000.0;
 constexpr double MAX_FEED = 100'000.0;
+/// Controllers refuse or stall on a zero feed.
+constexpr double MIN_FEED = 1.0;
 constexpr double MAX_SECONDS = 60.0;
 constexpr double MAX_LENGTH_MM = 10'000.0;
 constexpr double MAX_KERF_MM = 20.0;
@@ -278,6 +280,7 @@ std::optional<GcodeChoice> GcodeDialog::ask(QWidget* parent) {
     auto* feed =
         number(&dialog, MAX_FEED, remembered(FEED_KEY, DEFAULT_FEED), QStringLiteral(" mm/min"));
     feed->setDecimals(0);
+    feed->setMinimum(MIN_FEED);
     auto* pierce =
         number(&dialog, MAX_SECONDS, remembered(PIERCE_KEY, DEFAULT_PIERCE), QStringLiteral(" s"));
     auto* lead_in = number(&dialog, MAX_LENGTH_MM, remembered(LEAD_IN_KEY, DEFAULT_LEAD_IN), mm);

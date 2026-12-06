@@ -84,3 +84,34 @@ TEST_CASE("cutting outlines take the selection or the whole page", "[fabrication
     fixture.editor.select({first});
     REQUIRE(fixture.editor.cutting_outlines(0.0).size() == 1);
 }
+
+TEST_CASE("reshaping a group keeps each child and its colour", "[fabrication]") {
+    Fixture fixture;
+    const domain::ShapeId back = fixture.draw({0, 0}, {10, 10});
+    const domain::ShapeId front = fixture.draw({20, 0}, {30, 10});
+    fixture.editor.select({back, front});
+    REQUIRE(fixture.editor.group_selection());
+    REQUIRE(fixture.editor.reshape_selection(
+        [](const domain::Path& outline) {
+            return domain::transformed(outline, domain::Transform::translation({0, 5}));
+        },
+        EditAction::Envelope));
+    const auto shapes = fixture.editor.document().layers().front().shapes;
+    REQUIRE(shapes.size() == 1);
+    const auto& group = std::get<domain::GroupGeometry>(shapes.front().geometry);
+    REQUIRE(group.children.size() == 2);
+    REQUIRE(group.children.front().style.fill == domain::Paint{domain::brand::ELECTRIC_BLUE});
+    REQUIRE_THAT(domain::bounds(shapes.front())->min.y, WithinAbs(5, 1e-9));
+}
+
+TEST_CASE("kerf leaves open lines as drawn", "[fabrication]") {
+    Fixture fixture;
+    domain::Shape line;
+    line.geometry = domain::PathGeometry{domain::Path{
+        {domain::SubPath{{0, 0}, {domain::LineSegment{{50, 0}}}, domain::Closure::Open}}}};
+    REQUIRE(fixture.editor.add(line));
+    fixture.editor.clear_selection();
+    const auto outlines = fixture.editor.cutting_outlines(2.0);
+    REQUIRE(outlines.size() == 1);
+    REQUIRE(outlines.front().subpaths.front().closure == domain::Closure::Open);
+}

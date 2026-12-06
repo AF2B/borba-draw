@@ -186,13 +186,14 @@ void EnvelopeTool::apply() {
         host().activate_tool(ToolKind::Select);
         return;
     }
-    std::vector<std::pair<domain::ShapeId, domain::Path>> bent;
-    bent.reserve(originals_.size());
-    for (const auto& [id, outline] : originals_) {
-        bent.emplace_back(id, domain::enveloped(outline, *box_, envelope_));
-    }
+    const domain::Rect box = *box_;
+    const domain::Envelope envelope = envelope_;
     auto& controller = host().controller();
-    controller.apply(controller.editor().replace_outlines(bent, application::EditAction::Envelope));
+    controller.apply(controller.editor().reshape_selection(
+        [box, envelope](const domain::Path& outline) {
+            return domain::enveloped(outline, box, envelope);
+        },
+        application::EditAction::Envelope));
     host().activate_tool(ToolKind::Select);
 }
 

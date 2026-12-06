@@ -222,6 +222,14 @@ public:
     EditResult<> replace_outlines(
         std::span<const std::pair<domain::ShapeId, domain::Path>> outlines, EditAction action);
 
+    /// Reshapes every outline of the selection, as one step: `reshape` gets each outline in page
+    /// coordinates and returns the new one. Groups keep their children, each with its own style;
+    /// shapes become free paths.
+    /// @param reshape the change, in page coordinates
+    /// @param action what the step is called
+    EditResult<> reshape_selection(
+        const std::function<domain::Path(const domain::Path&)>& reshape, EditAction action);
+
     /// Shapes stepping from the backmost selected shape to the frontmost one, their colours
     /// mixed along the way, grouped between the two.
     /// @param steps shapes in between
@@ -358,6 +366,11 @@ private:
     EditResult<>
     restyle_selection(EditAction action, const std::function<void(domain::Style&)>& edit);
     [[nodiscard]] std::optional<domain::Path> outline_in_parent(const domain::Shape& shape) const;
+    /// The shape with every leaf outline reshaped in page coordinates (see `reshape_selection`).
+    [[nodiscard]] domain::Shape reshaped(
+        const domain::Shape& shape,
+        const domain::Transform& parent_to_page,
+        const std::function<domain::Path(const domain::Path&)>& reshape) const;
     [[nodiscard]] domain::Shape as_curves(domain::Shape shape) const;
 
     const domain::PathAlgebra& algebra_;
