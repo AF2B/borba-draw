@@ -2,7 +2,12 @@
 
 **Vector illustration for Arch Linux and Windows, with the BORBA look.**
 
-![BorbaDraw with a rectangle, an ellipse and a polygon; the ellipse is selected](docs/images/main-window.png)
+![Poster drawn by BorbaDraw: a PowerClip globe with gradient waves inside a sunburst array, text set on an arc, a dimension line, weld, trim and intersect, a dashed swoosh with arrow end, and the BORBA palette](docs/images/showcase.png)
+
+<sub>Drawn entirely by BorbaDraw's own engine — PowerClip, a 48-ray circular array, radial and linear
+gradients, text on a path, a dimension line, weld + contour, trim, intersect, dashes and arrow ends.
+Open [`docs/examples/showcase.bdraw`](docs/examples/showcase.bdraw) to take it apart, or redraw it with
+`make showcase`.</sub>
 
 BorbaDraw is a desktop vector editor in the spirit of CorelDRAW: shapes, Bézier curves, text, layers,
 pages, gradients, PowerClip, boolean shaping, bitmap tracing, and exports to SVG, PNG, print-ready PDF
@@ -39,6 +44,10 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   transparent), PDF and DXF, print PDFs with bleed, crop marks and CMYK, export of the selection alone
   or of each layer, and a recovery copy every two minutes that is offered back after a crash.
 - **Comfort**: a command palette (`Ctrl+K`) over every menu command, dark and light themes.
+
+## The interface
+
+![BorbaDraw with a rectangle, an ellipse and a polygon; the ellipse is selected](docs/images/main-window.png)
 
 ## Install
 
@@ -98,6 +107,7 @@ Everything goes through the `Makefile`; `make` lists the targets.
 | `make lint` | `clang-format` check and `clang-tidy` (built with clang, warnings are errors) |
 | `make check` | Lint and tests |
 | `make translations` | Refresh `translations/*.ts` from the sources |
+| `make showcase` | Redraw the poster above with the engine (`docs/examples/showcase.bdraw` and its PNG) |
 | `make package-windows` | On Windows with MSVC and Qt: build, test and zip the app into `dist/` |
 | `make installer-windows` | On Windows: the zip plus the Inno Setup installer with `.bdraw` association |
 | `make aur` | Refresh `packaging/arch/.SRCINFO` (needs `makepkg`) |
@@ -115,6 +125,7 @@ src/application/      Editor (one method per command), History (undo/redo), Sele
 src/infra/            Qt adapters: boolean operations, typesetting, painting, .bdraw, SVG, exports
 src/ui/               Qt Widgets: canvas, tools, rulers, palette, panels, dialogs, main window
 src/app/              main(): theme, translations, window
+tools/showcase/       draws the README poster through the editor commands
 tests/                one suite per layer, mirroring src/
 ```
 

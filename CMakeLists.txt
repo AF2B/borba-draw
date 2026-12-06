@@ -23,6 +23,7 @@ add_subdirectory(src/application)
 add_subdirectory(src/infra)
 add_subdirectory(src/ui)
 add_subdirectory(src/app)
+add_subdirectory(tools)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)
