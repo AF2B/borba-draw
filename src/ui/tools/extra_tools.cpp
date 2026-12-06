@@ -1,0 +1,266 @@
+#include <QCoreApplication>
+#include <QLineF>
+#include <cmath>
+
+#include "borba/draw/ui/theme.hpp"
+#include "borba/draw/ui/tools/tools.hpp"
+
+#include "tools/overlay.hpp"
+
+namespace borba::draw::ui {
+
+namespace {
+
+/// A new dimension line sits this far from the measured points, in millimetres.
+constexpr double DIMENSION_OFFSET_MM = 8.0;
+/// Width of the eraser on screen, in pixels; it keeps that size whatever the zoom.
+constexpr double ERASER_PX = 18.0;
+/// The eraser keeps a sample every this many pixels.
+constexpr double ERASER_SAMPLE_PX = 2.0;
+/// A drag shorter than this, in pixels, does nothing.
+constexpr double MIN_DRAG_PX = 3.0;
+/// Fewest points that make a stroke.
+constexpr std::size_t MIN_STROKE_POINTS = 2;
+
+std::vector<domain::ShapeId> no_ids() {
+    return {};
+}
+
+domain::Point constrained(domain::Point start, domain::Point end) {
+    const domain::Vector offset = end - start;
+    const double angle = overlay::constrained_angle(std::atan2(offset.dy, offset.dx));
+    const double reach = domain::length(offset);
+    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
+}
+
+/// Selects what an area touches when nothing is selected, so knife and eraser work at once.
+void select_touched(DocumentController& controller, const domain::Rect& area) {
+    auto& editor = controller.editor();
+    if (editor.selection().empty()) {
+        editor.select(editor.document().shapes_in(area, domain::AreaSelection::Touching));
+    }
+}
+
+} // namespace
+
+// ------------------------------------------------------------------ DimensionTool
+
+void DimensionTool::press(const PointerEvent& event) {
+    if (event.button == Qt::LeftButton) {
+        start_ = host().snapped(event.document, no_ids());
+        current_ = *start_;
+    }
+}
+
+void DimensionTool::move(const PointerEvent& event) {
+    if (!start_) {
+        return;
+    }
+    const domain::Point end = host().snapped(event.document, no_ids());
+    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*start_, end) : end;
+    host().refresh();
+}
+
+void DimensionTool::release(const PointerEvent& event) {
+    move(event);
+    if (std::optional<domain::Shape> shape = draft()) {
+        auto& controller = host().controller();
+        controller.apply(controller.editor().add(std::move(*shape)));
+    }
+    start_.reset();
+    host().refresh();
+}
+
+void DimensionTool::paint(QPainter& painter) const {
+    if (const std::optional<domain::Shape> shape = draft()) {
+        overlay::draft(painter, host().view(), *shape);
+    }
+}
+
+void DimensionTool::cancel() {
+    start_.reset();
+}
+
+QString DimensionTool::hint() const {
+    return QCoreApplication::translate(
+        "Tools", "Dimension: drag between two points to measure them. Shift keeps 15° steps.");
+}
+
+std::optional<domain::Shape> DimensionTool::draft() const {
+    if (!start_ ||
+        QLineF{host().view().to_screen(*start_), host().view().to_screen(current_)}.length() <
+            MIN_DRAG_PX) {
+        return std::nullopt;
+    }
+    domain::Shape shape;
+    shape.geometry = domain::DimensionGeometry{*start_, current_, -DIMENSION_OFFSET_MM};
+    shape.style.fill.reset();
+    shape.style.stroke = domain::Stroke{};
+    return shape;
+}
+
+// ------------------------------------------------------------------ EyedropperTool
+
+void EyedropperTool::press(const PointerEvent& event) {
+    if (event.button != Qt::LeftButton) {
+        return;
+    }
+    auto& controller = host().controller();
+    const auto hit = controller.document().shape_at(event.document, host().pick_tolerance());
+    const auto found = hit ? controller.document().find(*hit) : std::nullopt;
+    if (!found) {
+        return;
+    }
+    const domain::Style style = found->get().style;
+    auto& editor = controller.editor();
+    if (editor.selection().empty() ||
+        (editor.selection().size() == 1 && editor.selection().contains(*hit))) {
+        controller.defaults().style = style;
+        controller.inform(
+            QCoreApplication::translate("Tools", "New objects will use the picked style."));
+        controller.touch();
+        return;
+    }
+    controller.apply(editor.apply_style(style));
+}
+
+QString EyedropperTool::hint() const {
+    return QCoreApplication::translate(
+        "Tools",
+        "Eyedropper: click an object to copy its fill and outline to the selection (or to new "
+        "objects when nothing is selected).");
+}
+
+Qt::CursorShape EyedropperTool::cursor() const {
+    return Qt::PointingHandCursor;
+}
+
+// ------------------------------------------------------------------ KnifeTool
+
+void KnifeTool::press(const PointerEvent& event) {
+    if (event.button == Qt::LeftButton) {
+        start_ = host().snapped(event.document, no_ids());
+        current_ = *start_;
+    }
+}
+
+void KnifeTool::move(const PointerEvent& event) {
+    if (!start_) {
+        return;
+    }
+    const domain::Point end = host().snapped(event.document, no_ids());
+    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*start_, end) : end;
+    host().refresh();
+}
+
+void KnifeTool::release(const PointerEvent& event) {
+    if (!start_) {
+        return;
+    }
+    const domain::Point from = *start_;
+    move(event);
+    start_.reset();
+    host().refresh();
+    if (QLineF{host().view().to_screen(from), host().view().to_screen(current_)}.length() <
+        MIN_DRAG_PX) {
+        return;
+    }
+    auto& controller = host().controller();
+    select_touched(controller, domain::Rect::spanning(from, current_));
+    controller.apply(controller.editor().cut_selection(from, current_));
+}
+
+void KnifeTool::paint(QPainter& painter) const {
+    if (!start_) {
+        return;
+    }
+    painter.setPen(overlay::dashed_pen());
+    painter.drawLine(host().view().to_screen(*start_), host().view().to_screen(current_));
+}
+
+void KnifeTool::cancel() {
+    start_.reset();
+}
+
+QString KnifeTool::hint() const {
+    return QCoreApplication::translate(
+        "Tools", "Knife: drag a line across shapes to cut them in two. Shift keeps 15° steps.");
+}
+
+// ------------------------------------------------------------------ EraserTool
+
+void EraserTool::press(const PointerEvent& event) {
+    if (event.button == Qt::LeftButton) {
+        points_ = {event.document};
+    }
+}
+
+void EraserTool::move(const PointerEvent& event) {
+    hover_ = event.screen;
+    if (!points_.empty() && event.buttons.testFlag(Qt::LeftButton) &&
+        domain::distance(points_.back(), event.document) >=
+            host().view().to_document_length(ERASER_SAMPLE_PX)) {
+        points_.push_back(event.document);
+    }
+    host().refresh();
+}
+
+void EraserTool::release(const PointerEvent& event) {
+    if (points_.empty()) {
+        return;
+    }
+    points_.push_back(event.document);
+    if (points_.size() >= MIN_STROKE_POINTS) {
+        domain::SubPath line{points_.front(), {}, domain::Closure::Open};
+        for (std::size_t index = 1; index < points_.size(); ++index) {
+            line.segments.emplace_back(domain::LineSegment{points_[index]});
+        }
+        const domain::Path stroke{{line}};
+        auto& controller = host().controller();
+        if (const auto area = domain::bounds(stroke)) {
+            select_touched(controller, area->inflated(width()));
+        }
+        controller.apply(controller.editor().erase(stroke, width()));
+    }
+    points_.clear();
+    host().refresh();
+}
+
+void EraserTool::paint(QPainter& painter) const {
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(overlay::accent_pen());
+    const double radius = ERASER_PX * domain::HALFWAY;
+    painter.drawEllipse(hover_, radius, radius);
+    if (points_.size() >= MIN_STROKE_POINTS) {
+        QPen trail = overlay::accent_pen();
+        trail.setWidthF(ERASER_PX);
+        trail.setCapStyle(Qt::RoundCap);
+        QColor tint = trail.color();
+        constexpr int TRAIL_ALPHA = 60;
+        tint.setAlpha(TRAIL_ALPHA);
+        trail.setColor(tint);
+        painter.setPen(trail);
+        QPolygonF line;
+        for (const domain::Point point : points_) {
+            line << host().view().to_screen(point);
+        }
+        painter.drawPolyline(line);
+    }
+    painter.restore();
+}
+
+void EraserTool::cancel() {
+    points_.clear();
+}
+
+QString EraserTool::hint() const {
+    return QCoreApplication::translate(
+        "Tools", "Eraser: drag over shapes to rub out what the pen covers.");
+}
+
+double EraserTool::width() const {
+    return host().view().to_document_length(ERASER_PX);
+}
+
+} // namespace borba::draw::ui

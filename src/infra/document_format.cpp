@@ -56,6 +56,25 @@ constexpr QLatin1StringView WEIGHT{"weight"};
 constexpr QLatin1StringView SLANT{"slant"};
 constexpr QLatin1StringView EXTENT{"extent"};
 constexpr QLatin1StringView CHILDREN{"children"};
+constexpr QLatin1StringView GRADIENT{"gradient"};
+constexpr QLatin1StringView END{"end"};
+constexpr QLatin1StringView STOPS{"stops"};
+constexpr QLatin1StringView OFFSET{"offset"};
+constexpr QLatin1StringView DASH{"dash"};
+constexpr QLatin1StringView START_MARKER{"startMarker"};
+constexpr QLatin1StringView END_MARKER{"endMarker"};
+constexpr QLatin1StringView LAYOUT{"layout"};
+constexpr QLatin1StringView ALIGNMENT{"alignment"};
+constexpr QLatin1StringView LETTER_SPACING{"letterSpacing"};
+constexpr QLatin1StringView LINE_SPACING{"lineSpacing"};
+constexpr QLatin1StringView ALONG{"along"};
+constexpr QLatin1StringView CLIP{"clip"};
+constexpr QLatin1StringView DATA{"data"};
+constexpr QLatin1StringView FROM{"from"};
+constexpr QLatin1StringView TO{"to"};
+constexpr QLatin1StringView SHEETS{"sheets"};
+constexpr QLatin1StringView ACTIVE_SHEET{"activeSheet"};
+constexpr QLatin1StringView STYLES{"styles"};
 } // namespace key
 
 constexpr QLatin1StringView FORMAT_NAME{"borbadraw"};
@@ -73,13 +92,44 @@ constexpr std::size_t CUBIC_POINTS = 3;
 template <class Enum, std::size_t Count>
 using CodeTable = std::array<std::pair<Enum, QLatin1StringView>, Count>;
 
-constexpr CodeTable<domain::ShapeKind, 6> SHAPE_KIND_CODES{{
+constexpr CodeTable<domain::ShapeKind, 8> SHAPE_KIND_CODES{{
     {domain::ShapeKind::Rectangle, QLatin1StringView{"rectangle"}},
     {domain::ShapeKind::Ellipse, QLatin1StringView{"ellipse"}},
     {domain::ShapeKind::Polygon, QLatin1StringView{"polygon"}},
     {domain::ShapeKind::Path, QLatin1StringView{"path"}},
     {domain::ShapeKind::Text, QLatin1StringView{"text"}},
     {domain::ShapeKind::Group, QLatin1StringView{"group"}},
+    {domain::ShapeKind::Image, QLatin1StringView{"image"}},
+    {domain::ShapeKind::Dimension, QLatin1StringView{"dimension"}},
+}};
+
+constexpr CodeTable<domain::DashStyle, 4> DASH_CODES{{
+    {domain::DashStyle::Solid, QLatin1StringView{"solid"}},
+    {domain::DashStyle::Dash, QLatin1StringView{"dash"}},
+    {domain::DashStyle::Dot, QLatin1StringView{"dot"}},
+    {domain::DashStyle::DashDot, QLatin1StringView{"dashDot"}},
+}};
+
+constexpr CodeTable<domain::Marker, 3> MARKER_CODES{{
+    {domain::Marker::None, QLatin1StringView{"none"}},
+    {domain::Marker::Arrow, QLatin1StringView{"arrow"}},
+    {domain::Marker::Circle, QLatin1StringView{"circle"}},
+}};
+
+constexpr CodeTable<domain::GradientKind, 2> GRADIENT_KIND_CODES{{
+    {domain::GradientKind::Linear, QLatin1StringView{"linear"}},
+    {domain::GradientKind::Radial, QLatin1StringView{"radial"}},
+}};
+
+constexpr CodeTable<domain::TextAlignment, 3> ALIGNMENT_CODES{{
+    {domain::TextAlignment::Left, QLatin1StringView{"left"}},
+    {domain::TextAlignment::Center, QLatin1StringView{"center"}},
+    {domain::TextAlignment::Right, QLatin1StringView{"right"}},
+}};
+
+constexpr CodeTable<domain::ClipMode, 2> CLIP_CODES{{
+    {domain::ClipMode::None, QLatin1StringView{"none"}},
+    {domain::ClipMode::FirstChildClips, QLatin1StringView{"firstChildClips"}},
 }};
 
 constexpr CodeTable<domain::Visibility, 2> VISIBILITY_CODES{{
@@ -166,15 +216,43 @@ QJsonValue write_color(const std::optional<domain::Color>& color) {
     return color ? QJsonValue{QString::fromStdString(color->to_hex())} : QJsonValue{};
 }
 
+QJsonValue write_paint(const std::optional<domain::Paint>& fill) {
+    if (!fill) {
+        return QJsonValue{};
+    }
+    return std::visit(
+        domain::Overloaded{
+            [](const domain::Color& color) { return write_color(color); },
+            [](const domain::Gradient& gradient) {
+                QJsonArray stops;
+                for (const domain::GradientStop& stop : gradient.stops) {
+                    stops.append(
+                        QJsonObject{
+                            {key::OFFSET, stop.offset}, {key::COLOR, write_color(stop.color)}});
+                }
+                return QJsonValue{QJsonObject{
+                    {key::GRADIENT,
+                     QJsonObject{
+                         {key::KIND, to_code(GRADIENT_KIND_CODES, gradient.kind)},
+                         {key::START, write_point(gradient.start)},
+                         {key::END, write_point(gradient.end)},
+                         {key::STOPS, stops}}}}};
+            }},
+        *fill);
+}
+
 QJsonObject write_style(const domain::Style& style) {
     QJsonObject object;
-    object[key::FILL] = write_color(style.fill);
+    object[key::FILL] = write_paint(style.fill);
     if (style.stroke) {
         object[key::STROKE] = QJsonObject{
             {key::COLOR, write_color(style.stroke->color)},
             {key::WIDTH, style.stroke->width},
             {key::JOIN, to_code(JOIN_CODES, style.stroke->join)},
-            {key::CAP, to_code(CAP_CODES, style.stroke->cap)}};
+            {key::CAP, to_code(CAP_CODES, style.stroke->cap)},
+            {key::DASH, to_code(DASH_CODES, style.stroke->dash)},
+            {key::START_MARKER, to_code(MARKER_CODES, style.stroke->start_marker)},
+            {key::END_MARKER, to_code(MARKER_CODES, style.stroke->end_marker)}};
     } else {
         object[key::STROKE] = QJsonValue{};
     }
@@ -245,6 +323,13 @@ void write_geometry(QJsonObject& object, const domain::Geometry& geometry) {
                     {key::WEIGHT, to_code(WEIGHT_CODES, text.font.weight)},
                     {key::SLANT, to_code(SLANT_CODES, text.font.slant)}};
                 object[key::EXTENT] = QJsonArray{text.extent.width, text.extent.height};
+                object[key::LAYOUT] = QJsonObject{
+                    {key::ALIGNMENT, to_code(ALIGNMENT_CODES, text.layout.alignment)},
+                    {key::LETTER_SPACING, text.layout.letter_spacing},
+                    {key::LINE_SPACING, text.layout.line_spacing}};
+                if (text.along) {
+                    object[key::ALONG] = write_path(*text.along);
+                }
             },
             [&](const domain::GroupGeometry& group) {
                 QJsonArray children;
@@ -252,6 +337,25 @@ void write_geometry(QJsonObject& object, const domain::Geometry& geometry) {
                     children.append(write_shape(child));
                 }
                 object[key::CHILDREN] = children;
+                object[key::CLIP] = to_code(CLIP_CODES, group.clip);
+            },
+            [&](const domain::ImageGeometry& image) {
+                object[key::BOUNDS] = write_rect(image.bounds);
+                if (image.data) {
+                    QByteArray bytes;
+                    bytes.reserve(static_cast<qsizetype>(image.data->encoded.size()));
+                    for (const std::uint8_t byte : image.data->encoded) {
+                        bytes.append(static_cast<char>(byte));
+                    }
+                    object[key::WIDTH] = image.data->width;
+                    object[key::HEIGHT] = image.data->height;
+                    object[key::DATA] = QString::fromLatin1(bytes.toBase64());
+                }
+            },
+            [&](const domain::DimensionGeometry& dimension) {
+                object[key::FROM] = write_point(dimension.from);
+                object[key::TO] = write_point(dimension.to);
+                object[key::OFFSET] = dimension.offset;
             }},
         geometry);
 }
@@ -335,6 +439,16 @@ public:
         return value.toArray();
     }
 
+    /// A value added in a later format version: its default when the file predates it.
+    double number_or(const QJsonValue& value, double fallback) {
+        return value.isUndefined() ? fallback : number(value);
+    }
+
+    template <class Enum, std::size_t Count>
+    Enum code_or(const CodeTable<Enum, Count>& table, const QJsonValue& value, Enum fallback) {
+        return value.isUndefined() ? fallback : code(table, value);
+    }
+
     template <class Enum, std::size_t Count>
     Enum code(const CodeTable<Enum, Count>& table, const QJsonValue& value) {
         const std::optional<Enum> decoded = from_code(table, text(value));
@@ -395,10 +509,33 @@ private:
     std::optional<FileError> failure_;
 };
 
+std::optional<domain::Paint> read_paint(Reader& reader, const QJsonValue& value) {
+    if (!value.isObject()) {
+        const std::optional<domain::Color> color = reader.color(value);
+        return color ? std::optional<domain::Paint>{*color} : std::nullopt;
+    }
+    const QJsonObject gradient_object = reader.object(value.toObject()[key::GRADIENT]);
+    domain::Gradient gradient;
+    gradient.kind = reader.code(GRADIENT_KIND_CODES, gradient_object[key::KIND]);
+    gradient.start = reader.point(gradient_object[key::START]);
+    gradient.end = reader.point(gradient_object[key::END]);
+    gradient.stops.clear();
+    for (const auto& stop_value : reader.array(gradient_object[key::STOPS])) {
+        const QJsonObject stop = reader.object(stop_value);
+        gradient.stops.push_back(
+            {reader.number(stop[key::OFFSET]),
+             reader.color(stop[key::COLOR]).value_or(domain::brand::BLACK)});
+    }
+    if (!domain::valid(gradient)) {
+        reader.fail(FileError::Malformed);
+    }
+    return gradient;
+}
+
 domain::Style read_style(Reader& reader, const QJsonValue& value) {
     const QJsonObject object = reader.object(value);
     domain::Style style;
-    style.fill = reader.color(object[key::FILL]);
+    style.fill = read_paint(reader, object[key::FILL]);
     const QJsonValue stroke_value = object[key::STROKE];
     if (stroke_value.isNull()) {
         style.stroke.reset();
@@ -408,7 +545,10 @@ domain::Style read_style(Reader& reader, const QJsonValue& value) {
             reader.color(stroke[key::COLOR]).value_or(domain::brand::BLACK),
             reader.number(stroke[key::WIDTH]),
             reader.code(JOIN_CODES, stroke[key::JOIN]),
-            reader.code(CAP_CODES, stroke[key::CAP])};
+            reader.code(CAP_CODES, stroke[key::CAP]),
+            reader.code_or(DASH_CODES, stroke[key::DASH], domain::DashStyle::Solid),
+            reader.code_or(MARKER_CODES, stroke[key::START_MARKER], domain::Marker::None),
+            reader.code_or(MARKER_CODES, stroke[key::END_MARKER], domain::Marker::None)};
     }
     const auto opacity = domain::Opacity::of(reader.number(object[key::OPACITY]));
     if (!opacity) {
@@ -453,6 +593,17 @@ domain::Path read_path(Reader& reader, const QJsonValue& value) {
 
 domain::Shape read_shape(Reader& reader, const QJsonValue& value);
 
+domain::TextLayout read_layout(Reader& reader, const QJsonValue& value) {
+    if (value.isUndefined()) {
+        return {};
+    }
+    const QJsonObject object = reader.object(value);
+    return domain::TextLayout{
+        reader.code(ALIGNMENT_CODES, object[key::ALIGNMENT]),
+        reader.number_or(object[key::LETTER_SPACING], domain::NORMAL_LETTER_SPACING),
+        reader.number_or(object[key::LINE_SPACING], domain::NORMAL_LINE_SPACING)};
+}
+
 domain::Geometry read_geometry(Reader& reader, const QJsonObject& object, domain::ShapeKind kind) {
     switch (kind) {
     case domain::ShapeKind::Rectangle:
@@ -482,15 +633,33 @@ domain::Geometry read_geometry(Reader& reader, const QJsonObject& object, domain
                 reader.number(font[key::SIZE]),
                 reader.code(WEIGHT_CODES, font[key::WEIGHT]),
                 reader.code(SLANT_CODES, font[key::SLANT])},
-            domain::Size{extent.x, extent.y}};
+            domain::Size{extent.x, extent.y},
+            read_layout(reader, object[key::LAYOUT]),
+            object[key::ALONG].isUndefined()
+                ? std::nullopt
+                : std::optional{read_path(reader, object[key::ALONG])}};
     }
     case domain::ShapeKind::Group: {
         domain::GroupGeometry group;
         for (const auto& child : reader.array(object[key::CHILDREN])) {
             group.children.push_back(read_shape(reader, child));
         }
+        group.clip = reader.code_or(CLIP_CODES, object[key::CLIP], domain::ClipMode::None);
         return group;
     }
+    case domain::ShapeKind::Image: {
+        const QByteArray bytes = QByteArray::fromBase64(reader.text(object[key::DATA]).toLatin1());
+        auto data = std::make_shared<domain::ImageData>();
+        data->encoded.assign(bytes.begin(), bytes.end());
+        data->width = static_cast<int>(reader.number(object[key::WIDTH]));
+        data->height = static_cast<int>(reader.number(object[key::HEIGHT]));
+        return domain::ImageGeometry{reader.rect(object[key::BOUNDS]), std::move(data)};
+    }
+    case domain::ShapeKind::Dimension:
+        return domain::DimensionGeometry{
+            reader.point(object[key::FROM]),
+            reader.point(object[key::TO]),
+            reader.number(object[key::OFFSET])};
     }
     return domain::GroupGeometry{};
 }
@@ -543,18 +712,57 @@ parse_envelope(const QByteArray& bytes, QLatin1StringView format) {
     return root;
 }
 
-} // namespace
-
-QByteArray encode(const domain::Document& document) {
-    QJsonArray layers;
-    for (const domain::Layer& layer : document.layers()) {
-        layers.append(
+QJsonArray write_layers(std::span<const domain::Layer> layers) {
+    QJsonArray array;
+    for (const domain::Layer& layer : layers) {
+        array.append(
             QJsonObject{
                 {key::ID, static_cast<qint64>(layer.id.value)},
                 {key::NAME, QString::fromStdString(layer.name)},
                 {key::VISIBILITY, to_code(VISIBILITY_CODES, layer.visibility)},
                 {key::LOCK, to_code(LOCK_CODES, layer.lock)},
                 {key::SHAPES, write_shapes(layer.shapes)}});
+    }
+    return array;
+}
+
+std::vector<domain::Layer> read_layers(Reader& reader, const QJsonValue& value) {
+    std::vector<domain::Layer> layers;
+    for (const auto& layer : reader.array(value)) {
+        layers.push_back(read_layer(reader, layer));
+    }
+    return layers;
+}
+
+/// Version 1 files hold a single page: layers and the active layer at the top level.
+std::vector<domain::Sheet> read_sheets(Reader& reader, const QJsonObject& root) {
+    if (root[key::SHEETS].isUndefined()) {
+        return {domain::Sheet{
+            {},
+            read_layers(reader, root[key::LAYERS]),
+            domain::LayerId{reader.id(root[key::ACTIVE_LAYER])}}};
+    }
+    std::vector<domain::Sheet> sheets;
+    for (const auto& value : reader.array(root[key::SHEETS])) {
+        const QJsonObject sheet = reader.object(value);
+        sheets.push_back(
+            {reader.text(sheet[key::NAME]).toStdString(),
+             read_layers(reader, sheet[key::LAYERS]),
+             domain::LayerId{reader.id(sheet[key::ACTIVE_LAYER])}});
+    }
+    return sheets;
+}
+
+} // namespace
+
+QByteArray encode(const domain::Document& document) {
+    QJsonArray sheets;
+    for (const domain::Sheet& sheet : document.sheets()) {
+        sheets.append(
+            QJsonObject{
+                {key::NAME, QString::fromStdString(sheet.name)},
+                {key::ACTIVE_LAYER, static_cast<qint64>(sheet.active_layer.value)},
+                {key::LAYERS, write_layers(sheet.layers)}});
     }
     QJsonArray guides;
     for (const domain::Guide& guide : document.guides()) {
@@ -563,15 +771,23 @@ QByteArray encode(const domain::Document& document) {
                 {key::ORIENTATION, to_code(ORIENTATION_CODES, guide.orientation)},
                 {key::POSITION, guide.position}});
     }
+    QJsonArray styles;
+    for (const domain::NamedStyle& style : document.styles()) {
+        styles.append(
+            QJsonObject{
+                {key::NAME, QString::fromStdString(style.name)},
+                {key::STYLE, write_style(style.style)}});
+    }
     const QJsonObject root{
         {key::FORMAT, QString{FORMAT_NAME}},
         {key::VERSION, FORMAT_VERSION},
         {key::PAGE,
          QJsonObject{
              {key::WIDTH, document.page().width()}, {key::HEIGHT, document.page().height()}}},
-        {key::ACTIVE_LAYER, static_cast<qint64>(document.active_layer().value)},
+        {key::ACTIVE_SHEET, static_cast<qint64>(document.active_sheet())},
+        {key::SHEETS, sheets},
         {key::GUIDES, guides},
-        {key::LAYERS, layers}};
+        {key::STYLES, styles}};
     return QJsonDocument{root}.toJson(QJsonDocument::Indented);
 }
 
@@ -591,11 +807,18 @@ std::expected<domain::Document, FileError> decode(const QByteArray& bytes) {
             {reader.code(ORIENTATION_CODES, guide[key::ORIENTATION]),
              reader.number(guide[key::POSITION])});
     }
-    std::vector<domain::Layer> layers;
-    for (const auto& value : reader.array((*root)[key::LAYERS])) {
-        layers.push_back(read_layer(reader, value));
+    std::vector<domain::NamedStyle> styles;
+    if (!(*root)[key::STYLES].isUndefined()) {
+        for (const auto& value : reader.array((*root)[key::STYLES])) {
+            const QJsonObject style = reader.object(value);
+            styles.push_back(
+                {reader.text(style[key::NAME]).toStdString(),
+                 read_style(reader, style[key::STYLE])});
+        }
     }
-    const domain::LayerId active{reader.id((*root)[key::ACTIVE_LAYER])};
+    std::vector<domain::Sheet> sheets = read_sheets(reader, *root);
+    const auto active_sheet =
+        static_cast<std::size_t>(reader.number_or((*root)[key::ACTIVE_SHEET], 0.0));
     if (reader.failed()) {
         return std::unexpected(reader.failure());
     }
@@ -603,7 +826,9 @@ std::expected<domain::Document, FileError> decode(const QByteArray& bytes) {
     if (!page) {
         return std::unexpected(FileError::InvalidDocument);
     }
-    auto document = domain::Document::restore(*page, std::move(layers), std::move(guides), active);
+    auto document = domain::Document::restore(
+        domain::Document::Contents{
+            *page, std::move(sheets), active_sheet, std::move(guides), std::move(styles)});
     if (!document) {
         return std::unexpected(FileError::InvalidDocument);
     }

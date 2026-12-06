@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QPlainTextEdit>
 #include <QWidget>
 #include <array>
 #include <memory>
@@ -94,6 +95,16 @@ public:
     void set_cursor(Qt::CursorShape cursor) override;
     void activate_tool(ToolKind kind) override;
     void zoom_to(const domain::Rect& area) override;
+    void popup(std::vector<MenuEntry> entries) override;
+    void edit_text(std::optional<domain::ShapeId> existing, domain::Point origin) override;
+
+    /// Ends typing on the canvas, keeping what was typed.
+    void commit_text();
+
+    /// Finishes typing on Ctrl+Enter, focus loss or Esc.
+    /// @param watched the object the event is for
+    /// @param event the event
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 Q_SIGNALS:
     /// Zoom or scroll changed.
@@ -125,6 +136,23 @@ private:
     void paint_grid(QPainter& painter) const;
     void paint_guides(QPainter& painter) const;
 
+    /// What happens to the text typed on the canvas when typing ends.
+    enum class TextOutcome : std::uint8_t {
+        Keep,
+        Discard,
+    };
+
+    /// The text being typed on the canvas.
+    struct TextSession {
+        std::optional<domain::ShapeId> id;
+        domain::Point origin;
+        domain::Font font;
+        domain::TextLayout layout;
+    };
+
+    void finish_text(TextOutcome outcome);
+    void fit_text_editor();
+
     DocumentController& controller_;
     ViewTransform view_;
     CanvasSettings settings_;
@@ -134,6 +162,8 @@ private:
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;
+    QPlainTextEdit* text_editor_ = nullptr;
+    std::optional<TextSession> text_session_;
     bool space_held_ = false;
     bool fitted_ = false;
 };

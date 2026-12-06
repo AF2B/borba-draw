@@ -3,6 +3,7 @@
 #include <compare>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -50,12 +51,30 @@ enum class LineCap : std::uint8_t {
 /// Stroke width of a new shape, in millimetres (a fine pen).
 inline constexpr double DEFAULT_STROKE_WIDTH_MM = 0.35;
 
+/// Pattern of dashes along a stroke, scaled by the stroke width.
+enum class DashStyle : std::uint8_t {
+    Solid,
+    Dash,
+    Dot,
+    DashDot,
+};
+
+/// What is drawn at an end of an open stroke.
+enum class Marker : std::uint8_t {
+    None,
+    Arrow,
+    Circle,
+};
+
 /// The outline drawn along a shape.
 struct Stroke {
     Color color = brand::BLACK;
     double width = DEFAULT_STROKE_WIDTH_MM;
     LineJoin join = LineJoin::Miter;
     LineCap cap = LineCap::Butt;
+    DashStyle dash = DashStyle::Solid;
+    Marker start_marker = Marker::None;
+    Marker end_marker = Marker::None;
 
     friend bool operator==(const Stroke&, const Stroke&) = default;
 };
@@ -99,9 +118,52 @@ inline constexpr double MAX_STROKE_WIDTH_MM = 1000.0;
 /// @param width the width, in millimetres
 std::expected<double, StyleError> checked_stroke_width(double width);
 
+/// How colours blend across a gradient.
+enum class GradientKind : std::uint8_t {
+    Linear, ///< Along the line from `start` to `end`.
+    Radial, ///< Outwards from `start`, reaching the last colour at the distance to `end`.
+};
+
+/// A colour at a position along a gradient, from 0 (start) to 1 (end).
+struct GradientStop {
+    double offset = 0.0;
+    Color color = brand::BLACK;
+
+    friend bool operator==(const GradientStop&, const GradientStop&) = default;
+};
+
+/// Fewest stops a gradient needs.
+inline constexpr std::size_t MIN_GRADIENT_STOPS = 2;
+
+/// A gradient fill. `start` and `end` are fractions of the shape's own bounds (0,0 top-left,
+/// 1,1 bottom-right), so the gradient follows the shape when it is resized.
+struct Gradient {
+    GradientKind kind = GradientKind::Linear;
+    Point start{0.0, HALFWAY};
+    Point end{1.0, HALFWAY};
+    std::vector<GradientStop> stops{{0.0, brand::MIDNIGHT}, {1.0, brand::ELECTRIC_BLUE}};
+
+    friend bool operator==(const Gradient&, const Gradient&) = default;
+};
+
+/// Whether a gradient can be painted: enough stops, offsets in [0, 1] and in order.
+/// @param gradient the gradient checked
+bool valid(const Gradient& gradient);
+
+/// What fills a shape: a flat colour or a gradient.
+using Paint = std::variant<Color, Gradient>;
+
+/// The colour that best stands for a paint: itself, or the first stop of a gradient.
+/// @param paint the paint
+Color representative(const Paint& paint);
+
+/// The flat colour of a fill, or nothing for no fill or a gradient.
+/// @param fill the fill
+std::optional<Color> solid_color(const std::optional<Paint>& fill);
+
 /// Paint of a shape: an absent fill or stroke is not painted.
 struct Style {
-    std::optional<Color> fill;
+    std::optional<Paint> fill;
     std::optional<Stroke> stroke = Stroke{};
     Opacity opacity = Opacity::opaque();
 
@@ -196,21 +258,77 @@ struct Font {
 /// Millimetres in one typographic point (1/72 inch).
 inline constexpr double MM_PER_POINT = 25.4 / 72.0;
 
+/// How the lines of a text line up.
+enum class TextAlignment : std::uint8_t {
+    Left,
+    Center,
+    Right,
+};
+
+/// Neutral letter spacing, in percent of the font's own spacing.
+inline constexpr double NORMAL_LETTER_SPACING = 100.0;
+/// Neutral line spacing, as a factor of the font's own line height.
+inline constexpr double NORMAL_LINE_SPACING = 1.0;
+
+/// Paragraph settings of a text.
+struct TextLayout {
+    TextAlignment alignment = TextAlignment::Left;
+    double letter_spacing = NORMAL_LETTER_SPACING;
+    double line_spacing = NORMAL_LINE_SPACING;
+
+    friend bool operator==(const TextLayout&, const TextLayout&) = default;
+};
+
 /// Lines of text whose block starts at `origin` (top-left); `extent` is its measured size.
+/// With `along`, the text is set on that path instead, starting at its first point.
 struct TextGeometry {
     Point origin;
     std::string content;
     Font font;
     Size extent;
+    TextLayout layout;
+    std::optional<Path> along;
 
     friend bool operator==(const TextGeometry&, const TextGeometry&) = default;
 };
 
+/// Encoded pixels of an image (PNG or JPEG bytes) and their size; shared, never edited.
+struct ImageData {
+    std::vector<std::uint8_t> encoded;
+    int width = 0;
+    int height = 0;
+};
+
+/// A raster image stretched over its bounds.
+struct ImageGeometry {
+    Rect bounds;
+    std::shared_ptr<const ImageData> data;
+
+    /// Same bounds and same pixels; shared data compares without reading the bytes.
+    friend bool operator==(const ImageGeometry& left, const ImageGeometry& right);
+};
+
+/// A measured distance: two points, a dimension line `offset` away, and the length as a label.
+struct DimensionGeometry {
+    Point from;
+    Point to;
+    double offset = 0.0;
+
+    friend bool operator==(const DimensionGeometry&, const DimensionGeometry&) = default;
+};
+
 struct Shape;
+
+/// Whether a group clips its contents.
+enum class ClipMode : std::uint8_t {
+    None,            ///< A plain group.
+    FirstChildClips, ///< PowerClip: the first child is the container, the others show inside it.
+};
 
 /// Shapes moved and styled as one.
 struct GroupGeometry {
     std::vector<Shape> children;
+    ClipMode clip = ClipMode::None;
 
     friend bool operator==(const GroupGeometry& left, const GroupGeometry& right);
 };
@@ -222,7 +340,9 @@ using Geometry = std::variant<
     PolygonGeometry,
     PathGeometry,
     TextGeometry,
-    GroupGeometry>;
+    GroupGeometry,
+    ImageGeometry,
+    DimensionGeometry>;
 
 /// Kind of a shape, one per alternative of `Geometry`.
 enum class ShapeKind : std::uint8_t {
@@ -232,6 +352,8 @@ enum class ShapeKind : std::uint8_t {
     Path,
     Text,
     Group,
+    Image,
+    Dimension,
 };
 
 /// An object of the drawing: geometry in its own coordinates, mapped to the page by `transform`.

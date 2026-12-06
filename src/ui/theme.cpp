@@ -24,20 +24,57 @@ QString hex(domain::Color color) {
     return QString::fromStdString(color.to_hex());
 }
 
-QPalette brand_palette() {
+/// The brand colours each role takes in a mode.
+struct Colors {
+    domain::Color background;
+    domain::Color foreground;
+    domain::Color surface;
+    domain::Color border;
+};
+
+/// The mode chosen at start-up; set once by `install`.
+Mode& current_mode() {
+    static Mode mode = Mode::Dark;
+    return mode;
+}
+
+Colors colors_of(Mode mode) {
+    switch (mode) {
+    case Mode::Dark:
+        return {
+            domain::brand::MIDNIGHT,
+            domain::brand::WHITE,
+            domain::brand::POPOVER,
+            domain::brand::MUTED};
+    case Mode::Light:
+        return {
+            domain::brand::WHITE,
+            domain::brand::MIDNIGHT,
+            domain::brand::WHITE,
+            domain::brand::GREY};
+    }
+    return {
+        domain::brand::MIDNIGHT,
+        domain::brand::WHITE,
+        domain::brand::POPOVER,
+        domain::brand::MUTED};
+}
+
+QPalette brand_palette(Mode mode) {
+    const Colors colors = colors_of(mode);
     QPalette palette;
-    palette.setColor(QPalette::Window, qt(domain::brand::MIDNIGHT));
-    palette.setColor(QPalette::WindowText, qt(domain::brand::WHITE));
-    palette.setColor(QPalette::Base, qt(domain::brand::POPOVER));
-    palette.setColor(QPalette::AlternateBase, qt(domain::brand::MIDNIGHT));
-    palette.setColor(QPalette::Text, qt(domain::brand::WHITE));
+    palette.setColor(QPalette::Window, qt(colors.background));
+    palette.setColor(QPalette::WindowText, qt(colors.foreground));
+    palette.setColor(QPalette::Base, qt(colors.surface));
+    palette.setColor(QPalette::AlternateBase, qt(colors.background));
+    palette.setColor(QPalette::Text, qt(colors.foreground));
     palette.setColor(QPalette::PlaceholderText, qt(domain::brand::GREY));
-    palette.setColor(QPalette::Button, qt(domain::brand::MIDNIGHT));
-    palette.setColor(QPalette::ButtonText, qt(domain::brand::WHITE));
+    palette.setColor(QPalette::Button, qt(colors.background));
+    palette.setColor(QPalette::ButtonText, qt(colors.foreground));
     palette.setColor(QPalette::Highlight, qt(domain::brand::ELECTRIC_BLUE));
     palette.setColor(QPalette::HighlightedText, qt(domain::brand::WHITE));
-    palette.setColor(QPalette::ToolTipBase, qt(domain::brand::POPOVER));
-    palette.setColor(QPalette::ToolTipText, qt(domain::brand::WHITE));
+    palette.setColor(QPalette::ToolTipBase, qt(colors.surface));
+    palette.setColor(QPalette::ToolTipText, qt(colors.foreground));
     palette.setColor(QPalette::Link, qt(domain::brand::ELECTRIC_BLUE));
     palette.setColor(QPalette::Disabled, QPalette::Text, qt(domain::brand::GREY));
     palette.setColor(QPalette::Disabled, QPalette::WindowText, qt(domain::brand::GREY));
@@ -58,7 +95,8 @@ QFont mono_font() {
     return font;
 }
 
-QString style_sheet() {
+QString style_sheet(Mode mode) {
+    const Colors colors = colors_of(mode);
     // %1 midnight, %2 white, %3 grey, %4 blue, %5 border, %6 popover, %7 destructive, %8 mono
     const QString sheet = QStringLiteral(R"(
 * { border-radius: 0px; }
@@ -76,7 +114,7 @@ QToolBar#tools { border-right: 1px solid %5; }
 QToolBar#palette { border-left: 1px solid %5; }
 QToolButton { background: transparent; border: 1px solid transparent; padding: 4px; }
 QToolButton:hover { border: 1px solid %2; }
-QToolButton:checked { background: %4; border: 1px solid %4; }
+QToolButton:checked { background: %4; border: 1px solid %4; color: #FFFFFF; }
 QPushButton { background: %2; color: %1; border: 1px solid %2; padding: 6px 14px;
               font-family: "%8"; }
 QPushButton:hover { background: %1; color: %2; }
@@ -107,26 +145,45 @@ QLabel[role="field"] { font-family: "%8"; color: %3; }
 QLabel#error { color: %7; }
 )");
     return sheet.arg(
-        hex(domain::brand::MIDNIGHT),
-        hex(domain::brand::WHITE),
+        hex(colors.background),
+        hex(colors.foreground),
         hex(domain::brand::GREY),
         hex(domain::brand::ELECTRIC_BLUE),
-        hex(domain::brand::MUTED),
-        hex(domain::brand::POPOVER),
+        hex(colors.border),
+        hex(colors.surface),
         hex(domain::brand::DESTRUCTIVE),
         QString::fromLatin1(MONO_FAMILY));
 }
 
-void install(QApplication& application) {
+Mode mode() {
+    return current_mode();
+}
+
+domain::Color ink() {
+    return colors_of(current_mode()).foreground;
+}
+
+domain::Color desk() {
+    switch (current_mode()) {
+    case Mode::Dark:
+        return domain::brand::MIDNIGHT;
+    case Mode::Light:
+        return domain::brand::GREY;
+    }
+    return domain::brand::MIDNIGHT;
+}
+
+void install(QApplication& application, Mode mode) {
+    current_mode() = mode;
     for (const char* resource : FONT_RESOURCES) {
         QFontDatabase::addApplicationFont(QString::fromLatin1(resource));
     }
     QApplication::setStyle(QStyleFactory::create(QString::fromLatin1(BASE_STYLE)));
-    QApplication::setPalette(brand_palette());
+    QApplication::setPalette(brand_palette(mode));
     QFont font{QString::fromLatin1(SANS_FAMILY)};
     font.setPointSize(UI_POINT_SIZE);
     QApplication::setFont(font);
-    application.setStyleSheet(style_sheet());
+    application.setStyleSheet(style_sheet(mode));
 }
 
 } // namespace borba::draw::ui::theme

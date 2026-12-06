@@ -39,6 +39,49 @@ public:
     static std::optional<PngOptions> ask(QWidget* parent);
 };
 
+/// Bleed, crop marks and colours of a print PDF.
+class PrintDialog final {
+public:
+    /// @param parent the window the dialog belongs to
+    static std::optional<infra::PrintOptions> ask(QWidget* parent);
+};
+
+/// A grid of copies.
+struct GridArray {
+    int rows = 1;
+    int columns = 1;
+    domain::Vector spacing;
+};
+
+/// Rows, columns and spacing of a grid array.
+class GridArrayDialog final {
+public:
+    /// @param parent the window the dialog belongs to
+    /// @param cell the size of the selection, proposed as spacing
+    static std::optional<GridArray> ask(QWidget* parent, domain::Size cell);
+};
+
+/// Copies around a centre.
+struct CircularArray {
+    int count = 2;
+    double sweep_degrees = 0.0;
+};
+
+/// Count and angle of a circular array.
+class CircularArrayDialog final {
+public:
+    /// @param parent the window the dialog belongs to
+    static std::optional<CircularArray> ask(QWidget* parent);
+};
+
+/// Finds and runs any menu command by typing part of its name.
+class CommandPalette final {
+public:
+    /// @param parent the window the palette belongs to
+    /// @param actions the commands offered
+    static void run(QWidget* parent, const QList<QAction*>& actions);
+};
+
 /// About BorbaDraw: logo, version, licence.
 class AboutDialog final {
 public:

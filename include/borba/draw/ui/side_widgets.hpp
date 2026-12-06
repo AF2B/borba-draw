@@ -47,8 +47,10 @@ public:
 
 private:
     void apply(std::optional<domain::Color> color, Qt::MouseButton button);
+    void refresh_document_colors();
 
     DocumentController& controller_;
+    QWidget* document_colors_ = nullptr;
 };
 
 /// Icon of a tool, drawn in code: white on the canvas colour, midnight when hovered.

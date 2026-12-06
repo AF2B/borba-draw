@@ -63,11 +63,12 @@ TEST_CASE("text size grows with the font size and the number of lines", "[qt][te
     const infra::QtTextEngine engine;
     const domain::Font small{"Inter", 10, {}, {}};
     const domain::Font large{"Inter", 20, {}, {}};
-    const domain::Size one = engine.measure("BORBA", small);
+    const domain::Size one = engine.measure("BORBA", small, {});
     REQUIRE(one.width > 0.0);
-    REQUIRE_THAT(engine.measure("BORBA", large).width, WithinAbs(one.width * 2, one.width * 0.05));
-    REQUIRE_THAT(engine.measure("BORBA\nBORBA", small).height, WithinAbs(one.height * 2, 1e-9));
-    const domain::TextGeometry text{{10, 10}, "B", small, one};
+    REQUIRE_THAT(
+        engine.measure("BORBA", large, {}).width, WithinAbs(one.width * 2, one.width * 0.05));
+    REQUIRE_THAT(engine.measure("BORBA\nBORBA", small, {}).height, WithinAbs(one.height * 2, 1e-9));
+    const domain::TextGeometry text{{10, 10}, "B", small, one, {}, std::nullopt};
     REQUIRE_FALSE(engine.outline(text).empty());
 }
 

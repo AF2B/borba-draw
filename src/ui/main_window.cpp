@@ -14,6 +14,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QScrollArea>
 #include <QSettings>
 #include <QStatusBar>
 #include <QTimer>
@@ -29,7 +30,14 @@
 #include "borba/draw/ui/theme.hpp"
 #include "borba/draw/ui/wordmark.hpp"
 
+#include "file_paths.hpp"
+
 namespace borba::draw::ui {
+
+using file_paths::filter;
+using file_paths::last_directory;
+using file_paths::remember_directory;
+using file_paths::with_extension;
 
 namespace {
 
@@ -43,12 +51,14 @@ constexpr auto RECENT_KEY = "recentFiles";
 constexpr auto LANGUAGE_KEY = "language";
 constexpr auto GEOMETRY_KEY = "window/geometry";
 constexpr auto STATE_KEY = "window/state";
-constexpr auto LAST_DIRECTORY_KEY = "lastDirectory";
 constexpr qsizetype MAX_RECENT = 8;
 constexpr int DEFAULT_WIDTH = 1440;
 constexpr int DEFAULT_HEIGHT = 900;
 constexpr int DOCK_WIDTH = 280;
 constexpr int TOOL_ICON_PX = 24;
+/// Relative heights of the properties and layers panels.
+constexpr int PROPERTIES_DOCK_SHARE = 3;
+constexpr int LAYERS_DOCK_SHARE = 1;
 constexpr int FAILURE_MESSAGE_MS = 6000;
 constexpr double DUPLICATE_OFFSET_MM = 5.0;
 constexpr double QUARTER_TURN_DEGREES = 90.0;
@@ -56,6 +66,11 @@ constexpr double PERCENT = 100.0;
 constexpr double MIN_GRID_MM = 0.1;
 constexpr double MAX_GRID_MM = 1000.0;
 constexpr int GRID_DECIMALS = 2;
+/// A modified drawing is copied aside this often, for recovery after a crash.
+constexpr int AUTOSAVE_INTERVAL_MS = 120'000;
+constexpr auto THEME_KEY = "theme";
+constexpr auto LIGHT_THEME_CODE = "light";
+constexpr auto DARK_THEME_CODE = "dark";
 
 /// A tool action: text, shortcuts, tool.
 struct ToolEntry {
@@ -74,29 +89,13 @@ constexpr std::array TOOL_ENTRIES{
     ToolEntry{ToolKind::Pen, QT_TRANSLATE_NOOP("MainWindow", "Bézier Pen"), {"B", nullptr}},
     ToolEntry{ToolKind::Pencil, QT_TRANSLATE_NOOP("MainWindow", "Freehand"), {"P", "F5"}},
     ToolEntry{ToolKind::Text, QT_TRANSLATE_NOOP("MainWindow", "Text"), {"T", "F8"}},
+    ToolEntry{ToolKind::Dimension, QT_TRANSLATE_NOOP("MainWindow", "Dimension"), {"D", nullptr}},
+    ToolEntry{ToolKind::Eyedropper, QT_TRANSLATE_NOOP("MainWindow", "Eyedropper"), {"I", nullptr}},
+    ToolEntry{ToolKind::Knife, QT_TRANSLATE_NOOP("MainWindow", "Knife"), {"K", nullptr}},
+    ToolEntry{ToolKind::Eraser, QT_TRANSLATE_NOOP("MainWindow", "Eraser"), {"X", nullptr}},
     ToolEntry{ToolKind::Pan, QT_TRANSLATE_NOOP("MainWindow", "Pan"), {"H", nullptr}},
     ToolEntry{ToolKind::Zoom, QT_TRANSLATE_NOOP("MainWindow", "Zoom"), {"Z", nullptr}},
 };
-
-QString with_extension(QString path, const char* extension) {
-    const QString suffix = QStringLiteral(".") + QString::fromLatin1(extension);
-    if (!path.isEmpty() && !path.endsWith(suffix, Qt::CaseInsensitive)) {
-        path += suffix;
-    }
-    return path;
-}
-
-QString filter(const QString& name, const char* extension) {
-    return QStringLiteral("%1 (*.%2)").arg(name, QString::fromLatin1(extension));
-}
-
-QString last_directory() {
-    return QSettings{}.value(QString::fromLatin1(LAST_DIRECTORY_KEY)).toString();
-}
-
-void remember_directory(const QString& path) {
-    QSettings{}.setValue(QString::fromLatin1(LAST_DIRECTORY_KEY), QFileInfo{path}.absolutePath());
-}
 
 std::size_t index_of(ToolKind kind) {
     return static_cast<std::size_t>(kind);
@@ -114,6 +113,11 @@ QString language_code(Language language) {
     return {};
 }
 
+theme::Mode saved_theme() {
+    const QString code = QSettings{}.value(QString::fromLatin1(THEME_KEY)).toString();
+    return code == QLatin1StringView{LIGHT_THEME_CODE} ? theme::Mode::Light : theme::Mode::Dark;
+}
+
 Language saved_language() {
     const QString code = QSettings{}.value(QString::fromLatin1(LANGUAGE_KEY)).toString();
     return code == language_code(Language::English) ? Language::English
@@ -126,7 +130,8 @@ MainWindow::MainWindow(QWidget* parent)
     , canvas_(new Canvas{controller_, this})
     , top_ruler_(new Ruler{domain::Orientation::Horizontal, *canvas_, this})
     , left_ruler_(new Ruler{domain::Orientation::Vertical, *canvas_, this})
-    , ruler_corner_(new QWidget{this}) {
+    , ruler_corner_(new QWidget{this})
+    , autosave_timer_(new QTimer{this}) {
     setWindowIcon(application_icon());
     setAcceptDrops(true);
     resize(DEFAULT_WIDTH, DEFAULT_HEIGHT);
@@ -142,6 +147,11 @@ MainWindow::MainWindow(QWidget* parent)
     grid->addWidget(top_ruler_, 0, 1);
     grid->addWidget(left_ruler_, 1, 0);
     grid->addWidget(canvas_, 1, 1);
+    auto* pages = new PagesBar{controller_, this};
+    pages->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    grid->addWidget(pages, 2, 0, 1, 2);
+    grid->setRowStretch(1, 1);
+    grid->setColumnStretch(1, 1);
     setCentralWidget(central);
 
     build_menus();
@@ -175,6 +185,9 @@ MainWindow::MainWindow(QWidget* parent)
     restoreState(settings.value(QString::fromLatin1(STATE_KEY)).toByteArray());
     refresh();
     canvas_->setFocus();
+    connect(autosave_timer_, &QTimer::timeout, this, &MainWindow::autosave);
+    autosave_timer_->start(AUTOSAVE_INTERVAL_MS);
+    QTimer::singleShot(0, this, &MainWindow::offer_recovery);
 }
 
 void MainWindow::open_path(const QString& path) {
@@ -202,6 +215,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
         event->ignore();
         return;
     }
+    forget_recovery();
     QSettings settings;
     settings.setValue(QString::fromLatin1(GEOMETRY_KEY), saveGeometry());
     settings.setValue(QString::fromLatin1(STATE_KEY), saveState());
@@ -230,6 +244,7 @@ void MainWindow::build_menus() {
     build_edit_menu();
     build_object_menu();
     build_view_menu();
+    build_page_menu();
     build_settings_menu();
     build_help_menu();
 }
@@ -248,6 +263,7 @@ void MainWindow::build_file_menu() {
     exports->addAction(tr("SVG…"), this, &MainWindow::export_svg);
     exports->addAction(tr("PNG…"), QKeySequence{tr("Ctrl+E")}, this, &MainWindow::export_png);
     exports->addAction(tr("PDF…"), this, &MainWindow::export_pdf);
+    add_file_extras(file);
     file->addSeparator();
     file->addAction(tr("Page Set&up…"), this, &MainWindow::page_setup);
     file->addSeparator();
@@ -278,6 +294,8 @@ void MainWindow::build_edit_menu() {
         controller_.apply(controller_.editor().remove_selection());
     });
     edit->addSeparator();
+    edit->addAction(
+        tr("Command &Palette…"), QKeySequence{tr("Ctrl+K")}, this, &MainWindow::command_palette);
     edit->addAction(tr("Select &All"), QKeySequence::SelectAll, this, [this] {
         canvas_->set_tool(ToolKind::Select);
         controller_.editor().select_all();
@@ -355,10 +373,12 @@ void MainWindow::build_object_menu() {
     selection_actions_ << object->addAction(tr("Rotate 90° C&ounterclockwise"), this, [this] {
         rotate_quarter(-QUARTER_TURN_DEGREES);
     });
+    add_object_extras(object);
 }
 
 void MainWindow::build_view_menu() {
     QMenu* view = menuBar()->addMenu(tr("&View"));
+    view_menu_ = view;
     view->addAction(tr("Zoom &In"), QKeySequence::ZoomIn, canvas_, &Canvas::zoom_in);
     view->addAction(tr("Zoom &Out"), QKeySequence::ZoomOut, canvas_, &Canvas::zoom_out);
     view->addAction(tr("&Actual Size"), QKeySequence{tr("Ctrl+1")}, canvas_, &Canvas::zoom_actual);
@@ -404,6 +424,17 @@ void MainWindow::build_settings_menu() {
     };
     add(QStringLiteral("Português (Brasil)"), Language::PortugueseBrazil);
     add(QStringLiteral("English"), Language::English);
+    QMenu* look = settings->addMenu(tr("&Theme"));
+    auto* looks = new QActionGroup{this};
+    const auto add_look = [&](const QString& text, theme::Mode choice) {
+        QAction* action = look->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(saved_theme() == choice);
+        looks->addAction(action);
+        connect(action, &QAction::triggered, this, [this, choice] { set_theme(choice); });
+    };
+    add_look(tr("Dark"), theme::Mode::Dark);
+    add_look(tr("Light"), theme::Mode::Light);
 }
 
 void MainWindow::build_help_menu() {
@@ -452,7 +483,12 @@ void MainWindow::build_docks() {
     auto* properties = new QDockWidget{tr("PROPERTIES"), this};
     properties->setObjectName(QStringLiteral("properties"));
     properties->setFeatures(QDockWidget::DockWidgetMovable);
-    properties->setWidget(new PropertiesPanel{controller_, properties});
+    auto* scroll = new QScrollArea{properties};
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scroll->setWidget(new PropertiesPanel{controller_, scroll});
+    properties->setWidget(scroll);
     properties->setMinimumWidth(DOCK_WIDTH);
     addDockWidget(Qt::RightDockWidgetArea, properties);
     auto* layers = new QDockWidget{tr("LAYERS"), this};
@@ -460,6 +496,18 @@ void MainWindow::build_docks() {
     layers->setFeatures(QDockWidget::DockWidgetMovable);
     layers->setWidget(new LayersPanel{controller_, layers});
     addDockWidget(Qt::RightDockWidgetArea, layers);
+    auto* styles = new QDockWidget{tr("STYLES"), this};
+    styles->setObjectName(QStringLiteral("styles"));
+    styles->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
+    styles->setWidget(new StylesPanel{controller_, styles});
+    addDockWidget(Qt::RightDockWidgetArea, styles);
+    tabifyDockWidget(layers, styles);
+    layers->raise();
+    resizeDocks({properties, layers}, {PROPERTIES_DOCK_SHARE, LAYERS_DOCK_SHARE}, Qt::Vertical);
+    QMenu* panels = view_menu_->addMenu(tr("&Panels"));
+    for (const QDockWidget* dock : {properties, layers, styles}) {
+        panels->addAction(dock->toggleViewAction());
+    }
 }
 
 void MainWindow::build_status() {
@@ -534,6 +582,7 @@ bool MainWindow::confirm_discard() {
 
 void MainWindow::new_document() {
     if (confirm_discard()) {
+        forget_recovery();
         controller_.start_new();
         canvas_->fit_page();
     }
@@ -561,6 +610,7 @@ bool MainWindow::save_document() {
         return false;
     }
     controller_.editor().mark_saved();
+    forget_recovery();
     controller_.inform(tr("Saved %1").arg(controller_.file_path()));
     controller_.touch();
     return true;
@@ -751,6 +801,13 @@ void MainWindow::apply_setting(bool CanvasSettings::* flag, bool value) {
     CanvasSettings settings = canvas_->settings();
     settings.*flag = value;
     canvas_->set_settings(settings);
+}
+
+void MainWindow::set_theme(theme::Mode mode) {
+    const char* code = mode == theme::Mode::Light ? LIGHT_THEME_CODE : DARK_THEME_CODE;
+    QSettings{}.setValue(QString::fromLatin1(THEME_KEY), QString::fromLatin1(code));
+    QMessageBox::information(
+        this, QString::fromLatin1(APPLICATION_NAME), tr("Restart BorbaDraw to use the new theme."));
 }
 
 void MainWindow::set_language(Language language) {

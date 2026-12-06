@@ -145,7 +145,8 @@ TEST_CASE("converting to curves keeps the look of the shape", "[editor]") {
 TEST_CASE("texts are measured when drawn and when edited", "[editor][text]") {
     Fixture fixture;
     domain::Shape draft;
-    draft.geometry = domain::TextGeometry{{0, 0}, "abc", {"Inter", 12, {}, {}}, {}};
+    draft.geometry =
+        domain::TextGeometry{{0, 0}, "abc", {"Inter", 12, {}, {}}, {}, {}, std::nullopt};
     const auto id = fixture.editor.add(draft);
     REQUIRE(id.has_value());
     const auto& text = std::get<domain::TextGeometry>(fixture.shape(*id).geometry);

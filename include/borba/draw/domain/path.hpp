@@ -161,4 +161,59 @@ Path with_handle_moved(Path path, HandleRef handle, Point position);
 /// @param node the node removed
 std::expected<Path, PathError> without_node(Path path, NodeRef node);
 
+/// Where on a path a point is nearest: segment `segment` of sub-path `subpath`, at parameter `t`.
+struct PathLocation {
+    std::size_t subpath = 0;
+    std::size_t segment = 0;
+    double t = 0.0;
+    double distance = 0.0;
+};
+
+/// The place on the path nearest to a point, or nothing for an empty path.
+/// @param path the path searched
+/// @param point the point
+std::optional<PathLocation> nearest_location(const Path& path, Point point);
+
+/// The path with a node added inside a segment, without changing its shape.
+/// @param path the path edited
+/// @param location the segment and the parameter where the node goes
+std::expected<Path, PathError> with_node_inserted(Path path, const PathLocation& location);
+
+/// Whether a segment is straight or curved.
+enum class SegmentShape : std::uint8_t {
+    Line,
+    Curve,
+};
+
+/// The path with the segment that ends at `node` made straight or curved.
+/// @param path the path edited
+/// @param node the node the segment ends at (not the first node)
+/// @param shape straight or curved
+std::expected<Path, PathError> with_segment_shape(Path path, NodeRef node, SegmentShape shape);
+
+/// How the two handles of a node relate.
+enum class NodeKind : std::uint8_t {
+    Cusp,      ///< Independent handles: a corner.
+    Smooth,    ///< Handles on one line, lengths free.
+    Symmetric, ///< Handles on one line, same length.
+};
+
+/// The kind of a node, read from its handles; nodes without two handles are cusps.
+/// @param path the path
+/// @param node the node
+NodeKind node_kind(const Path& path, NodeRef node);
+
+/// The path with a node made cusp, smooth or symmetric (handles straightened as needed).
+/// @param path the path edited
+/// @param node the node changed
+/// @param kind the new kind
+Path with_node_kind(Path path, NodeRef node, NodeKind kind);
+
+/// Moves a handle and keeps the node's kind: the opposite handle follows a smooth or
+/// symmetric node.
+/// @param path the path edited
+/// @param handle the handle dragged
+/// @param position where it goes
+Path with_handle_dragged(Path path, HandleRef handle, Point position);
+
 } // namespace borba::draw::domain

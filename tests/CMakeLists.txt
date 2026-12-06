@@ -6,6 +6,11 @@ function(borba_test_suite name library)
     add_executable(borba_${name}_tests ${suite_sources} ${ARGN})
     target_include_directories(borba_${name}_tests PRIVATE "${CMAKE_SOURCE_DIR}/tests")
     target_link_libraries(borba_${name}_tests PRIVATE ${library} borba_warnings)
+    # GCC at -O2 reports false "maybe uninitialized" warnings for std::variant and std::optional
+    # members built inside test fixtures; the production libraries keep the warning on.
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(borba_${name}_tests PRIVATE -Wno-maybe-uninitialized)
+    endif()
     # PRE_TEST: on Windows the Qt DLLs are only on PATH when the tests run, not at build time.
     catch_discover_tests(borba_${name}_tests
         TEST_PREFIX "${name}."

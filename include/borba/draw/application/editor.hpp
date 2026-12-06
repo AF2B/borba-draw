@@ -28,6 +28,9 @@ enum class EditFailure : std::uint8_t {
     InvalidStyle,
     InvalidFontSize,
     EmptyText,
+    InvalidGradient,
+    InvalidArray,
+    NothingToCut,
 };
 
 /// Every reason a command can fail.
@@ -65,6 +68,9 @@ public:
 
     /// Records that the current state is on disk.
     void mark_saved();
+
+    /// Records that the current state is not on disk (a recovered drawing).
+    void mark_unsaved();
 
     /// Starts over with another document (new or opened); history is dropped.
     /// @param document the document now edited
@@ -124,6 +130,81 @@ public:
 
     /// @param opacity the new opacity
     EditResult<> set_opacity(domain::Opacity opacity);
+
+    /// @param gradient the new gradient fill of the selection
+    EditResult<> set_fill_gradient(const domain::Gradient& gradient);
+
+    /// @param dash the dash pattern of the selection's outlines
+    EditResult<> set_stroke_dash(domain::DashStyle dash);
+
+    /// @param start the marker at the start of open outlines
+    /// @param end the marker at the end of open outlines
+    EditResult<> set_markers(domain::Marker start, domain::Marker end);
+
+    /// Gives every selected shape the same paint (eyedropper).
+    /// @param style the paint copied
+    EditResult<> apply_style(const domain::Style& style);
+
+    /// Saves the style of the frontmost selected shape under a name.
+    /// @param name the style name
+    EditResult<> save_style(std::string name);
+
+    /// @param index the saved style applied to the selection
+    EditResult<> apply_saved_style(std::size_t index);
+
+    /// @param index the saved style forgotten
+    EditResult<> remove_style(std::size_t index);
+
+    /// Puts the selection inside its frontmost shape (PowerClip).
+    EditResult<> powerclip_selection();
+
+    /// Copies the selection once per map (grid and circular arrays).
+    /// @param maps where each copy goes
+    EditResult<> array_selection(std::span<const domain::Transform> maps);
+
+    /// Cuts the selected shapes along the line through two points (knife).
+    /// @param from a point of the cut
+    /// @param to another point of the cut
+    EditResult<> cut_selection(domain::Point from, domain::Point to);
+
+    /// Erases the area swept by a round pen from the selected shapes (eraser).
+    /// @param stroke the line the eraser followed, in page coordinates
+    /// @param width the eraser width, in millimetres
+    EditResult<> erase(const domain::Path& stroke, double width);
+
+    /// Turns the outline of each selected shape into a filled shape of its own.
+    EditResult<> outline_to_object();
+
+    /// Adds a contour around each selected shape: outside for positive distances.
+    /// @param distance how far the contour runs from the outline, in millimetres
+    EditResult<> offset_selection(double distance);
+
+    /// @param text a text shape
+    /// @param layout its alignment and spacing
+    EditResult<> set_text_layout(domain::ShapeId text, domain::TextLayout layout);
+
+    /// Sets a text on the outline of another shape.
+    /// @param text the text shape
+    /// @param path the shape whose outline the text follows
+    EditResult<> fit_text_to_path(domain::ShapeId text, domain::ShapeId path);
+
+    /// @param text a text shape set on a path, put back on straight lines
+    EditResult<> straighten_text(domain::ShapeId text);
+
+    /// @param name the page name; empty for numbered
+    /// @param layer_name the name of its first layer
+    EditResult<> add_sheet(std::string name, std::string layer_name);
+
+    /// @param index the page removed with its shapes
+    EditResult<> remove_sheet(std::size_t index);
+
+    /// @param index the page renamed
+    /// @param name its new name
+    EditResult<> rename_sheet(std::size_t index, std::string name);
+
+    /// Switches pages; not an undoable step.
+    /// @param index the page to edit
+    EditResult<> activate_sheet(std::size_t index);
 
     EditResult<> remove_selection();
 

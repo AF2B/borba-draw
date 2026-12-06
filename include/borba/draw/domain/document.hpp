@@ -57,6 +57,9 @@ enum class DocumentError : std::uint8_t {
     InvalidPageSize,
     NotAGroup,
     NothingToGroup,
+    SheetNotFound,
+    LastSheet,
+    StyleNotFound,
 };
 
 /// Size of the printable page, in millimetres.
@@ -112,22 +115,92 @@ enum class AreaSelection : std::uint8_t {
 /// Read-only view of a shape inside a document.
 using ShapeView = std::reference_wrapper<const Shape>;
 
-/// The drawing: page, layers of shapes and guides. Every edit keeps three invariants:
-/// at least one layer, an active layer that exists, and ids unique across all shapes.
+/// One page of a multi-page document: its own layers, all pages share the page size.
+struct Sheet {
+    std::string name;
+    std::vector<Layer> layers;
+    LayerId active_layer;
+
+    friend bool operator==(const Sheet&, const Sheet&) = default;
+};
+
+/// A style saved under a name, to apply again to other shapes.
+struct NamedStyle {
+    std::string name;
+    Style style;
+
+    friend bool operator==(const NamedStyle&, const NamedStyle&) = default;
+};
+
+/// The drawing: pages of layered shapes, guides and named styles. Every edit keeps four
+/// invariants: at least one page, at least one layer per page, an active page and layer that
+/// exist, and ids unique across all shapes of all pages. Layer and shape operations act on the
+/// active page.
 class Document {
 public:
-    /// A blank document with one empty layer.
+    /// A blank document with one page holding one empty layer.
     /// @param page the page size
     /// @param layer_name name of the first layer
     static Document create(PageSize page, std::string layer_name);
 
-    /// Rebuilds a document read from somewhere else, checking its invariants.
+    /// Rebuilds a single-page document read from somewhere else, checking its invariants.
     /// @param page the page size
     /// @param layers layers, back to front
     /// @param guides guide lines
     /// @param active the active layer
     static std::expected<Document, DocumentError>
     restore(PageSize page, std::vector<Layer> layers, std::vector<Guide> guides, LayerId active);
+
+    /// Everything a stored document holds.
+    struct Contents {
+        PageSize page;
+        std::vector<Sheet> sheets;
+        std::size_t active_sheet = 0;
+        std::vector<Guide> guides;
+        std::vector<NamedStyle> styles;
+    };
+
+    /// Rebuilds a multi-page document, checking its invariants.
+    /// @param contents pages, guides and styles
+    static std::expected<Document, DocumentError> restore(Contents contents);
+
+    /// Every page, in order.
+    [[nodiscard]] std::span<const Sheet> sheets() const {
+        return sheets_;
+    }
+
+    /// Index of the page being edited.
+    [[nodiscard]] std::size_t active_sheet() const {
+        return active_sheet_;
+    }
+
+    /// Adds a page after the active one and makes it active.
+    /// @param name the page name; empty means "numbered"
+    /// @param layer_name name of its first layer
+    std::size_t add_sheet(std::string name, std::string layer_name);
+
+    /// Removes a page and its shapes; the last page cannot go.
+    /// @param index the page removed
+    std::expected<void, DocumentError> remove_sheet(std::size_t index);
+
+    /// @param index the page to edit
+    std::expected<void, DocumentError> activate_sheet(std::size_t index);
+
+    /// @param index the page renamed
+    /// @param name its new name
+    std::expected<void, DocumentError> rename_sheet(std::size_t index, std::string name);
+
+    /// Saved styles, in the order they were added.
+    [[nodiscard]] std::span<const NamedStyle> styles() const {
+        return styles_;
+    }
+
+    /// Saves a style; a style with the same name is replaced.
+    /// @param style the named style
+    void save_style(NamedStyle style);
+
+    /// @param index the style removed
+    std::expected<void, DocumentError> remove_style(std::size_t index);
 
     [[nodiscard]] PageSize page() const {
         return page_;
@@ -136,13 +209,13 @@ public:
     /// @param page the new page size
     void set_page(PageSize page);
 
-    /// Layers, back to front.
+    /// Layers of the active page, back to front.
     [[nodiscard]] std::span<const Layer> layers() const {
-        return layers_;
+        return sheets_[active_sheet_].layers;
     }
 
     [[nodiscard]] LayerId active_layer() const {
-        return active_layer_;
+        return sheets_[active_sheet_].active_layer;
     }
 
     /// @param layer the layer new shapes go to
@@ -182,6 +255,11 @@ public:
     /// Puts a shape in front of the active layer.
     /// @param shape the shape, with an id not used yet
     std::expected<void, DocumentError> insert(Shape shape);
+
+    /// Puts a shape just in front of another one, in the same layer.
+    /// @param anchor the shape it goes in front of
+    /// @param shape the shape, with an id not used yet
+    std::expected<void, DocumentError> insert_after(ShapeId anchor, Shape shape);
 
     /// @param id the shape looked up among top-level shapes
     [[nodiscard]] std::optional<ShapeView> find(ShapeId id) const;
@@ -254,7 +332,19 @@ public:
     friend bool operator==(const Document&, const Document&) = default;
 
 private:
-    Document(PageSize page, std::vector<Layer> layers, std::vector<Guide> guides, LayerId active);
+    explicit Document(Contents contents);
+
+    [[nodiscard]] std::vector<Layer>& current_layers() {
+        return sheets_[active_sheet_].layers;
+    }
+
+    [[nodiscard]] const std::vector<Layer>& current_layers() const {
+        return sheets_[active_sheet_].layers;
+    }
+
+    [[nodiscard]] LayerId& current_active_layer() {
+        return sheets_[active_sheet_].active_layer;
+    }
 
     struct Location {
         std::size_t layer;
@@ -267,9 +357,10 @@ private:
     std::expected<void, DocumentError> check_editable(Location location) const;
 
     PageSize page_;
-    std::vector<Layer> layers_;
+    std::vector<Sheet> sheets_;
+    std::size_t active_sheet_ = 0;
     std::vector<Guide> guides_;
-    LayerId active_layer_;
+    std::vector<NamedStyle> styles_;
     std::uint64_t next_shape_id_ = 1;
     std::uint64_t next_layer_id_ = 1;
 };

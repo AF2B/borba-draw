@@ -1,5 +1,7 @@
 #include <QApplication>
 #include <QMenuBar>
+#include <QPlainTextEdit>
+#include <QTabBar>
 #include <QTest>
 
 #include <catch2/catch_test_macros.hpp>
@@ -112,4 +114,52 @@ TEST_CASE("a screenshot of a sample drawing can be taken", "[ui][screenshot]") {
     QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {660, 370});
     QApplication::processEvents();
     REQUIRE(window.grab().save(QString::fromLocal8Bit(target)));
+}
+
+TEST_CASE("texts are typed directly on the canvas", "[ui][text]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Text);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {300, 300});
+    auto* editor = canvas.findChild<QPlainTextEdit*>();
+    REQUIRE(editor != nullptr);
+    REQUIRE(editor->isVisible());
+    QTest::keyClicks(editor, QStringLiteral("BORBA"));
+    QTest::keyClick(editor, Qt::Key_Return, Qt::ControlModifier);
+    const auto layers = canvas.controller().document().layers();
+    REQUIRE(layers.front().shapes.size() == 1);
+    REQUIRE(
+        std::get<domain::TextGeometry>(layers.front().shapes.front().geometry).content == "BORBA");
+    REQUIRE_FALSE(editor->isVisible());
+}
+
+TEST_CASE("the knife cuts a filled shape in two", "[ui][knife]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.controller().defaults().style.fill = domain::brand::ELECTRIC_BLUE;
+    canvas.set_tool(ui::ToolKind::Rectangle);
+    drag(canvas, {300, 200}, {500, 400});
+    canvas.controller().editor().clear_selection();
+    canvas.set_tool(ui::ToolKind::Knife);
+    drag(canvas, {400, 150}, {400, 450});
+    REQUIRE(canvas.controller().document().layers().front().shapes.size() == 2);
+}
+
+TEST_CASE("pages are added and switched from the controller", "[ui][pages]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(window);
+    auto& controller = canvas.controller();
+    REQUIRE(controller.apply(controller.editor().add_sheet({}, "Layer")));
+    REQUIRE(controller.document().sheets().size() == 2);
+    auto* tabs = window.findChild<QTabBar*>(QStringLiteral("pages"));
+    REQUIRE(tabs != nullptr);
+    REQUIRE(tabs->count() == 2);
+    tabs->setCurrentIndex(0);
+    REQUIRE(controller.document().active_sheet() == 0);
 }

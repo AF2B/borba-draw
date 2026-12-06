@@ -11,8 +11,15 @@ domain::Path JoiningAlgebra::combine(
     return domain::concatenated(first, second);
 }
 
-domain::Size
-BoxTextEngine::measure(const std::string& content, const domain::Font& /*font*/) const {
+domain::Path
+JoiningAlgebra::stroked(const domain::Path& path, const domain::Stroke& /*stroke*/) const {
+    return path;
+}
+
+domain::Size BoxTextEngine::measure(
+    const std::string& content,
+    const domain::Font& /*font*/,
+    const domain::TextLayout& /*layout*/) const {
     const auto lines = static_cast<double>(std::ranges::count(content, '\n') + 1);
     return {static_cast<double>(content.size()) * CHARACTER_WIDTH, lines * LINE_HEIGHT};
 }

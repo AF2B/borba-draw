@@ -1,5 +1,9 @@
 # The executable: wires the window, the BORBA theme and the translations together.
 qt_add_executable(borbadraw main.cpp)
+# The Windows executable carries the BORBA mark as its icon.
+if(WIN32)
+    target_sources(borbadraw PRIVATE "${CMAKE_SOURCE_DIR}/resources/windows/borbadraw.rc")
+endif()
 target_link_libraries(borbadraw PRIVATE borba_draw_ui borba_warnings)
 set_target_properties(borbadraw PROPERTIES
     WIN32_EXECUTABLE ON

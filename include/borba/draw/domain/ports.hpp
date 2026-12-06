@@ -32,6 +32,11 @@ public:
     /// @param operation how they combine
     [[nodiscard]] virtual Path
     combine(const Path& first, const Path& second, BooleanOperation operation) const = 0;
+
+    /// The area a stroke covers, as a filled outline.
+    /// @param path the line stroked
+    /// @param stroke width, join and cap of the pen
+    [[nodiscard]] virtual Path stroked(const Path& path, const Stroke& stroke) const = 0;
 };
 
 /// Typesetting: how big a text is and what its letters look like as outlines.
@@ -47,7 +52,9 @@ public:
     /// Size of the text block, in millimetres.
     /// @param content the lines, separated by `\n`
     /// @param font the typeface
-    [[nodiscard]] virtual Size measure(const std::string& content, const Font& font) const = 0;
+    /// @param layout alignment and spacing
+    [[nodiscard]] virtual Size
+    measure(const std::string& content, const Font& font, const TextLayout& layout) const = 0;
 
     /// The letters as filled outlines, in the text's own coordinates.
     /// @param text the text outlined

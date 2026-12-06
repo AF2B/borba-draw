@@ -1,6 +1,7 @@
 #include "borba/draw/domain/shape.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -89,6 +90,19 @@ Path polygon_outline(const PolygonGeometry& polygon) {
     return Path{{subpath}};
 }
 
+/// Room around a dimension for its arrows and label, in millimetres.
+constexpr double DIMENSION_MARGIN_MM = 4.0;
+
+Rect dimension_bounds(const DimensionGeometry& dimension) {
+    const Vector along = dimension.to - dimension.from;
+    const double reach = std::max(length(along), LENGTH_EPSILON);
+    const Vector normal{-along.dy / reach, along.dx / reach};
+    const Vector lift = normal * dimension.offset;
+    const std::array points{
+        dimension.from, dimension.to, dimension.from + lift, dimension.to + lift};
+    return bounding_rect(points).value_or(Rect{}).inflated(DIMENSION_MARGIN_MM);
+}
+
 double stroke_half_width(const Style& style) {
     return style.stroke ? style.stroke->width * HALFWAY : 0.0;
 }
@@ -127,7 +141,52 @@ std::expected<PolygonSides, PolygonError> PolygonSides::of(int count) {
 }
 
 bool operator==(const GroupGeometry& left, const GroupGeometry& right) {
-    return left.children == right.children;
+    return left.clip == right.clip && left.children == right.children;
+}
+
+bool operator==(const ImageGeometry& left, const ImageGeometry& right) {
+    if (left.bounds != right.bounds) {
+        return false;
+    }
+    if (left.data == right.data) {
+        return true;
+    }
+    if (!left.data || !right.data) {
+        return false;
+    }
+    return left.data->width == right.data->width && left.data->height == right.data->height &&
+           left.data->encoded == right.data->encoded;
+}
+
+bool valid(const Gradient& gradient) {
+    if (gradient.stops.size() < MIN_GRADIENT_STOPS) {
+        return false;
+    }
+    const auto in_range = [](const GradientStop& stop) {
+        return stop.offset >= 0.0 && stop.offset <= 1.0;
+    };
+    return std::ranges::all_of(gradient.stops, in_range) &&
+           std::ranges::is_sorted(gradient.stops, {}, &GradientStop::offset);
+}
+
+Color representative(const Paint& paint) {
+    return std::visit(
+        Overloaded{
+            [](const Color& color) { return color; },
+            [](const Gradient& gradient) {
+                return gradient.stops.empty() ? brand::BLACK : gradient.stops.front().color;
+            }},
+        paint);
+}
+
+std::optional<Color> solid_color(const std::optional<Paint>& fill) {
+    if (!fill) {
+        return std::nullopt;
+    }
+    if (const auto* color = std::get_if<Color>(&*fill)) {
+        return *color;
+    }
+    return std::nullopt;
 }
 
 ShapeKind kind_of(const Geometry& geometry) {
@@ -138,7 +197,9 @@ ShapeKind kind_of(const Geometry& geometry) {
             [](const PolygonGeometry&) { return ShapeKind::Polygon; },
             [](const PathGeometry&) { return ShapeKind::Path; },
             [](const TextGeometry&) { return ShapeKind::Text; },
-            [](const GroupGeometry&) { return ShapeKind::Group; }},
+            [](const GroupGeometry&) { return ShapeKind::Group; },
+            [](const ImageGeometry&) { return ShapeKind::Image; },
+            [](const DimensionGeometry&) { return ShapeKind::Dimension; }},
         geometry);
 }
 
@@ -156,7 +217,9 @@ std::optional<Path> primitive_outline(const Geometry& geometry) {
             },
             [](const PathGeometry& free) -> std::optional<Path> { return free.path; },
             [](const TextGeometry&) -> std::optional<Path> { return std::nullopt; },
-            [](const GroupGeometry&) -> std::optional<Path> { return std::nullopt; }},
+            [](const GroupGeometry&) -> std::optional<Path> { return std::nullopt; },
+            [](const ImageGeometry&) -> std::optional<Path> { return std::nullopt; },
+            [](const DimensionGeometry&) -> std::optional<Path> { return std::nullopt; }},
         geometry);
 }
 
@@ -172,10 +235,22 @@ std::optional<Rect> local_bounds(const Geometry& geometry) {
             },
             [](const PathGeometry& free) -> std::optional<Rect> { return bounds(free.path); },
             [](const TextGeometry& text) -> std::optional<Rect> {
+                if (text.along) {
+                    const std::optional<Rect> line = bounds(*text.along);
+                    const double reach = text.font.size_pt * MM_PER_POINT;
+                    return line ? std::optional{line->inflated(reach)} : std::nullopt;
+                }
                 return Rect{
                     text.origin, text.origin + Vector{text.extent.width, text.extent.height}};
             },
+            [](const ImageGeometry& image) -> std::optional<Rect> { return image.bounds; },
+            [](const DimensionGeometry& dimension) -> std::optional<Rect> {
+                return dimension_bounds(dimension);
+            },
             [](const GroupGeometry& group) -> std::optional<Rect> {
+                if (group.clip == ClipMode::FirstChildClips && !group.children.empty()) {
+                    return bounds(group.children.front());
+                }
                 std::optional<Rect> result;
                 for (const Shape& child : group.children) {
                     if (const std::optional<Rect> piece = bounds(child)) {
@@ -192,6 +267,9 @@ std::optional<Rect> bounds(const Shape& shape) {
         return domain::bounds(domain::transformed(*outline, shape.transform));
     }
     if (const auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
+        if (group->clip == ClipMode::FirstChildClips && !group->children.empty()) {
+            return bounds(transformed(group->children.front(), shape.transform));
+        }
         std::optional<Rect> result;
         for (const Shape& child : group->children) {
             if (const std::optional<Rect> piece = bounds(transformed(child, shape.transform))) {
@@ -219,6 +297,10 @@ bool hits(const Shape& shape, Point point, double tolerance) {
         return outline_hit(*outline, shape.style, local, local_tolerance);
     }
     if (const auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
+        if (group->clip == ClipMode::FirstChildClips && !group->children.empty()) {
+            const std::optional<Rect> area = bounds(group->children.front());
+            return area && area->inflated(local_tolerance).contains(local);
+        }
         return std::ranges::any_of(group->children, [&](const Shape& child) {
             return hits(child, local, local_tolerance);
         });

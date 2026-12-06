@@ -19,7 +19,7 @@ Wordmark::Wordmark(QWidget* parent)
     setTextFormat(Qt::RichText);
     setText(QStringLiteral("<span style=\"color:%1;\">%2</span><span style=\"color:%3;\">%4</span>")
                 .arg(
-                    theme::qt(domain::brand::WHITE).name(),
+                    theme::qt(theme::ink()).name(),
                     QString::fromLatin1(WORDMARK_WORD),
                     theme::qt(domain::brand::ELECTRIC_BLUE).name(),
                     QString::fromLatin1(WORDMARK_DOT)));

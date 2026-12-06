@@ -11,6 +11,9 @@ public:
         const domain::Path& first,
         const domain::Path& second,
         domain::BooleanOperation operation) const override;
+
+    [[nodiscard]] domain::Path
+    stroked(const domain::Path& path, const domain::Stroke& stroke) const override;
 };
 
 /// Text engine where every character is a 1 × 2 mm box.
@@ -19,8 +22,10 @@ public:
     static constexpr double CHARACTER_WIDTH = 1.0;
     static constexpr double LINE_HEIGHT = 2.0;
 
-    [[nodiscard]] domain::Size
-    measure(const std::string& content, const domain::Font& font) const override;
+    [[nodiscard]] domain::Size measure(
+        const std::string& content,
+        const domain::Font& font,
+        const domain::TextLayout& layout) const override;
     [[nodiscard]] domain::Path outline(const domain::TextGeometry& text) const override;
 };
 

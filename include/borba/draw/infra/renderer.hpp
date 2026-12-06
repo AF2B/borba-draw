@@ -1,6 +1,9 @@
 #pragma once
 
+#include <QImage>
 #include <QPainter>
+#include <QPainterPath>
+#include <memory>
 
 #include "borba/draw/domain/document.hpp"
 
@@ -13,14 +16,31 @@ namespace borba::draw::infra {
 /// @param shape the shape painted
 void paint_shape(QPainter& painter, const domain::Shape& shape);
 
-/// Paints every visible layer, back to front.
+/// Paints every visible layer of the active page, back to front.
 /// @param painter the painter, in page millimetres
 /// @param document the document painted
 void paint_layers(QPainter& painter, const domain::Document& document);
+
+/// Paints every visible layer of one page, back to front.
+/// @param painter the painter, in page millimetres
+/// @param sheet the page painted
+void paint_sheet(QPainter& painter, const domain::Sheet& sheet);
 
 /// Paints the page as a sheet of paper.
 /// @param painter the painter, in page millimetres
 /// @param page the page size
 void paint_paper(QPainter& painter, domain::PageSize page);
+
+/// The outline of a shape in its parent's coordinates, as filled by the renderer.
+/// @param shape the shape
+QPainterPath shape_outline(const domain::Shape& shape);
+
+/// The pixels of an image, decoded once and kept while the image is alive.
+/// @param data the encoded image
+QImage decoded(const std::shared_ptr<const domain::ImageData>& data);
+
+/// Label of a dimension: its length in millimetres, one decimal.
+/// @param dimension the dimension
+QString dimension_label(const domain::DimensionGeometry& dimension);
 
 } // namespace borba::draw::infra
