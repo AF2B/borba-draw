@@ -423,15 +423,17 @@ private:
 
         LocationCache() = default;
         LocationCache(const LocationCache& /*other*/) {}
-        LocationCache& operator=(const LocationCache& /*other*/) {
-            places.clear();
+        LocationCache& operator=(const LocationCache& other) {
+            if (this != &other) {
+                places.clear();
+            }
             return *this;
         }
         LocationCache(LocationCache&&) noexcept = default;
         LocationCache& operator=(LocationCache&&) noexcept = default;
         ~LocationCache() = default;
 
-        friend bool operator==(const LocationCache&, const LocationCache&) {
+        friend bool operator==(const LocationCache& /*left*/, const LocationCache& /*right*/) {
             return true;
         }
     };

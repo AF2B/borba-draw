@@ -196,6 +196,7 @@ void MainWindow::edit_selected_images(
         return;
     }
     std::vector<std::pair<domain::ShapeId, domain::ImageGeometry>> work;
+    work.reserve(images.size());
     for (const domain::Shape& shape : images) {
         work.emplace_back(shape.id, std::get<domain::ImageGeometry>(shape.geometry));
     }
