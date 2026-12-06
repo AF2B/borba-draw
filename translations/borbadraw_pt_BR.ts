@@ -875,6 +875,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Te&amp;xto</translation>
     </message>
     <message>
+        <source>G-code (plasma, laser, CNC)…</source>
+        <translation>G-code (plasma, laser, CNC)…</translation>
+    </message>
+    <message>
         <source>Fit Text to Path</source>
         <translation>Encaixar texto no caminho</translation>
     </message>
@@ -1030,6 +1034,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>&amp;Recortar pelo objeto da frente</translation>
     </message>
     <message>
+        <source>Real &amp;Size from Two Points…</source>
+        <translation>&amp;Tamanho real por dois pontos…</translation>
+    </message>
+    <message>
+        <source>Correct &amp;Perspective…</source>
+        <translation>Corrigir &amp;perspectiva…</translation>
+    </message>
+    <message>
         <source>&amp;Brightness and Contrast…</source>
         <translation>&amp;Brilho e contraste…</translation>
     </message>
@@ -1104,6 +1116,150 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Drawing recovered; save it to keep it.</source>
         <translation>Desenho recuperado; salve para mantê-lo.</translation>
+    </message>
+    <message>
+        <source>P&amp;roduction</source>
+        <translation>P&amp;rodução</translation>
+    </message>
+    <message>
+        <source>Production &amp;Sheet…</source>
+        <translation>&amp;Ficha de produção…</translation>
+    </message>
+    <message>
+        <source>Export &amp;G-code…</source>
+        <translation>Exportar &amp;G-code…</translation>
+    </message>
+    <message>
+        <source>&amp;Nest on a Sheet…</source>
+        <translation>&amp;Encaixar na chapa…</translation>
+    </message>
+    <message>
+        <source>Add &amp;Bridges…</source>
+        <translation>Adicionar &amp;pontes…</translation>
+    </message>
+    <message>
+        <source>&amp;Clean Up for Cutting…</source>
+        <translation>&amp;Limpar para corte…</translation>
+    </message>
+    <message>
+        <source>Generate &amp;Part…</source>
+        <translation>Gerar &amp;peça…</translation>
+    </message>
+    <message>
+        <source>B&amp;lend…</source>
+        <translation>&amp;Mistura…</translation>
+    </message>
+    <message>
+        <source>&amp;Envelope</source>
+        <translation>En&amp;velope</translation>
+    </message>
+    <message>
+        <source>Select the image (and anything traced from it) first.</source>
+        <translation>Selecione antes a imagem (e o que foi vetorizado dela).</translation>
+    </message>
+    <message>
+        <source>Real size: click point %1 of 2 — the two ends of something whose length you know.</source>
+        <translation>Tamanho real: clique no ponto %1 de 2 — as duas pontas de algo cuja medida você sabe.</translation>
+    </message>
+    <message>
+        <source>Real Size</source>
+        <translation>Tamanho real</translation>
+    </message>
+    <message>
+        <source>Real distance between the two points (mm)</source>
+        <translation>Distância real entre os dois pontos (mm)</translation>
+    </message>
+    <message>
+        <source>Pick two different points.</source>
+        <translation>Escolha dois pontos diferentes.</translation>
+    </message>
+    <message>
+        <source>Perspective: click corner %1 of 4 of something rectangular — top-left, top-right, bottom-right, bottom-left.</source>
+        <translation>Perspectiva: clique no canto %1 de 4 de algo retangular — superior esquerdo, superior direito, inferior direito, inferior esquerdo.</translation>
+    </message>
+    <message>
+        <source>Correct Perspective</source>
+        <translation>Corrigir perspectiva</translation>
+    </message>
+    <message>
+        <source>Real width of the rectangle (mm)</source>
+        <translation>Largura real do retângulo (mm)</translation>
+    </message>
+    <message>
+        <source>Real height of the rectangle (mm)</source>
+        <translation>Altura real do retângulo (mm)</translation>
+    </message>
+    <message>
+        <source>There is nothing to measure.</source>
+        <translation>Não há nada para medir.</translation>
+    </message>
+    <message>
+        <source>There is nothing to cut.</source>
+        <translation>Não há nada para cortar.</translation>
+    </message>
+    <message>
+        <source>Export G-code</source>
+        <translation>Exportar G-code</translation>
+    </message>
+    <message>
+        <source>G-code program</source>
+        <translation>Programa G-code</translation>
+    </message>
+    <message>
+        <source>Could not write %1</source>
+        <translation>Não foi possível gravar %1</translation>
+    </message>
+    <message>
+        <source>Select the parts to nest.</source>
+        <translation>Selecione as peças para encaixar.</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Chapa</translation>
+    </message>
+    <message>
+        <source>%1 of %2 parts on the sheet, %3% of it used.</source>
+        <translation>%1 de %2 peças na chapa, %3% dela aproveitada.</translation>
+    </message>
+    <message>
+        <source>Nest on a Sheet</source>
+        <translation>Encaixar na chapa</translation>
+    </message>
+    <message>
+        <source>%1 parts did not fit and stayed where they were.</source>
+        <translation>%1 peças não couberam e ficaram onde estavam.</translation>
+    </message>
+    <message>
+        <source>Add Bridges</source>
+        <translation>Adicionar pontes</translation>
+    </message>
+    <message>
+        <source>Bridge width (mm)</source>
+        <translation>Largura da ponte (mm)</translation>
+    </message>
+    <message>
+        <source>Clean Up for Cutting</source>
+        <translation>Limpar para corte</translation>
+    </message>
+    <message>
+        <source>Largest change allowed (mm)</source>
+        <translation>Maior alteração permitida (mm)</translation>
+    </message>
+    <message>
+        <source>Nodes: %1 before, %2 now.</source>
+        <translation>Nós: %1 antes, %2 agora.</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Peça</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation>Mistura</translation>
+    </message>
+    <message>
+        <source>Steps between the two shapes</source>
+        <translation>Passos entre as duas formas</translation>
     </message>
 </context>
 <context>
@@ -1211,6 +1367,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Select an image.</source>
         <translation>Selecione uma imagem.</translation>
+    </message>
+    <message>
+        <source>The selection has no holes to bridge.</source>
+        <translation>A seleção não tem furos para receber pontes.</translation>
     </message>
     <message>
         <source>The file could not be read.</source>
@@ -1373,6 +1533,26 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Editar imagem</translation>
     </message>
     <message>
+        <source>Nest on a Sheet</source>
+        <translation>Encaixar na chapa</translation>
+    </message>
+    <message>
+        <source>Bridges</source>
+        <translation>Pontes</translation>
+    </message>
+    <message>
+        <source>Clean Up for Cutting</source>
+        <translation>Limpar para corte</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation>Mistura</translation>
+    </message>
+    <message>
+        <source>Envelope</source>
+        <translation>Envelope</translation>
+    </message>
+    <message>
         <source>Midnight Blue</source>
         <translation>Azul meia-noite</translation>
     </message>
@@ -1500,6 +1680,215 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Dimension</source>
         <translation>Cota</translation>
+    </message>
+</context>
+<context>
+    <name>ProductionDialogs</name>
+    <message>
+        <source>Carbon steel</source>
+        <translation>Aço carbono</translation>
+    </message>
+    <message>
+        <source>Stainless steel</source>
+        <translation>Aço inox</translation>
+    </message>
+    <message>
+        <source>Aluminium</source>
+        <translation>Alumínio</translation>
+    </message>
+    <message>
+        <source>Brass</source>
+        <translation>Latão</translation>
+    </message>
+    <message>
+        <source>Copper</source>
+        <translation>Cobre</translation>
+    </message>
+    <message>
+        <source>MDF</source>
+        <translation>MDF</translation>
+    </message>
+    <message>
+        <source>Acrylic</source>
+        <translation>Acrílico</translation>
+    </message>
+    <message>
+        <source>Star</source>
+        <translation>Estrela</translation>
+    </message>
+    <message>
+        <source>Gear</source>
+        <translation>Engrenagem</translation>
+    </message>
+    <message>
+        <source>Spiral</source>
+        <translation>Espiral</translation>
+    </message>
+    <message>
+        <source>Grille</source>
+        <translation>Grade</translation>
+    </message>
+    <message>
+        <source>Spear point</source>
+        <translation>Ponteira de lança</translation>
+    </message>
+    <message>
+        <source>Scroll (S)</source>
+        <translation>Arabesco (S)</translation>
+    </message>
+    <message>
+        <source>Production Sheet</source>
+        <translation>Ficha de produção</translation>
+    </message>
+    <message>
+        <source> per kg</source>
+        <translation> por kg</translation>
+    </message>
+    <message>
+        <source> per metre</source>
+        <translation> por metro</translation>
+    </message>
+    <message>
+        <source>Size: %1
+Cut length: %2 m
+Area: %3 m²
+Pierces: %4
+Weight: %5 kg
+Material: %6
+Cutting: %7
+Total: %8</source>
+        <translation>Tamanho: %1
+Comprimento de corte: %2 m
+Área: %3 m²
+Furos de entrada: %4
+Peso: %5 kg
+Material: %6
+Corte: %7
+Total: %8</translation>
+    </message>
+    <message>
+        <source>Material</source>
+        <translation>Material</translation>
+    </message>
+    <message>
+        <source>Thickness</source>
+        <translation>Espessura</translation>
+    </message>
+    <message>
+        <source>Material price</source>
+        <translation>Preço do material</translation>
+    </message>
+    <message>
+        <source>Cutting price</source>
+        <translation>Preço do corte</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Export G-code</source>
+        <translation>Exportar G-code</translation>
+    </message>
+    <message>
+        <source>Bottom-left of the parts</source>
+        <translation>Canto inferior esquerdo das peças</translation>
+    </message>
+    <message>
+        <source>Bottom-left of the page</source>
+        <translation>Canto inferior esquerdo da página</translation>
+    </message>
+    <message>
+        <source>Cutting speed</source>
+        <translation>Velocidade de corte</translation>
+    </message>
+    <message>
+        <source>Pierce delay</source>
+        <translation>Tempo de perfuração</translation>
+    </message>
+    <message>
+        <source>Lead-in</source>
+        <translation>Entrada de corte</translation>
+    </message>
+    <message>
+        <source>Kerf (cut width)</source>
+        <translation>Kerf (largura do corte)</translation>
+    </message>
+    <message>
+        <source>Tool on</source>
+        <translation>Ligar ferramenta</translation>
+    </message>
+    <message>
+        <source>Tool off</source>
+        <translation>Desligar ferramenta</translation>
+    </message>
+    <message>
+        <source>Machine origin</source>
+        <translation>Origem da máquina</translation>
+    </message>
+    <message>
+        <source>Holes are cut before the part around them; circular curves become G2/G3 arcs.</source>
+        <translation>Os furos são cortados antes da peça em volta; curvas circulares viram arcos G2/G3.</translation>
+    </message>
+    <message>
+        <source>Nest on a Sheet</source>
+        <translation>Encaixar na chapa</translation>
+    </message>
+    <message>
+        <source>Turn parts a quarter turn when it helps</source>
+        <translation>Girar peças 90° quando ajudar</translation>
+    </message>
+    <message>
+        <source>Draw the sheet&apos;s outline</source>
+        <translation>Desenhar o contorno da chapa</translation>
+    </message>
+    <message>
+        <source>Sheet width</source>
+        <translation>Largura da chapa</translation>
+    </message>
+    <message>
+        <source>Sheet height</source>
+        <translation>Altura da chapa</translation>
+    </message>
+    <message>
+        <source>Gap between parts</source>
+        <translation>Espaço entre peças</translation>
+    </message>
+    <message>
+        <source>Generate Part</source>
+        <translation>Gerar peça</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Peça</translation>
+    </message>
+    <message>
+        <source>Points, teeth or bars</source>
+        <translation>Pontas, dentes ou barras</translation>
+    </message>
+    <message>
+        <source>Width or diameter</source>
+        <translation>Largura ou diâmetro</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Altura</translation>
+    </message>
+    <message>
+        <source>Inner share or tooth depth</source>
+        <translation>Proporção interna ou altura do dente</translation>
+    </message>
+    <message>
+        <source>Centre hole</source>
+        <translation>Furo central</translation>
+    </message>
+    <message>
+        <source>Bar width</source>
+        <translation>Largura da barra</translation>
+    </message>
+    <message>
+        <source>Turns</source>
+        <translation>Voltas</translation>
     </message>
 </context>
 <context>
@@ -1815,6 +2204,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Click to place %1 (%2 left). Enter puts it in the middle of the page; Escape cancels the rest.</source>
         <translation>Clique para posicionar %1 (faltam %2). Enter coloca no meio da página; Esc cancela o restante.</translation>
+    </message>
+    <message>
+        <source>Envelope: drag the corners and the middles of the sides to bend the selection; Enter applies, Escape cancels.</source>
+        <translation>Envelope: arraste os cantos e os meios dos lados para deformar a seleção; Enter aplica, Esc cancela.</translation>
     </message>
 </context>
 <context>
@@ -2540,6 +2933,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Te&amp;xto</translation>
     </message>
     <message>
+        <source>G-code (plasma, laser, CNC)…</source>
+        <translation>G-code (plasma, laser, CNC)…</translation>
+    </message>
+    <message>
         <source>Fit Text to Path</source>
         <translation>Encaixar texto no caminho</translation>
     </message>
@@ -2655,6 +3052,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>&amp;Recortar pelo objeto da frente</translation>
     </message>
     <message>
+        <source>Real &amp;Size from Two Points…</source>
+        <translation>&amp;Tamanho real por dois pontos…</translation>
+    </message>
+    <message>
+        <source>Correct &amp;Perspective…</source>
+        <translation>Corrigir &amp;perspectiva…</translation>
+    </message>
+    <message>
         <source>&amp;Brightness and Contrast…</source>
         <translation>&amp;Brilho e contraste…</translation>
     </message>
@@ -2729,6 +3134,150 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Drawing recovered; save it to keep it.</source>
         <translation>Desenho recuperado; salve para mantê-lo.</translation>
+    </message>
+    <message>
+        <source>P&amp;roduction</source>
+        <translation>P&amp;rodução</translation>
+    </message>
+    <message>
+        <source>Production &amp;Sheet…</source>
+        <translation>&amp;Ficha de produção…</translation>
+    </message>
+    <message>
+        <source>Export &amp;G-code…</source>
+        <translation>Exportar &amp;G-code…</translation>
+    </message>
+    <message>
+        <source>&amp;Nest on a Sheet…</source>
+        <translation>&amp;Encaixar na chapa…</translation>
+    </message>
+    <message>
+        <source>Add &amp;Bridges…</source>
+        <translation>Adicionar &amp;pontes…</translation>
+    </message>
+    <message>
+        <source>&amp;Clean Up for Cutting…</source>
+        <translation>&amp;Limpar para corte…</translation>
+    </message>
+    <message>
+        <source>Generate &amp;Part…</source>
+        <translation>Gerar &amp;peça…</translation>
+    </message>
+    <message>
+        <source>B&amp;lend…</source>
+        <translation>&amp;Mistura…</translation>
+    </message>
+    <message>
+        <source>&amp;Envelope</source>
+        <translation>En&amp;velope</translation>
+    </message>
+    <message>
+        <source>Select the image (and anything traced from it) first.</source>
+        <translation>Selecione antes a imagem (e o que foi vetorizado dela).</translation>
+    </message>
+    <message>
+        <source>Real size: click point %1 of 2 — the two ends of something whose length you know.</source>
+        <translation>Tamanho real: clique no ponto %1 de 2 — as duas pontas de algo cuja medida você sabe.</translation>
+    </message>
+    <message>
+        <source>Real Size</source>
+        <translation>Tamanho real</translation>
+    </message>
+    <message>
+        <source>Real distance between the two points (mm)</source>
+        <translation>Distância real entre os dois pontos (mm)</translation>
+    </message>
+    <message>
+        <source>Pick two different points.</source>
+        <translation>Escolha dois pontos diferentes.</translation>
+    </message>
+    <message>
+        <source>Perspective: click corner %1 of 4 of something rectangular — top-left, top-right, bottom-right, bottom-left.</source>
+        <translation>Perspectiva: clique no canto %1 de 4 de algo retangular — superior esquerdo, superior direito, inferior direito, inferior esquerdo.</translation>
+    </message>
+    <message>
+        <source>Correct Perspective</source>
+        <translation>Corrigir perspectiva</translation>
+    </message>
+    <message>
+        <source>Real width of the rectangle (mm)</source>
+        <translation>Largura real do retângulo (mm)</translation>
+    </message>
+    <message>
+        <source>Real height of the rectangle (mm)</source>
+        <translation>Altura real do retângulo (mm)</translation>
+    </message>
+    <message>
+        <source>There is nothing to measure.</source>
+        <translation>Não há nada para medir.</translation>
+    </message>
+    <message>
+        <source>There is nothing to cut.</source>
+        <translation>Não há nada para cortar.</translation>
+    </message>
+    <message>
+        <source>Export G-code</source>
+        <translation>Exportar G-code</translation>
+    </message>
+    <message>
+        <source>G-code program</source>
+        <translation>Programa G-code</translation>
+    </message>
+    <message>
+        <source>Could not write %1</source>
+        <translation>Não foi possível gravar %1</translation>
+    </message>
+    <message>
+        <source>Select the parts to nest.</source>
+        <translation>Selecione as peças para encaixar.</translation>
+    </message>
+    <message>
+        <source>Sheet</source>
+        <translation>Chapa</translation>
+    </message>
+    <message>
+        <source>%1 of %2 parts on the sheet, %3% of it used.</source>
+        <translation>%1 de %2 peças na chapa, %3% dela aproveitada.</translation>
+    </message>
+    <message>
+        <source>Nest on a Sheet</source>
+        <translation>Encaixar na chapa</translation>
+    </message>
+    <message>
+        <source>%1 parts did not fit and stayed where they were.</source>
+        <translation>%1 peças não couberam e ficaram onde estavam.</translation>
+    </message>
+    <message>
+        <source>Add Bridges</source>
+        <translation>Adicionar pontes</translation>
+    </message>
+    <message>
+        <source>Bridge width (mm)</source>
+        <translation>Largura da ponte (mm)</translation>
+    </message>
+    <message>
+        <source>Clean Up for Cutting</source>
+        <translation>Limpar para corte</translation>
+    </message>
+    <message>
+        <source>Largest change allowed (mm)</source>
+        <translation>Maior alteração permitida (mm)</translation>
+    </message>
+    <message>
+        <source>Nodes: %1 before, %2 now.</source>
+        <translation>Nós: %1 antes, %2 agora.</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Peça</translation>
+    </message>
+    <message>
+        <source>Blend</source>
+        <translation>Mistura</translation>
+    </message>
+    <message>
+        <source>Steps between the two shapes</source>
+        <translation>Passos entre as duas formas</translation>
     </message>
 </context>
 <context>

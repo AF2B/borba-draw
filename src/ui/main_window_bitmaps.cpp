@@ -137,6 +137,10 @@ void MainWindow::build_bitmap_menu() {
     });
     selection_actions_ << bitmaps->addAction(
         tr("&Crop to the Frontmost Shape"), this, &MainWindow::crop_image);
+    selection_actions_ << bitmaps->addAction(
+        tr("Real &Size from Two Points…"), this, &MainWindow::set_real_size);
+    selection_actions_ << bitmaps->addAction(
+        tr("Correct &Perspective…"), this, &MainWindow::correct_perspective);
     bitmaps->addSeparator();
     selection_actions_ << bitmaps->addAction(tr("&Brightness and Contrast…"), this, [this] {
         if (const auto tones = ask_tones(this)) {

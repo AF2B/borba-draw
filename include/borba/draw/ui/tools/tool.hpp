@@ -77,6 +77,9 @@ struct PendingPlacement {
     std::vector<domain::Shape> shapes; ///< In page millimetres, anywhere.
 };
 
+/// What is done with points picked on the canvas, in page coordinates.
+using PointsPicked = std::function<void(std::vector<domain::Point>)>;
+
 /// What a text dialog returns.
 struct TextEntry {
     QString content;

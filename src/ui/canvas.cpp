@@ -100,10 +100,23 @@ void Canvas::begin_placement(std::vector<PendingPlacement> pending) {
     if (pending.empty()) {
         return;
     }
+    begin_override(std::make_unique<PlaceTool>(*this, std::move(pending)));
+}
+
+void Canvas::begin_points(std::size_t count, QString prompt, PointsPicked picked) {
+    begin_override(
+        std::make_unique<PickPointsTool>(*this, count, std::move(prompt), std::move(picked)));
+}
+
+void Canvas::begin_envelope() {
+    begin_override(std::make_unique<EnvelopeTool>(*this));
+}
+
+void Canvas::begin_override(std::unique_ptr<Tool> tool) {
     active_tool().cancel();
     clear_preview();
     retired_placement_ = std::move(placement_);
-    placement_ = std::make_unique<PlaceTool>(*this, std::move(pending));
+    placement_ = std::move(tool);
     setCursor(active_tool().cursor());
     controller_.inform(active_tool().hint());
     setFocus();

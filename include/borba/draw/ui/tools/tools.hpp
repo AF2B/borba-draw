@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 
+#include "borba/draw/domain/warp.hpp"
 #include "borba/draw/ui/tools/tool.hpp"
 
 namespace borba::draw::ui {
@@ -253,6 +254,56 @@ private:
 
     std::vector<PendingPlacement> pending_;
     std::optional<domain::Point> cursor_;
+};
+
+/// Picks a few points with clicks (for real-size and perspective commands), then hands
+/// them over and gives the mouse back to the pick tool; Escape cancels.
+class PickPointsTool final : public Tool {
+public:
+    /// @param host the canvas
+    /// @param count points to pick
+    /// @param prompt the status text; `%1` is the number of the next point
+    /// @param picked what happens with the points
+    PickPointsTool(ToolHost& host, std::size_t count, QString prompt, PointsPicked picked);
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    bool key(const QKeyEvent& event) override;
+    void paint(QPainter& painter) const override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+
+private:
+    std::size_t count_;
+    QString prompt_;
+    PointsPicked picked_;
+    std::vector<domain::Point> points_;
+    std::optional<domain::Point> cursor_;
+};
+
+/// Bends the selected shapes with a frame of eight handles (corners and middles of the
+/// sides); Enter applies, Escape cancels.
+class EnvelopeTool final : public Tool {
+public:
+    /// @param host the canvas; the selection is enveloped as it is when the tool starts
+    explicit EnvelopeTool(ToolHost& host);
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    bool key(const QKeyEvent& event) override;
+    void paint(QPainter& painter) const override;
+    [[nodiscard]] QString hint() const override;
+
+private:
+    [[nodiscard]] std::vector<domain::Point> handles() const;
+    void set_handle(std::size_t index, domain::Point point);
+    void apply();
+
+    std::vector<std::pair<domain::ShapeId, domain::Path>> originals_;
+    std::optional<domain::Rect> box_;
+    domain::Envelope envelope_;
+    std::optional<std::size_t> dragged_;
 };
 
 /// Clicking an image outlines the connected area of similar colour under the mouse as a

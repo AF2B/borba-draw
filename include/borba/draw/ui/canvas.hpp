@@ -52,6 +52,16 @@ public:
     /// @param pending the files to place
     void begin_placement(std::vector<PendingPlacement> pending);
 
+    /// Hands the mouse to the picking of `count` points; `picked` gets them, in page
+    /// coordinates, once the last one is clicked.
+    /// @param count points to pick
+    /// @param prompt what the status bar asks for; `%1` is the number of the next point
+    /// @param picked what happens with the points
+    void begin_points(std::size_t count, QString prompt, PointsPicked picked);
+
+    /// Hands the mouse to an envelope around the selection.
+    void begin_envelope();
+
     [[nodiscard]] const CanvasSettings& settings() const {
         return settings_;
     }
@@ -155,6 +165,7 @@ private:
     };
 
     void finish_text(TextOutcome outcome);
+    void begin_override(std::unique_ptr<Tool> tool);
     void fit_text_editor();
 
     DocumentController& controller_;

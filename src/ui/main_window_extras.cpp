@@ -122,6 +122,7 @@ void MainWindow::add_file_extras(QMenu* file) {
     file->addAction(tr("&Import…"), QKeySequence{tr("Ctrl+I")}, this, &MainWindow::import_files);
     QMenu* more = file->addMenu(tr("Export &More"));
     more->addAction(tr("DXF (plotters and lasers)…"), this, &MainWindow::export_dxf);
+    more->addAction(tr("G-code (plasma, laser, CNC)…"), this, &MainWindow::export_gcode);
     selection_actions_ << more->addAction(
         tr("Selection Only…"), this, &MainWindow::export_selection);
     more->addAction(tr("Each Layer as SVG…"), this, &MainWindow::export_layers);

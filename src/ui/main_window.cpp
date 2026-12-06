@@ -272,6 +272,7 @@ void MainWindow::build_menus() {
     build_view_menu();
     build_page_menu();
     build_bitmap_menu();
+    build_production_menu();
     build_settings_menu();
     build_help_menu();
 }

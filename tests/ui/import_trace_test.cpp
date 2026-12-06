@@ -153,3 +153,75 @@ TEST_CASE("bitmap commands change the selected image and undo restores it", "[ui
     REQUIRE(raster.at(0, 0) == domain::Rgba{0, 0, 0, domain::Color::CHANNEL_MAX});
     REQUIRE(canvas.controller().editor().undo() == application::EditAction::EditImage);
 }
+
+TEST_CASE("picked points reach the command and hand the mouse back", "[ui][production]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    std::vector<domain::Point> received;
+    canvas.begin_points(
+        2, QStringLiteral("point %1"), [&received](std::vector<domain::Point> points) {
+            received = points;
+        });
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {300, 300});
+    REQUIRE(received.empty());
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {500, 300});
+    REQUIRE(received.size() == 2);
+    REQUIRE(received.at(1).x > received.at(0).x);
+    REQUIRE(canvas.tool() == ui::ToolKind::Select);
+}
+
+TEST_CASE("the envelope bends the selection when its handles move", "[ui][production]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    auto& editor = canvas.controller().editor();
+    domain::Shape box;
+    box.geometry = domain::RectangleGeometry{{{50, 50}, {150, 150}}, 0.0};
+    box.style.fill = domain::brand::ELECTRIC_BLUE;
+    REQUIRE(canvas.controller().apply(editor.insert({box}, application::EditAction::Draw)));
+    const domain::ShapeId id = *editor.selection().ids().begin();
+    canvas.begin_envelope();
+    const QPoint top = canvas.view().to_screen({100, 50}).toPoint();
+    const QPoint raised = canvas.view().to_screen({100, 20}).toPoint();
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, top);
+    QTest::mouseMove(&canvas, raised);
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, raised);
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    const auto bent = domain::bounds(canvas.controller().document().find(id)->get());
+    REQUIRE(bent->min.y < 45.0);
+    REQUIRE(editor.undo() == application::EditAction::Envelope);
+}
+
+TEST_CASE("bridges split the ring of a stencil", "[ui][production]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(window);
+    auto& editor = canvas.controller().editor();
+    domain::Shape ring;
+    ring.geometry = domain::PathGeometry{domain::Path{
+        {domain::SubPath{
+             {0, 0},
+             {domain::LineSegment{{100, 0}},
+              domain::LineSegment{{100, 100}},
+              domain::LineSegment{{0, 100}}},
+             domain::Closure::Closed},
+         domain::SubPath{
+             {30, 30},
+             {domain::LineSegment{{30, 70}},
+              domain::LineSegment{{70, 70}},
+              domain::LineSegment{{70, 30}}},
+             domain::Closure::Closed}}}};
+    ring.style.fill = domain::brand::BLACK;
+    REQUIRE(canvas.controller().apply(editor.insert({ring}, application::EditAction::Draw)));
+    const domain::ShapeId id = *editor.selection().ids().begin();
+    REQUIRE(canvas.controller().apply(editor.add_bridges(4.0)));
+    const domain::Path& cut =
+        std::get<domain::PathGeometry>(canvas.controller().document().find(id)->get().geometry)
+            .path;
+    REQUIRE_FALSE(domain::encloses(cut, {50, 10}));
+    REQUIRE(domain::encloses(cut, {20, 50}));
+}

@@ -84,6 +84,16 @@ private:
     /// stepped down and to the right.
     void place_imports(std::vector<PendingPlacement> pending, domain::Point top_left);
     void export_dxf();
+    void export_gcode();
+    void build_production_menu();
+    void set_real_size();
+    void correct_perspective();
+    void production_sheet();
+    void nest_selection();
+    void add_bridges();
+    void clean_up_for_cutting();
+    void generate_part();
+    void blend_selection();
     void export_selection();
     void export_layers();
     void print_pdf();
