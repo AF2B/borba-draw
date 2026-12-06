@@ -1,19 +1,27 @@
 // The Production menu (production sheet, G-code, nesting, bridges, clean-up, parts), the
 // effects (blend, envelope) and the commands that measure pictures (real size, perspective).
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
+#include <QFormLayout>
 #include <QInputDialog>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QSaveFile>
+#include <QVBoxLayout>
 #include <cmath>
 #include <numbers>
 
 #include "borba/draw/domain/fabrication.hpp"
 #include "borba/draw/domain/parts.hpp"
+#include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/domain/trace.hpp"
 #include "borba/draw/domain/warp.hpp"
+#include "borba/draw/infra/exporter.hpp"
 #include "borba/draw/infra/images.hpp"
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/messages.hpp"
@@ -44,6 +52,32 @@ constexpr double QUARTER_TURN_DEGREES = 90.0;
 constexpr double PERCENT = 100.0;
 constexpr std::size_t PERSPECTIVE_CORNERS = 4;
 constexpr std::size_t CALIBRATION_POINTS = 2;
+constexpr double DEFAULT_JOIN_MM = 0.5;
+constexpr double DEFAULT_REDUCE_MM = 0.2;
+constexpr double DEFAULT_CORNER_MM = 5.0;
+constexpr double MIN_CORNER_MM = 0.01;
+constexpr double DEFAULT_HATCH_MM = 0.5;
+constexpr double DEFAULT_HATCH_DEGREES = 45.0;
+constexpr double MAX_ANGLE_DEGREES = 180.0;
+constexpr double MIN_HATCH_MM = 0.05;
+constexpr int DEFAULT_TRIM_TOLERANCE = 8;
+constexpr double LIFE_SIZE_MARGIN_MM = 8.0;
+constexpr double DEFAULT_OVERLAP_MM = 10.0;
+constexpr double MAX_OVERLAP_MM = 50.0;
+constexpr auto PDF_EXTENSION = "pdf";
+/// Papers offered for life-size printing, portrait, in millimetres.
+struct Paper {
+    const char* name = nullptr;
+    domain::Size size;
+};
+constexpr std::array PAPERS{
+    Paper{"A4", {210.0, 297.0}},
+    Paper{"A3", {297.0, 420.0}},
+    Paper{"Letter", {215.9, 279.4}},
+};
+constexpr std::array CORNER_STYLES{
+    domain::CornerStyle::Fillet, domain::CornerStyle::Chamfer, domain::CornerStyle::Scallop};
+
 /// The outline of the sheet is drawn this thin and grey.
 constexpr double SHEET_LINE_MM = 0.5;
 
@@ -70,6 +104,8 @@ void MainWindow::build_production_menu() {
         tr("Add &Bridges…"), this, &MainWindow::add_bridges);
     selection_actions_ << production->addAction(
         tr("&Clean Up for Cutting…"), this, &MainWindow::clean_up_for_cutting);
+    selection_actions_ << production->addAction(
+        tr("Engraving &Hatch…"), this, &MainWindow::hatch_selection);
     production->addSeparator();
     production->addAction(tr("Generate &Part…"), this, &MainWindow::generate_part);
     production->addSeparator();
@@ -377,6 +413,214 @@ void MainWindow::blend_selection() {
     if (accepted) {
         controller_.apply(controller_.editor().blend_selection(steps));
     }
+}
+
+void MainWindow::add_path_extras(QMenu* object) {
+    auto& editor = controller_.editor();
+    object->addSeparator();
+    selection_actions_ << object->addAction(
+        tr("Com&bine"), QKeySequence{tr("Ctrl+L")}, this, [this, &editor] {
+            controller_.apply(editor.merge_selection());
+        });
+    selection_actions_ << object->addAction(
+        tr("Break &Apart"), QKeySequence{tr("Ctrl+Shift+K")}, this, [this, &editor] {
+            controller_.apply(editor.break_apart_selection());
+        });
+    selection_actions_ << object->addAction(tr("&Join Curves…"), this, [this, &editor] {
+        bool accepted = false;
+        const double gap = QInputDialog::getDouble(
+            this,
+            tr("Join Curves"),
+            tr("Largest gap closed (mm)"),
+            DEFAULT_JOIN_MM,
+            0.0,
+            MAX_CLEAN_UP_MM,
+            LENGTH_DECIMALS,
+            &accepted);
+        if (accepted) {
+            controller_.apply(editor.join_curves(gap));
+        }
+    });
+    selection_actions_ << object->addAction(tr("&Reduce Nodes…"), this, [this, &editor] {
+        bool accepted = false;
+        const double tolerance = QInputDialog::getDouble(
+            this,
+            tr("Reduce Nodes"),
+            tr("Largest change allowed (mm)"),
+            DEFAULT_REDUCE_MM,
+            0.01,
+            MAX_CLEAN_UP_MM,
+            LENGTH_DECIMALS,
+            &accepted);
+        if (accepted) {
+            controller_.apply(editor.reshape_selection(
+                [tolerance](const domain::Path& outline) {
+                    return domain::simplified(outline, tolerance);
+                },
+                application::EditAction::ReduceNodes));
+        }
+    });
+    selection_actions_ << object->addAction(
+        tr("Fillet / Chamfer &Corners…"), this, &MainWindow::round_corners);
+}
+
+void MainWindow::add_select_same(QMenu* edit) {
+    QMenu* same = edit->addMenu(tr("Select &Same"));
+    const auto add = [&](const QString& text, application::SameAs match) {
+        selection_actions_ << same->addAction(text, this, [this, match] {
+            controller_.apply(controller_.editor().select_same(match));
+        });
+    };
+    add(tr("&Fill"), application::SameAs::Fill);
+    add(tr("&Outline"), application::SameAs::Outline);
+    add(tr("&Kind of Object"), application::SameAs::Kind);
+}
+
+void MainWindow::round_corners() {
+    QDialog dialog{this};
+    dialog.setWindowTitle(tr("Corners"));
+    auto* style = new QComboBox{&dialog};
+    style->addItem(tr("Fillet (rounded)"));
+    style->addItem(tr("Chamfer (bevel)"));
+    style->addItem(tr("Scallop (hollow)"));
+    auto* radius = new QDoubleSpinBox{&dialog};
+    radius->setRange(MIN_CORNER_MM, MAX_BRIDGE_MM);
+    radius->setDecimals(LENGTH_DECIMALS);
+    radius->setValue(DEFAULT_CORNER_MM);
+    radius->setSuffix(QStringLiteral(" mm"));
+    auto* form = new QFormLayout;
+    form->addRow(tr("Style"), style);
+    form->addRow(tr("Radius or cut"), radius);
+    auto* buttons = new QDialogButtonBox{QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog};
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    auto* layout = new QVBoxLayout{&dialog};
+    layout->addLayout(form);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const domain::CornerStyle chosen =
+        CORNER_STYLES.at(static_cast<std::size_t>(style->currentIndex()));
+    const double size = radius->value();
+    controller_.apply(controller_.editor().reshape_selection(
+        [chosen, size](const domain::Path& outline) {
+            return domain::with_corners(outline, size, chosen);
+        },
+        application::EditAction::Corners));
+}
+
+void MainWindow::hatch_selection() {
+    bool accepted = false;
+    const double spacing = QInputDialog::getDouble(
+        this,
+        tr("Engraving Hatch"),
+        tr("Distance between lines (mm)"),
+        DEFAULT_HATCH_MM,
+        MIN_HATCH_MM,
+        MAX_BRIDGE_MM,
+        LENGTH_DECIMALS,
+        &accepted);
+    if (!accepted) {
+        return;
+    }
+    const double angle = QInputDialog::getDouble(
+        this,
+        tr("Engraving Hatch"),
+        tr("Angle of the lines (°)"),
+        DEFAULT_HATCH_DEGREES,
+        -MAX_ANGLE_DEGREES,
+        MAX_ANGLE_DEGREES,
+        1,
+        &accepted);
+    if (accepted) {
+        controller_.apply(controller_.editor().hatch_selection(spacing, angle));
+    }
+}
+
+void MainWindow::trim_image_margins() {
+    const std::vector<domain::Shape> selected = controller_.editor().selected_shapes();
+    bool trimmed = false;
+    for (const domain::Shape& shape : selected) {
+        const auto* image = std::get_if<domain::ImageGeometry>(&shape.geometry);
+        if (image == nullptr || !image->data || image->data->width <= 0 ||
+            image->data->height <= 0) {
+            continue;
+        }
+        const domain::Raster raster = infra::raster_of(image->data);
+        const auto content = domain::content_rect(raster, DEFAULT_TRIM_TOLERANCE);
+        if (!content || (content->width == raster.width && content->height == raster.height)) {
+            continue;
+        }
+        const double column = image->bounds.width() / raster.width;
+        const double row = image->bounds.height() / raster.height;
+        const domain::Point corner{
+            image->bounds.min.x + (content->x * column), image->bounds.min.y + (content->y * row)};
+        const domain::Rect bounds{
+            corner, corner + domain::Vector{content->width * column, content->height * row}};
+        trimmed = controller_.apply(controller_.editor().set_image(
+                      shape.id,
+                      domain::ImageGeometry{
+                          bounds,
+                          infra::encoded_like(domain::cropped(raster, *content), image->data)})) ||
+                  trimmed;
+    }
+    if (!trimmed) {
+        show_failure(tr("Select an image with margins to trim."));
+    }
+}
+
+void MainWindow::print_life_size() {
+    const auto selection = controller_.editor().selection_bounds();
+    const domain::Rect area = selection.value_or(controller_.document().page().rect());
+    QStringList papers;
+    for (const Paper& paper : PAPERS) {
+        papers << QString::fromLatin1(paper.name);
+    }
+    bool accepted = false;
+    const QString chosen = QInputDialog::getItem(
+        this, tr("Print Life-Size"), tr("Paper"), papers, 0, false, &accepted);
+    if (!accepted) {
+        return;
+    }
+    const double overlap = QInputDialog::getDouble(
+        this,
+        tr("Print Life-Size"),
+        tr("Overlap between sheets, for gluing (mm)"),
+        DEFAULT_OVERLAP_MM,
+        0.0,
+        MAX_OVERLAP_MM,
+        1,
+        &accepted);
+    if (!accepted) {
+        return;
+    }
+    // An index, not an iterator: MSVC's array iterators are not pointers.
+    const qsizetype paper = papers.indexOf(chosen);
+    const QString path = with_extension(
+        QFileDialog::getSaveFileName(
+            this,
+            tr("Print Life-Size"),
+            last_directory(),
+            QStringLiteral("%1 (*.pdf)").arg(tr("PDF document"))),
+        PDF_EXTENSION);
+    if (path.isEmpty() || paper < 0) {
+        return;
+    }
+    const auto written = infra::export_tiled_pdf(
+        controller_.document(),
+        path,
+        area,
+        infra::TileOptions{
+            PAPERS.at(static_cast<std::size_t>(paper)).size, LIFE_SIZE_MARGIN_MM, overlap});
+    if (!written) {
+        show_failure(messages::describe(written.error()));
+        return;
+    }
+    remember_directory(path);
+    controller_.inform(tr("%1 sheets written to %2 — print at 100%, without fitting to the page.")
+                           .arg(*written)
+                           .arg(path));
 }
 
 } // namespace borba::draw::ui

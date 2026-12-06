@@ -258,6 +258,13 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
 </context>
 <context>
+    <name>HistoryPanel</name>
+    <message>
+        <source>Start</source>
+        <translation>Início</translation>
+    </message>
+</context>
+<context>
     <name>LayersPanel</name>
     <message>
         <source>New layer</source>
@@ -329,6 +336,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Dimension</source>
         <translation>Cota</translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation>Medir</translation>
     </message>
     <message>
         <source>Eyedropper</source>
@@ -719,6 +730,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>ESTILOS</translation>
     </message>
     <message>
+        <source>HISTORY</source>
+        <translation>HISTÓRICO</translation>
+    </message>
+    <message>
         <source>&amp;Panels</source>
         <translation>&amp;Painéis</translation>
     </message>
@@ -879,6 +894,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>G-code (plasma, laser, CNC)…</translation>
     </message>
     <message>
+        <source>Print &amp;Life-Size on Sheets…</source>
+        <translation>Imprimir em tamanho &amp;real em folhas…</translation>
+    </message>
+    <message>
         <source>Fit Text to Path</source>
         <translation>Encaixar texto no caminho</translation>
     </message>
@@ -1034,6 +1053,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>&amp;Recortar pelo objeto da frente</translation>
     </message>
     <message>
+        <source>&amp;Trim Margins</source>
+        <translation>&amp;Aparar margens</translation>
+    </message>
+    <message>
         <source>Real &amp;Size from Two Points…</source>
         <translation>&amp;Tamanho real por dois pontos…</translation>
     </message>
@@ -1140,6 +1163,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>&amp;Clean Up for Cutting…</source>
         <translation>&amp;Limpar para corte…</translation>
+    </message>
+    <message>
+        <source>Engraving &amp;Hatch…</source>
+        <translation>&amp;Hachura de gravação…</translation>
     </message>
     <message>
         <source>Generate &amp;Part…</source>
@@ -1260,6 +1287,118 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Steps between the two shapes</source>
         <translation>Passos entre as duas formas</translation>
+    </message>
+    <message>
+        <source>Com&amp;bine</source>
+        <translation>Com&amp;binar</translation>
+    </message>
+    <message>
+        <source>Ctrl+L</source>
+        <translation>Ctrl+L</translation>
+    </message>
+    <message>
+        <source>Break &amp;Apart</source>
+        <translation>&amp;Separar</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+K</source>
+        <translation>Ctrl+Shift+K</translation>
+    </message>
+    <message>
+        <source>&amp;Join Curves…</source>
+        <translation>&amp;Unir curvas…</translation>
+    </message>
+    <message>
+        <source>Join Curves</source>
+        <translation>Unir curvas</translation>
+    </message>
+    <message>
+        <source>Largest gap closed (mm)</source>
+        <translation>Maior abertura fechada (mm)</translation>
+    </message>
+    <message>
+        <source>&amp;Reduce Nodes…</source>
+        <translation>&amp;Reduzir nós…</translation>
+    </message>
+    <message>
+        <source>Reduce Nodes</source>
+        <translation>Reduzir nós</translation>
+    </message>
+    <message>
+        <source>Fillet / Chamfer &amp;Corners…</source>
+        <translation>Arredondar / chanfrar &amp;cantos…</translation>
+    </message>
+    <message>
+        <source>Select &amp;Same</source>
+        <translation>Selecionar &amp;iguais</translation>
+    </message>
+    <message>
+        <source>&amp;Fill</source>
+        <translation>&amp;Preenchimento</translation>
+    </message>
+    <message>
+        <source>&amp;Outline</source>
+        <translation>&amp;Contorno</translation>
+    </message>
+    <message>
+        <source>&amp;Kind of Object</source>
+        <translation>&amp;Tipo de objeto</translation>
+    </message>
+    <message>
+        <source>Corners</source>
+        <translation>Cantos</translation>
+    </message>
+    <message>
+        <source>Fillet (rounded)</source>
+        <translation>Arredondado</translation>
+    </message>
+    <message>
+        <source>Chamfer (bevel)</source>
+        <translation>Chanfro</translation>
+    </message>
+    <message>
+        <source>Scallop (hollow)</source>
+        <translation>Côncavo</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Estilo</translation>
+    </message>
+    <message>
+        <source>Radius or cut</source>
+        <translation>Raio ou recuo</translation>
+    </message>
+    <message>
+        <source>Engraving Hatch</source>
+        <translation>Hachura de gravação</translation>
+    </message>
+    <message>
+        <source>Distance between lines (mm)</source>
+        <translation>Distância entre linhas (mm)</translation>
+    </message>
+    <message>
+        <source>Angle of the lines (°)</source>
+        <translation>Ângulo das linhas (°)</translation>
+    </message>
+    <message>
+        <source>Select an image with margins to trim.</source>
+        <translation>Selecione uma imagem com margens para aparar.</translation>
+    </message>
+    <message>
+        <source>Print Life-Size</source>
+        <translation>Imprimir em tamanho real</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>Papel</translation>
+    </message>
+    <message>
+        <source>Overlap between sheets, for gluing (mm)</source>
+        <translation>Sobreposição entre folhas, para colar (mm)</translation>
+    </message>
+    <message>
+        <source>%1 sheets written to %2 — print at 100%, without fitting to the page.</source>
+        <translation>%1 folhas gravadas em %2 — imprima em 100%, sem ajustar à página.</translation>
     </message>
 </context>
 <context>
@@ -1551,6 +1690,30 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Envelope</source>
         <translation>Envelope</translation>
+    </message>
+    <message>
+        <source>Combine</source>
+        <translation>Combinar</translation>
+    </message>
+    <message>
+        <source>Break Apart</source>
+        <translation>Separar</translation>
+    </message>
+    <message>
+        <source>Join Curves</source>
+        <translation>Unir curvas</translation>
+    </message>
+    <message>
+        <source>Reduce Nodes</source>
+        <translation>Reduzir nós</translation>
+    </message>
+    <message>
+        <source>Corners</source>
+        <translation>Cantos</translation>
+    </message>
+    <message>
+        <source>Engraving Hatch</source>
+        <translation>Hachura de gravação</translation>
     </message>
     <message>
         <source>Midnight Blue</source>
@@ -2206,6 +2369,14 @@ Total: %8</translation>
         <translation>Clique para posicionar %1 (faltam %2). Enter coloca no meio da página; Esc cancela o restante.</translation>
     </message>
     <message>
+        <source>%1 mm · Δx %2 · Δy %3 · %4°</source>
+        <translation>%1 mm · Δx %2 · Δy %3 · %4°</translation>
+    </message>
+    <message>
+        <source>Measure: drag between two points; Shift keeps 15° steps.</source>
+        <translation>Medir: arraste entre dois pontos; Shift mantém passos de 15°.</translation>
+    </message>
+    <message>
         <source>Envelope: drag the corners and the middles of the sides to bend the selection; Enter applies, Escape cancels.</source>
         <translation>Envelope: arraste os cantos e os meios dos lados para deformar a seleção; Enter aplica, Esc cancela.</translation>
     </message>
@@ -2377,6 +2548,13 @@ Total: %8</translation>
     <message>
         <source>Type the text; Ctrl+Enter or a click outside finishes, Esc cancels.</source>
         <translation>Digite o texto; Ctrl+Enter ou um clique fora conclui, Esc cancela.</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::HistoryPanel</name>
+    <message>
+        <source>Start</source>
+        <translation>Início</translation>
     </message>
 </context>
 <context>
@@ -2777,6 +2955,10 @@ Total: %8</translation>
         <translation>ESTILOS</translation>
     </message>
     <message>
+        <source>HISTORY</source>
+        <translation>HISTÓRICO</translation>
+    </message>
+    <message>
         <source>&amp;Panels</source>
         <translation>&amp;Painéis</translation>
     </message>
@@ -2937,6 +3119,10 @@ Total: %8</translation>
         <translation>G-code (plasma, laser, CNC)…</translation>
     </message>
     <message>
+        <source>Print &amp;Life-Size on Sheets…</source>
+        <translation>Imprimir em tamanho &amp;real em folhas…</translation>
+    </message>
+    <message>
         <source>Fit Text to Path</source>
         <translation>Encaixar texto no caminho</translation>
     </message>
@@ -3052,6 +3238,10 @@ Total: %8</translation>
         <translation>&amp;Recortar pelo objeto da frente</translation>
     </message>
     <message>
+        <source>&amp;Trim Margins</source>
+        <translation>&amp;Aparar margens</translation>
+    </message>
+    <message>
         <source>Real &amp;Size from Two Points…</source>
         <translation>&amp;Tamanho real por dois pontos…</translation>
     </message>
@@ -3158,6 +3348,10 @@ Total: %8</translation>
     <message>
         <source>&amp;Clean Up for Cutting…</source>
         <translation>&amp;Limpar para corte…</translation>
+    </message>
+    <message>
+        <source>Engraving &amp;Hatch…</source>
+        <translation>&amp;Hachura de gravação…</translation>
     </message>
     <message>
         <source>Generate &amp;Part…</source>
@@ -3278,6 +3472,118 @@ Total: %8</translation>
     <message>
         <source>Steps between the two shapes</source>
         <translation>Passos entre as duas formas</translation>
+    </message>
+    <message>
+        <source>Com&amp;bine</source>
+        <translation>Com&amp;binar</translation>
+    </message>
+    <message>
+        <source>Ctrl+L</source>
+        <translation>Ctrl+L</translation>
+    </message>
+    <message>
+        <source>Break &amp;Apart</source>
+        <translation>&amp;Separar</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+K</source>
+        <translation>Ctrl+Shift+K</translation>
+    </message>
+    <message>
+        <source>&amp;Join Curves…</source>
+        <translation>&amp;Unir curvas…</translation>
+    </message>
+    <message>
+        <source>Join Curves</source>
+        <translation>Unir curvas</translation>
+    </message>
+    <message>
+        <source>Largest gap closed (mm)</source>
+        <translation>Maior abertura fechada (mm)</translation>
+    </message>
+    <message>
+        <source>&amp;Reduce Nodes…</source>
+        <translation>&amp;Reduzir nós…</translation>
+    </message>
+    <message>
+        <source>Reduce Nodes</source>
+        <translation>Reduzir nós</translation>
+    </message>
+    <message>
+        <source>Fillet / Chamfer &amp;Corners…</source>
+        <translation>Arredondar / chanfrar &amp;cantos…</translation>
+    </message>
+    <message>
+        <source>Select &amp;Same</source>
+        <translation>Selecionar &amp;iguais</translation>
+    </message>
+    <message>
+        <source>&amp;Fill</source>
+        <translation>&amp;Preenchimento</translation>
+    </message>
+    <message>
+        <source>&amp;Outline</source>
+        <translation>&amp;Contorno</translation>
+    </message>
+    <message>
+        <source>&amp;Kind of Object</source>
+        <translation>&amp;Tipo de objeto</translation>
+    </message>
+    <message>
+        <source>Corners</source>
+        <translation>Cantos</translation>
+    </message>
+    <message>
+        <source>Fillet (rounded)</source>
+        <translation>Arredondado</translation>
+    </message>
+    <message>
+        <source>Chamfer (bevel)</source>
+        <translation>Chanfro</translation>
+    </message>
+    <message>
+        <source>Scallop (hollow)</source>
+        <translation>Côncavo</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Estilo</translation>
+    </message>
+    <message>
+        <source>Radius or cut</source>
+        <translation>Raio ou recuo</translation>
+    </message>
+    <message>
+        <source>Engraving Hatch</source>
+        <translation>Hachura de gravação</translation>
+    </message>
+    <message>
+        <source>Distance between lines (mm)</source>
+        <translation>Distância entre linhas (mm)</translation>
+    </message>
+    <message>
+        <source>Angle of the lines (°)</source>
+        <translation>Ângulo das linhas (°)</translation>
+    </message>
+    <message>
+        <source>Select an image with margins to trim.</source>
+        <translation>Selecione uma imagem com margens para aparar.</translation>
+    </message>
+    <message>
+        <source>Print Life-Size</source>
+        <translation>Imprimir em tamanho real</translation>
+    </message>
+    <message>
+        <source>Paper</source>
+        <translation>Papel</translation>
+    </message>
+    <message>
+        <source>Overlap between sheets, for gluing (mm)</source>
+        <translation>Sobreposição entre folhas, para colar (mm)</translation>
+    </message>
+    <message>
+        <source>%1 sheets written to %2 — print at 100%, without fitting to the page.</source>
+        <translation>%1 folhas gravadas em %2 — imprima em 100%, sem ajustar à página.</translation>
     </message>
 </context>
 <context>

@@ -1,5 +1,6 @@
 // Tools that run for one command: picking points (real size, perspective) and the envelope.
 #include <QCoreApplication>
+#include <cmath>
 
 #include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/ui/theme.hpp"
@@ -15,6 +16,93 @@ namespace {
 constexpr double HANDLE_PX = 9.0;
 
 } // namespace
+
+// ------------------------------------------------------------------ MeasureTool
+
+namespace {
+
+constexpr int MEASURE_DECIMALS = 2;
+constexpr int ANGLE_DECIMALS = 1;
+constexpr QPointF READING_OFFSET{14.0, -14.0};
+
+/// The end moved onto the nearest 15° direction from the start.
+domain::Point constrained(domain::Point start, domain::Point end) {
+    const domain::Vector offset = end - start;
+    const double angle = overlay::constrained_angle(std::atan2(offset.dy, offset.dx));
+    const double reach = domain::length(offset);
+    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
+}
+
+} // namespace
+
+void MeasureTool::press(const PointerEvent& event) {
+    if (event.button != Qt::LeftButton) {
+        return;
+    }
+    from_ = host().snapped(event.document, {});
+    to_ = *from_;
+    dragging_ = true;
+}
+
+void MeasureTool::move(const PointerEvent& event) {
+    if (!dragging_ || !from_) {
+        return;
+    }
+    const domain::Point end = host().snapped(event.document, {});
+    to_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*from_, end) : end;
+    host().controller().inform(reading());
+    host().refresh();
+}
+
+void MeasureTool::release(const PointerEvent& /*event*/) {
+    dragging_ = false;
+    if (from_) {
+        host().controller().inform(reading());
+    }
+}
+
+void MeasureTool::paint(QPainter& painter) const {
+    if (!from_) {
+        return;
+    }
+    const ViewTransform& view = host().view();
+    const QPointF start = view.to_screen(*from_);
+    const QPointF end = view.to_screen(to_);
+    painter.setPen(overlay::accent_pen());
+    painter.drawLine(start, end);
+    overlay::square(painter, start, HANDLE_PX, theme::qt(domain::brand::ELECTRIC_BLUE));
+    overlay::square(painter, end, HANDLE_PX, theme::qt(domain::brand::ELECTRIC_BLUE));
+    painter.setPen(theme::qt(domain::brand::ELECTRIC_BLUE));
+    painter.drawText(end + READING_OFFSET, reading());
+}
+
+void MeasureTool::cancel() {
+    from_.reset();
+    dragging_ = false;
+}
+
+QString MeasureTool::reading() const {
+    if (!from_) {
+        return {};
+    }
+    const domain::Vector span = to_ - *from_;
+    // Angles count counter-clockwise from the right, as on paper (the page runs y down).
+    const double angle = domain::Angle{std::atan2(-span.dy, span.dx)}.degrees();
+    return QCoreApplication::translate("Tools", "%1 mm · Δx %2 · Δy %3 · %4°")
+        .arg(domain::length(span), 0, 'f', MEASURE_DECIMALS)
+        .arg(span.dx, 0, 'f', MEASURE_DECIMALS)
+        .arg(span.dy, 0, 'f', MEASURE_DECIMALS)
+        .arg(angle, 0, 'f', ANGLE_DECIMALS);
+}
+
+QString MeasureTool::hint() const {
+    return QCoreApplication::translate(
+        "Tools", "Measure: drag between two points; Shift keeps 15° steps.");
+}
+
+Qt::CursorShape MeasureTool::cursor() const {
+    return Qt::CrossCursor;
+}
 
 // ------------------------------------------------------------------ PickPointsTool
 

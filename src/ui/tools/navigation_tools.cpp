@@ -58,6 +58,8 @@ std::unique_ptr<Tool> make_tool(ToolKind kind, ToolHost& host) {
         return std::make_unique<TextTool>(host);
     case ToolKind::Dimension:
         return std::make_unique<DimensionTool>(host);
+    case ToolKind::Measure:
+        return std::make_unique<MeasureTool>(host);
     case ToolKind::Eyedropper:
         return std::make_unique<EyedropperTool>(host);
     case ToolKind::MagicWand:

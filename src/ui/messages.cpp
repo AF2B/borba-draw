@@ -186,6 +186,18 @@ QString describe(application::EditAction action) {
         return QCoreApplication::translate("Messages", "Blend");
     case application::EditAction::Envelope:
         return QCoreApplication::translate("Messages", "Envelope");
+    case application::EditAction::Merge:
+        return QCoreApplication::translate("Messages", "Combine");
+    case application::EditAction::BreakApart:
+        return QCoreApplication::translate("Messages", "Break Apart");
+    case application::EditAction::JoinCurves:
+        return QCoreApplication::translate("Messages", "Join Curves");
+    case application::EditAction::ReduceNodes:
+        return QCoreApplication::translate("Messages", "Reduce Nodes");
+    case application::EditAction::Corners:
+        return QCoreApplication::translate("Messages", "Corners");
+    case application::EditAction::Hatch:
+        return QCoreApplication::translate("Messages", "Engraving Hatch");
     }
     return {};
 }
