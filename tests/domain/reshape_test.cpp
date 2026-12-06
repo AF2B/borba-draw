@@ -1,0 +1,103 @@
+#include <cmath>
+#include <numbers>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "borba/draw/domain/reshape.hpp"
+#include "borba/draw/domain/trace.hpp"
+
+using namespace borba::draw::domain;
+using Catch::Matchers::WithinAbs;
+
+namespace {
+
+SubPath square(Point corner, double side, bool reversed) {
+    const Point a = corner;
+    const Point b{corner.x + side, corner.y};
+    const Point c{corner.x + side, corner.y + side};
+    const Point d{corner.x, corner.y + side};
+    return reversed ? SubPath{a, {LineSegment{d}, LineSegment{c}, LineSegment{b}}, Closure::Closed}
+                    : SubPath{a, {LineSegment{b}, LineSegment{c}, LineSegment{d}}, Closure::Closed};
+}
+
+} // namespace
+
+TEST_CASE("pieces keep their holes and islands stand alone", "[reshape]") {
+    const Path letters{
+        {square({0, 0}, 100, false),
+         square({20, 20}, 60, true),
+         square({40, 40}, 20, false),
+         square({200, 0}, 10, false),
+         SubPath{{0, 200}, {LineSegment{{10, 200}}}, Closure::Open}}};
+    const std::vector<Path> pieces = pieces_of(letters);
+    REQUIRE(pieces.size() == 4);
+    REQUIRE(pieces.front().subpaths.size() == 2);
+    REQUIRE_FALSE(encloses(pieces.front(), {50, 50}));
+    REQUIRE(encloses(pieces.at(1), {50, 50}));
+}
+
+TEST_CASE("open curves join end to end and close", "[reshape]") {
+    const Path broken{
+        {SubPath{{0, 0}, {LineSegment{{10, 0}}}, Closure::Open},
+         SubPath{{10, 10}, {LineSegment{{10.05, 0.02}}}, Closure::Open},
+         SubPath{{10, 10}, {LineSegment{{0, 10}}, LineSegment{{0, 0.03}}}, Closure::Open}}};
+    const Path whole = joined(broken, 0.1);
+    REQUIRE(whole.subpaths.size() == 1);
+    REQUIRE(whole.subpaths.front().closure == Closure::Closed);
+    REQUIRE(encloses(whole, {5, 5}));
+    REQUIRE(joined(broken, 0.001).subpaths.size() >= 2);
+}
+
+TEST_CASE("simplifying keeps the shape with far fewer nodes", "[reshape]") {
+    SubPath circle{{50, 0}, {}, Closure::Closed};
+    constexpr int SIDES = 120;
+    for (int index = 1; index < SIDES; ++index) {
+        const double angle = 2 * std::numbers::pi * index / SIDES;
+        circle.segments.emplace_back(LineSegment{{50 * std::cos(angle), 50 * std::sin(angle)}});
+    }
+    const Path many{{circle}};
+    const Path few = simplified(many, 0.2);
+    REQUIRE(node_count(few) < 15);
+    REQUIRE_THAT(bounds(few)->width(), WithinAbs(100, 1.0));
+    const Path box{{square({0, 0}, 10, false)}};
+    REQUIRE(node_count(simplified(box, 0.1)) <= 5);
+}
+
+TEST_CASE("corners are filleted, chamfered or scalloped", "[reshape]") {
+    const Path box{{square({0, 0}, 100, false)}};
+    const Path round = with_corners(box, 10, CornerStyle::Fillet);
+    REQUIRE(round.subpaths.front().segments.size() >= 7);
+    REQUIRE_FALSE(encloses(round, {1, 1}));
+    REQUIRE(encloses(round, {50, 50}));
+    REQUIRE_THAT(distance_to_outline(round, {2.93, 2.93}), WithinAbs(0, 0.1));
+    const Path cut = with_corners(box, 10, CornerStyle::Chamfer);
+    REQUIRE_FALSE(encloses(cut, {2, 2}));
+    REQUIRE(encloses(cut, {6, 6}));
+    const Path scallop = with_corners(box, 10, CornerStyle::Scallop);
+    REQUIRE_FALSE(encloses(scallop, {6, 6}));
+    REQUIRE(encloses(scallop, {12, 12}));
+}
+
+TEST_CASE("hatching fills the inside and skips holes", "[reshape]") {
+    const Path ring{{square({0, 0}, 100, false), square({40, 40}, 20, true)}};
+    const Path lines = hatch(ring, 10, 0);
+    REQUIRE(lines.subpaths.size() == 12);
+    for (const SubPath& line : lines.subpaths) {
+        REQUIRE(line.closure == Closure::Open);
+        const Point middle = lerp(line.start, end_of(line.segments.front()), 0.5);
+        REQUIRE(encloses(ring, middle));
+    }
+    REQUIRE(hatch(ring, 10, 45).subpaths.size() > 10);
+    REQUIRE(hatch(ring, 0, 0).empty());
+}
+
+TEST_CASE("the content of a picture is found inside its margins", "[reshape]") {
+    Raster raster{10, 8, std::vector<Rgba>(80, Rgba{255, 255, 255, 255})};
+    raster.pixels[(3 * 10) + 4] = Rgba{0, 0, 0, 255};
+    raster.pixels[(5 * 10) + 6] = Rgba{0, 0, 0, 255};
+    const auto content = content_rect(raster, 5);
+    REQUIRE(content.has_value());
+    REQUIRE(*content == PixelRect{4, 3, 3, 3});
+    REQUIRE_FALSE(content_rect(Raster{2, 2, std::vector<Rgba>(4, Rgba{1, 1, 1, 255})}, 5));
+}

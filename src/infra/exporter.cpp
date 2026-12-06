@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "borba/draw/domain/fabrication.hpp"
+#include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/infra/renderer.hpp"
 
 namespace borba::draw::infra {
@@ -29,6 +31,23 @@ double pixels_per_mm(int dpi) {
 
 /// Room around the bleed for crop marks, and their stroke, in millimetres.
 constexpr double MARK_ZONE_MM = 8.0;
+/// Tiled printing: frame line width, corner cross reach and the sheet label, in millimetres
+/// and points.
+constexpr double TILE_LINE_MM = 0.2;
+constexpr double TILE_CROSS_MM = 4.0;
+constexpr double TILE_LABEL_POINTS = 9.0;
+constexpr double TILE_LABEL_INSET = 3.0;
+constexpr auto LABEL_FONT = "Inter";
+constexpr int LETTERS = 26;
+
+/// A row of sheets named like a spreadsheet column: A … Z, AA, AB …
+QString row_name(int row) {
+    QString name;
+    for (int rest = row + 1; rest > 0; rest = (rest - 1) / LETTERS) {
+        name.prepend(QChar{static_cast<char16_t>(u'A' + ((rest - 1) % LETTERS))});
+    }
+    return name;
+}
 constexpr double MARK_WIDTH_MM = 0.1;
 /// A margin or bleed counts twice across a page: once per side.
 constexpr double BOTH_SIDES = 2.0;
@@ -165,6 +184,79 @@ export_pdf(const domain::Document& document, const QString& path, const PrintOpt
         return std::unexpected(FileError::CannotWrite);
     }
     return {};
+}
+
+std::expected<std::size_t, FileError> export_tiled_pdf(
+    const domain::Document& document,
+    const QString& path,
+    const domain::Rect& area,
+    const TileOptions& options) {
+    const domain::Size portrait{
+        options.paper.width - (BOTH_SIDES * options.margin),
+        options.paper.height - (BOTH_SIDES * options.margin)};
+    const domain::Size landscape{portrait.height, portrait.width};
+    const auto upright = domain::tiles(area, portrait, options.overlap);
+    const auto lying = domain::tiles(area, landscape, options.overlap);
+    const bool turn = !lying.empty() && (upright.empty() || lying.size() < upright.size());
+    const std::vector<domain::Rect> sheets = turn ? lying : upright;
+    if (sheets.empty()) {
+        return std::unexpected(FileError::CannotWrite);
+    }
+    const domain::Size printable = turn ? landscape : portrait;
+    const domain::Size paper =
+        turn ? domain::Size{options.paper.height, options.paper.width} : options.paper;
+    QPdfWriter writer{path};
+    writer.setTitle(QString::fromLatin1(EXPORT_TITLE));
+    writer.setCreator(QString::fromLatin1(EXPORT_TITLE));
+    writer.setResolution(PDF_DPI);
+    writer.setPageSize(QPageSize{QSizeF{paper.width, paper.height}, QPageSize::Millimeter});
+    writer.setPageMargins(QMarginsF{}, QPageLayout::Millimeter);
+    QPainter painter;
+    if (!painter.begin(&writer)) {
+        return std::unexpected(FileError::CannotWrite);
+    }
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.scale(pixels_per_mm(PDF_DPI), pixels_per_mm(PDF_DPI));
+    const auto& sheet = document.sheets()[document.active_sheet()];
+    const double step = printable.width - options.overlap;
+    const int columns =
+        std::max(1, static_cast<int>(std::lround((sheets.back().min.x - area.min.x) / step)) + 1);
+    QFont label{QString::fromLatin1(LABEL_FONT)};
+    label.setPointSizeF(TILE_LABEL_POINTS);
+    for (std::size_t index = 0; index < sheets.size(); ++index) {
+        if (index > 0 && !writer.newPage()) {
+            return std::unexpected(FileError::CannotWrite);
+        }
+        const domain::Rect& tile = sheets[index];
+        painter.save();
+        painter.translate(options.margin - tile.min.x, options.margin - tile.min.y);
+        painter.setClipRect(to_qt(tile));
+        paint_sheet(painter, sheet);
+        painter.restore();
+        // The frame of the printable part, crosses at its corners, and the sheet's place.
+        const QRectF frame{options.margin, options.margin, printable.width, printable.height};
+        painter.setPen(QPen{QColor{Qt::black}, TILE_LINE_MM});
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(frame);
+        for (const QPointF corner :
+             {frame.topLeft(), frame.topRight(), frame.bottomLeft(), frame.bottomRight()}) {
+            painter.drawLine(
+                corner - QPointF{TILE_CROSS_MM, 0}, corner + QPointF{TILE_CROSS_MM, 0});
+            painter.drawLine(
+                corner - QPointF{0, TILE_CROSS_MM}, corner + QPointF{0, TILE_CROSS_MM});
+        }
+        const auto row = static_cast<int>(index) / columns;
+        const auto column = static_cast<int>(index) % columns;
+        painter.setFont(label);
+        painter.drawText(
+            QPointF{options.margin + TILE_LABEL_INSET, options.margin + (TILE_LABEL_INSET * 2)},
+            QStringLiteral("%1%2").arg(row_name(row)).arg(column + 1));
+    }
+    painter.end();
+    if (!QFileInfo::exists(path)) {
+        return std::unexpected(FileError::CannotWrite);
+    }
+    return sheets.size();
 }
 
 } // namespace borba::draw::infra

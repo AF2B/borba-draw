@@ -116,6 +116,25 @@ private:
     QListWidget* list_ = nullptr;
 };
 
+/// Every undoable step, oldest first, with the steps that can be redone after them; a click
+/// goes back or forward to that step.
+class HistoryPanel final : public QWidget {
+    Q_OBJECT
+
+public:
+    /// @param controller the document edited, outliving the panel
+    /// @param parent the owning widget
+    explicit HistoryPanel(DocumentController& controller, QWidget* parent = nullptr);
+
+private:
+    void refresh();
+    void go_to(int row);
+
+    DocumentController& controller_;
+    QListWidget* list_ = nullptr;
+    bool refreshing_ = false;
+};
+
 /// The pages of the document as tabs under the canvas.
 class PagesBar final : public QWidget {
     Q_OBJECT

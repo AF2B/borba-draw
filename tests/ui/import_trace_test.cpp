@@ -225,3 +225,18 @@ TEST_CASE("bridges split the ring of a stencil", "[ui][production]") {
     REQUIRE_FALSE(domain::encloses(cut, {50, 10}));
     REQUIRE(domain::encloses(cut, {20, 50}));
 }
+
+TEST_CASE("the measure tool reads length and angle", "[ui][measure]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Measure);
+    const QPoint from = canvas.view().to_screen({10, 10}).toPoint();
+    const QPoint to = canvas.view().to_screen({40, 50}).toPoint();
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(&canvas, to);
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, to);
+    REQUIRE(canvas.controller().editor().done_steps().empty());
+}

@@ -747,6 +747,50 @@ std::optional<domain::LayerId> LayersPanel::current_layer() const {
     return domain::LayerId{item->data(LAYER_ID_ROLE).toULongLong()};
 }
 
+HistoryPanel::HistoryPanel(DocumentController& controller, QWidget* parent)
+    : QWidget(parent)
+    , controller_(controller)
+    , list_(new QListWidget{this}) {
+    auto* layout = new QVBoxLayout{this};
+    layout->setContentsMargins({});
+    layout->addWidget(list_);
+    connect(list_, &QListWidget::currentRowChanged, this, &HistoryPanel::go_to);
+    connect(&controller_, &DocumentController::changed, this, &HistoryPanel::refresh);
+    refresh();
+}
+
+void HistoryPanel::refresh() {
+    refreshing_ = true;
+    list_->clear();
+    const auto& editor = controller_.editor();
+    list_->addItem(tr("Start"));
+    for (const application::EditAction action : editor.done_steps()) {
+        list_->addItem(messages::describe(action));
+    }
+    const int current = list_->count() - 1;
+    for (const application::EditAction action : editor.undone_steps()) {
+        auto* item = new QListWidgetItem{messages::describe(action), list_};
+        item->setForeground(theme::qt(domain::brand::GREY));
+    }
+    list_->setCurrentRow(current);
+    refreshing_ = false;
+}
+
+void HistoryPanel::go_to(int row) {
+    if (refreshing_ || row < 0) {
+        return;
+    }
+    auto& editor = controller_.editor();
+    int current = static_cast<int>(editor.done_steps().size());
+    while (current > row && editor.undo()) {
+        --current;
+    }
+    while (current < row && editor.redo()) {
+        ++current;
+    }
+    controller_.touch();
+}
+
 StylesPanel::StylesPanel(DocumentController& controller, QWidget* parent)
     : QWidget(parent)
     , controller_(controller)

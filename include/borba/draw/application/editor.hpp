@@ -37,6 +37,13 @@ enum class EditFailure : std::uint8_t {
     NoHoles,
 };
 
+/// What makes two shapes the same for `select_same`.
+enum class SameAs : std::uint8_t {
+    Fill,    ///< The same fill.
+    Outline, ///< The same outline colour and width.
+    Kind,    ///< The same kind of object (rectangle, path, text, image…).
+};
+
 /// Whether the shape new shapes are placed over stays in the drawing.
 enum class AnchorFate : std::uint8_t {
     Keep,
@@ -92,6 +99,16 @@ public:
 
     [[nodiscard]] std::optional<EditAction> next_redo() const {
         return history_.next_redo();
+    }
+
+    /// The steps that can be undone, oldest first.
+    [[nodiscard]] std::vector<EditAction> done_steps() const {
+        return history_.done();
+    }
+
+    /// The steps that can be redone, the next one first.
+    [[nodiscard]] std::vector<EditAction> undone_steps() const {
+        return history_.undone();
     }
 
     /// @return the action undone, if any
@@ -229,6 +246,27 @@ public:
     /// @param action what the step is called
     EditResult<> reshape_selection(
         const std::function<domain::Path(const domain::Path&)>& reshape, EditAction action);
+
+    /// Joins the outlines of the selection into the backmost shape (combine): holes cut where
+    /// outlines overlap with opposite directions; the other shapes go away.
+    EditResult<> merge_selection();
+
+    /// Splits each selected outline into pieces: every outer loop with its holes (break apart).
+    EditResult<> break_apart_selection();
+
+    /// Merges the selection and joins open curves whose ends lie within `tolerance`, closing
+    /// those whose ends meet.
+    /// @param tolerance largest gap bridged, in millimetres
+    EditResult<> join_curves(double tolerance);
+
+    /// Selects every shape of the active page that matches the selected one.
+    /// @param match what must be the same
+    EditResult<> select_same(SameAs match);
+
+    /// Adds engraving lines inside each selected outline, as a line shape above it.
+    /// @param spacing distance between lines, in millimetres
+    /// @param angle_degrees direction of the lines
+    EditResult<> hatch_selection(double spacing, double angle_degrees);
 
     /// Shapes stepping from the backmost selected shape to the frontmost one, their colours
     /// mixed along the way, grouped between the two.

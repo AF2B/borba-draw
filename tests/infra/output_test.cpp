@@ -138,3 +138,16 @@ TEST_CASE("texts can be aligned and set along a path", "[text]") {
     REQUIRE(infra::text_path(text).boundingRect().center().y() < 51.0);
     REQUIRE(infra::dimension_label({{0, 0}, {30, 40}, 5}) == QStringLiteral("50.0 mm"));
 }
+
+TEST_CASE("life-size printing writes one PDF page per sheet", "[pdf]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(400, 300), "L");
+    const QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("tiles.pdf"));
+    const auto written = infra::export_tiled_pdf(
+        document, path, {{0, 0}, {400, 300}}, infra::TileOptions{{210, 297}, 8, 10});
+    REQUIRE(written.has_value());
+    REQUIRE(*written == 4);
+    QFile file{path};
+    REQUIRE(file.open(QIODevice::ReadOnly));
+    REQUIRE(file.size() > 0);
+}

@@ -187,3 +187,13 @@ TEST_CASE("blends step evenly between two shapes", "[warp]") {
     REQUIRE_THAT(middle->width(), WithinAbs(30, 0.5));
     REQUIRE_THAT(middle->min.x, WithinAbs(50, 0.5));
 }
+
+TEST_CASE("life-size tiles cover the area with overlap", "[fabrication]") {
+    const std::vector<Rect> sheets = tiles({{0, 0}, {500, 300}}, {190, 280}, 10);
+    REQUIRE(sheets.size() == 3 * 2);
+    REQUIRE_THAT(sheets.at(1).min.x, WithinAbs(180, 1e-9));
+    REQUIRE(sheets.back().max.x >= 500);
+    REQUIRE(sheets.back().max.y >= 300);
+    REQUIRE(tiles({{0, 0}, {10, 10}}, {190, 280}, 10).size() == 1);
+    REQUIRE(tiles({{0, 0}, {10, 10}}, {10, 10}, 20).empty());
+}

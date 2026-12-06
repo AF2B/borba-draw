@@ -256,6 +256,28 @@ private:
     std::optional<domain::Point> cursor_;
 };
 
+/// Measures between two points while dragging: length, horizontal and vertical distances and
+/// angle, shown by the mouse and in the status bar. Shift keeps the angle to 15° steps.
+class MeasureTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    void paint(QPainter& painter) const override;
+    void cancel() override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+
+private:
+    [[nodiscard]] QString reading() const;
+
+    std::optional<domain::Point> from_;
+    domain::Point to_;
+    bool dragging_ = false;
+};
+
 /// Picks a few points with clicks (for real-size and perspective commands), then hands
 /// them over and gives the mouse back to the pick tool; Escape cancels.
 class PickPointsTool final : public Tool {

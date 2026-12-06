@@ -309,6 +309,10 @@ int otsu_threshold(const Raster& raster) {
     return best;
 }
 
+Rgba dominant_border_colour(const Raster& raster) {
+    return border_colour(raster);
+}
+
 Bitmap tone_mask(const Raster& raster, int threshold, InkTone tone) {
     Bitmap mask = Bitmap::blank(raster.width, raster.height);
     for (int y = 0; y < raster.height; ++y) {

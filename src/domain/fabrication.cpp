@@ -430,6 +430,27 @@ NestResult nest(std::span<const Size> boxes, Size sheet, double gap, bool may_tu
     return result;
 }
 
+std::vector<Rect> tiles(const Rect& area, Size printable, double overlap) {
+    std::vector<Rect> result;
+    const double step_x = printable.width - overlap;
+    const double step_y = printable.height - overlap;
+    if (step_x <= 0.0 || step_y <= 0.0 || area.width() < 0.0 || area.height() < 0.0) {
+        return result;
+    }
+    const auto count = [](double length, double size, double step) {
+        return std::max(1, static_cast<int>(std::ceil(std::max(length - size, 0.0) / step)) + 1);
+    };
+    const int columns = count(area.width(), printable.width, step_x);
+    const int rows = count(area.height(), printable.height, step_y);
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const Point corner{area.min.x + (column * step_x), area.min.y + (row * step_y)};
+            result.push_back({corner, corner + Vector{printable.width, printable.height}});
+        }
+    }
+    return result;
+}
+
 std::vector<Rect> bridge_bars(const Path& outline, double width) {
     std::vector<Rect> bars;
     const std::vector<Polyline> flat = flatten(outline);

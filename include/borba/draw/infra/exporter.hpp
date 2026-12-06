@@ -87,4 +87,25 @@ struct PrintOptions {
 std::expected<void, FileError>
 export_pdf(const domain::Document& document, const QString& path, const PrintOptions& options = {});
 
+/// How a drawing is printed at its real size on several sheets of paper.
+struct TileOptions {
+    domain::Size paper;   ///< The sheet of paper, portrait.
+    double margin = 0.0;  ///< Edge the printer cannot reach, on every side.
+    double overlap = 0.0; ///< How much neighbouring sheets share, for gluing.
+};
+
+/// The active page's drawing within `area`, at 1:1, cut into sheets of paper (see
+/// `domain::tiles`): each sheet carries a frame, corner crosses to align the next one and its
+/// place as a letter (row) and a number (column). Sheets turn landscape when that takes fewer.
+/// @param document the document printed
+/// @param path the PDF written
+/// @param area what is printed, in page millimetres
+/// @param options paper, margin and overlap
+/// @return the number of sheets written
+std::expected<std::size_t, FileError> export_tiled_pdf(
+    const domain::Document& document,
+    const QString& path,
+    const domain::Rect& area,
+    const TileOptions& options);
+
 } // namespace borba::draw::infra

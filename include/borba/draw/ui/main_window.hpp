@@ -86,6 +86,12 @@ private:
     void export_dxf();
     void export_gcode();
     void build_production_menu();
+    void add_path_extras(QMenu* object);
+    void add_select_same(QMenu* edit);
+    void round_corners();
+    void hatch_selection();
+    void trim_image_margins();
+    void print_life_size();
     void set_real_size();
     void correct_perspective();
     void production_sheet();

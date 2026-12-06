@@ -127,6 +127,7 @@ void MainWindow::add_file_extras(QMenu* file) {
         tr("Selection Only…"), this, &MainWindow::export_selection);
     more->addAction(tr("Each Layer as SVG…"), this, &MainWindow::export_layers);
     file->addAction(tr("&Print PDF…"), QKeySequence::Print, this, &MainWindow::print_pdf);
+    file->addAction(tr("Print &Life-Size on Sheets…"), this, &MainWindow::print_life_size);
 }
 
 void MainWindow::add_object_extras(QMenu* object) {

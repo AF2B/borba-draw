@@ -91,6 +91,7 @@ constexpr std::array TOOL_ENTRIES{
     ToolEntry{ToolKind::Pencil, QT_TRANSLATE_NOOP("MainWindow", "Freehand"), {"P", "F5"}},
     ToolEntry{ToolKind::Text, QT_TRANSLATE_NOOP("MainWindow", "Text"), {"T", "F8"}},
     ToolEntry{ToolKind::Dimension, QT_TRANSLATE_NOOP("MainWindow", "Dimension"), {"D", nullptr}},
+    ToolEntry{ToolKind::Measure, QT_TRANSLATE_NOOP("MainWindow", "Measure"), {"M", nullptr}},
     ToolEntry{ToolKind::Eyedropper, QT_TRANSLATE_NOOP("MainWindow", "Eyedropper"), {"I", nullptr}},
     ToolEntry{ToolKind::MagicWand, QT_TRANSLATE_NOOP("MainWindow", "Magic Wand"), {"W", nullptr}},
     ToolEntry{ToolKind::Knife, QT_TRANSLATE_NOOP("MainWindow", "Knife"), {"K", nullptr}},
@@ -328,6 +329,7 @@ void MainWindow::build_edit_menu() {
         controller_.editor().select_all();
         controller_.touch();
     });
+    add_select_same(edit);
 }
 
 void MainWindow::build_object_menu() {
@@ -401,6 +403,7 @@ void MainWindow::build_object_menu() {
         rotate_quarter(-QUARTER_TURN_DEGREES);
     });
     add_object_extras(object);
+    add_path_extras(object);
 }
 
 void MainWindow::build_view_menu() {
@@ -528,11 +531,17 @@ void MainWindow::build_docks() {
     styles->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
     styles->setWidget(new StylesPanel{controller_, styles});
     addDockWidget(Qt::RightDockWidgetArea, styles);
+    auto* history = new QDockWidget{tr("HISTORY"), this};
+    history->setObjectName(QStringLiteral("history"));
+    history->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
+    history->setWidget(new HistoryPanel{controller_, history});
+    addDockWidget(Qt::RightDockWidgetArea, history);
     tabifyDockWidget(layers, styles);
+    tabifyDockWidget(styles, history);
     layers->raise();
     resizeDocks({properties, layers}, {PROPERTIES_DOCK_SHARE, LAYERS_DOCK_SHARE}, Qt::Vertical);
     QMenu* panels = view_menu_->addMenu(tr("&Panels"));
-    for (const QDockWidget* dock : {properties, layers, styles}) {
+    for (const QDockWidget* dock : {properties, layers, styles, history}) {
         panels->addAction(dock->toggleViewAction());
     }
 }
