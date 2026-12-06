@@ -131,6 +131,15 @@ struct NestResult {
 /// @param may_turn whether parts may be turned a quarter turn
 NestResult nest(std::span<const Size> boxes, Size sheet, double gap, bool may_turn);
 
+// --- Life-size printing ---------------------------------------------------------------
+
+/// The pieces of paper a large drawing is printed on at its real size: rectangles of
+/// `printable` size, overlapping by `overlap`, row by row from the top-left, covering `area`.
+/// @param area what is printed, in page millimetres
+/// @param printable the printable part of one sheet of paper
+/// @param overlap how much neighbouring sheets share, for gluing
+std::vector<Rect> tiles(const Rect& area, Size printable, double overlap);
+
 // --- Bridges and clean-up ----------------------------------------------------------------
 
 /// Bars that keep the islands of a stencil attached: one vertical bar of `width` across each

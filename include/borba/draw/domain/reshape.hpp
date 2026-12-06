@@ -1,0 +1,58 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "borba/draw/domain/path.hpp"
+#include "borba/draw/domain/raster.hpp"
+
+/// Everyday path surgery: splitting and joining outlines, fewer nodes, shaped corners and
+/// engraving hatches.
+namespace borba::draw::domain {
+
+/// The pieces of an outline: each outer loop with the holes directly inside it (an island
+/// inside a hole is a piece of its own). Open sub-paths are pieces of their own.
+/// @param path the outline
+std::vector<Path> pieces_of(const Path& path);
+
+/// Open sub-paths joined end to end where their ends lie within `tolerance` (reversing them
+/// when needed); a sub-path whose two ends meet is closed.
+/// @param path the outline
+/// @param tolerance largest gap bridged
+Path joined(const Path& path, double tolerance);
+
+/// The outline redrawn with as few nodes as fit within `tolerance`; nodes where the outline
+/// turns sharply stay corners.
+/// @param path the outline
+/// @param tolerance how far the result may stray
+Path simplified(const Path& path, double tolerance);
+
+/// How a corner between two straight sides is reshaped.
+enum class CornerStyle : std::uint8_t {
+    Fillet,  ///< Rounded with an arc tangent to both sides.
+    Chamfer, ///< Cut off with a straight bevel.
+    Scallop, ///< Cut with an arc bowing inwards.
+};
+
+/// Every corner between two straight sides reshaped; corners touching curves stay as they
+/// are, and sides too short for the radius take what room they have.
+/// @param path the outline
+/// @param radius fillet radius, or the length cut back from the corner along each side
+/// @param style fillet, chamfer or scallop
+Path with_corners(const Path& path, double radius, CornerStyle style);
+
+/// Parallel lines `spacing` apart, at `angle_degrees`, filling the inside of a closed outline
+/// (non-zero rule): the passes of a laser engraving.
+/// @param outline the filled outline
+/// @param spacing distance between lines
+/// @param angle_degrees direction of the lines, counter-clockwise from horizontal
+Path hatch(const Path& outline, double spacing, double angle_degrees);
+
+/// The part of a picture that is not margin: transparent pixels and the border colour within
+/// `tolerance_percent` count as margin. Nothing when everything is margin.
+/// @param raster the picture
+/// @param tolerance_percent how far a margin pixel may stray from the border colour
+std::optional<PixelRect> content_rect(const Raster& raster, int tolerance_percent);
+
+} // namespace borba::draw::domain
