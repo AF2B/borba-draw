@@ -18,6 +18,11 @@ namespace {
 /// Texts are laid out at this pixel size, then scaled to their size in millimetres, so that
 /// hinting never rounds the outlines of small texts.
 constexpr int REFERENCE_PIXEL_SIZE = 100;
+/// Variable fonts (Inter is one) only change their outlines through the weight axis; the
+/// plain font weight is not enough when text is turned into paths.
+constexpr QFont::Tag WEIGHT_AXIS{"wght"};
+constexpr float REGULAR_WEIGHT = 400.0F;
+constexpr float BOLD_WEIGHT = 700.0F;
 /// Dash patterns, in multiples of the stroke width.
 constexpr qreal DASH_LENGTH = 4.0;
 constexpr qreal DOT_LENGTH = 1.0;
@@ -31,9 +36,11 @@ QFont reference_font(const domain::Font& font, const domain::TextLayout& layout)
     switch (font.weight) {
     case domain::FontWeight::Regular:
         qt_font.setWeight(QFont::Normal);
+        qt_font.setVariableAxis(WEIGHT_AXIS, REGULAR_WEIGHT);
         break;
     case domain::FontWeight::Bold:
         qt_font.setWeight(QFont::Bold);
+        qt_font.setVariableAxis(WEIGHT_AXIS, BOLD_WEIGHT);
         break;
     }
     switch (font.slant) {
