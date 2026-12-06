@@ -98,6 +98,10 @@ TEST_CASE("the magic wand outlines the area clicked in an image", "[ui][trace]")
     const auto traced = domain::bounds(outline);
     REQUIRE(traced->width() < box->width() * 0.6);
     REQUIRE(traced->width() > box->width() * 0.4);
+    // The outline now covers that area; the wand still reaches the image beneath it.
+    QTest::mouseClick(
+        &canvas, Qt::LeftButton, Qt::NoModifier, canvas.view().to_screen(box->center()).toPoint());
+    REQUIRE(shape_count(canvas) == 3);
 }
 
 TEST_CASE("imported files are placed where the user clicks", "[ui][import]") {

@@ -630,13 +630,16 @@ gradient_of(const QString& id, const Index& index, const std::optional<domain::R
         start = {value(attribute::CX, HALF), value(attribute::CY, HALF)};
         end = {start.x + value(attribute::R, HALF), start.y};
     }
-    // Gradients in user space are turned into fractions of the shape's own bounds.
-    if (at.value(QString{attribute_more::GRADIENT_UNITS}) == USER_SPACE && bounds &&
-        bounds->width() > 0.0 && bounds->height() > 0.0) {
-        const domain::Transform placed = transform_of(
-            Properties{
-                {QString{attribute::TRANSFORM},
-                 at.value(QString{attribute_more::GRADIENT_TRANSFORM})}});
+    const domain::Transform placed = transform_of(
+        Properties{
+            {QString{attribute::TRANSFORM},
+             at.value(QString{attribute_more::GRADIENT_TRANSFORM})}});
+    // Gradients in user space are turned into fractions of the shape's own bounds; the others
+    // are fractions already, moved by their own transform.
+    if (at.value(QString{attribute_more::GRADIENT_UNITS}) != USER_SPACE) {
+        start = placed.apply(start);
+        end = placed.apply(end);
+    } else if (bounds && bounds->width() > 0.0 && bounds->height() > 0.0) {
         const auto fraction = [&](domain::Point point) {
             const domain::Point moved = placed.apply(point);
             return domain::Point{
@@ -856,8 +859,7 @@ std::optional<Shape> shape_of(const Node& node, const Inherited& inherited, Walk
     if (node.name == element_more::USE) {
         shape = used_shape(node, properties, state, walk);
     } else if (is_container(node.name)) {
-        shape =
-            group_of(shapes_of_children(node, state, walk), properties, transform_of(properties));
+        shape = group_of(shapes_of_children(node, state, walk), properties, {});
     } else if (is_shape(node.name)) {
         std::optional<domain::Geometry> geometry = geometry_of(node.name, properties, state, node);
         if (!geometry) {
@@ -880,12 +882,17 @@ std::optional<Shape> shape_of(const Node& node, const Inherited& inherited, Walk
             gradient && plain.style.stroke) {
             plain.style.stroke->color = gradient->stops.front().color;
         }
-        shape = domain::transformed(std::move(plain), transform_of(properties));
+        shape = std::move(plain);
     }
     if (!shape) {
         return std::nullopt;
     }
-    return clipped(std::move(*shape), properties, state, walk);
+    if (node.name == element_more::USE) {
+        return clipped(std::move(*shape), properties, state, walk);
+    }
+    // The clip path lives in the element's own user space: clip first, then place both.
+    return domain::transformed(
+        clipped(std::move(*shape), properties, state, walk), transform_of(properties));
 }
 
 std::vector<Shape> shapes_of_children(const Node& node, const Inherited& inherited, Walk walk) {

@@ -429,11 +429,12 @@ vectorize(const Raster& raster, const TraceSettings& settings, const std::stop_t
         return std::nullopt;
     }
     // Back to the pixels of the original picture.
-    const double factor = static_cast<double>(raster.width) / static_cast<double>(work.width);
-    const Transform to_original = Transform::scaling({factor, factor}, {});
+    const double across = static_cast<double>(raster.width) / static_cast<double>(work.width);
+    const double down = static_cast<double>(raster.height) / static_cast<double>(work.height);
+    const Transform to_original = Transform::scaling({across, down}, {});
     for (TracedPiece& piece : result->pieces) {
         piece.path = transformed(piece.path, to_original);
-        piece.stroke_width *= factor;
+        piece.stroke_width *= std::sqrt(across * down);
         result->nodes += node_count(piece.path);
     }
     return result;

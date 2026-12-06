@@ -27,6 +27,10 @@ constexpr auto PNG_FORMAT = "png";
 constexpr auto JPEG_FORMAT = "jpg";
 constexpr int MIN_QUALITY = 1;
 constexpr int MAX_QUALITY = 100;
+/// Edited JPEG photos are stored again at this quality.
+constexpr int EDITED_JPEG_QUALITY = 92;
+/// The first bytes of every JPEG file.
+constexpr std::array<std::uint8_t, 3> JPEG_SIGNATURE{0xFF, 0xD8, 0xFF};
 /// Formats Qt can read but that are not pictures a user imports.
 constexpr std::array NOT_IMPORTED{"svg", "svgz", "pdf", "ico", "icns", "cur", "xbm", "xpm"};
 
@@ -150,6 +154,17 @@ encoded(const QImage& image, ImageEncoding encoding, int quality) {
 
 std::shared_ptr<const domain::ImageData> encoded(const domain::Raster& raster) {
     return encoded(image_of(raster), ImageEncoding::Png, MAX_QUALITY);
+}
+
+std::shared_ptr<const domain::ImageData> encoded_like(
+    const domain::Raster& raster, const std::shared_ptr<const domain::ImageData>& original) {
+    const bool jpeg =
+        original && original->encoded.size() >= JPEG_SIGNATURE.size() &&
+        std::equal(JPEG_SIGNATURE.begin(), JPEG_SIGNATURE.end(), original->encoded.begin());
+    const bool opaque = std::ranges::all_of(
+        raster.pixels, [](domain::Rgba pixel) { return pixel.alpha == domain::CHANNEL_LIMIT; });
+    return jpeg && opaque ? encoded(image_of(raster), ImageEncoding::Jpeg, EDITED_JPEG_QUALITY)
+                          : encoded(raster);
 }
 
 std::shared_ptr<const domain::ImageData> recompressed(

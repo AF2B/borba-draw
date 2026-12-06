@@ -191,7 +191,8 @@ void MainWindow::edit_selected_images(
             continue;
         }
         controller_.apply(controller_.editor().set_image(
-            shape.id, domain::ImageGeometry{image.bounds, infra::encoded(*changed)}));
+            shape.id,
+            domain::ImageGeometry{image.bounds, infra::encoded_like(*changed, image.data)}));
     }
 }
 

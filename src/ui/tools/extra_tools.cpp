@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QLineF>
 #include <cmath>
+#include <ranges>
 
 #include "borba/draw/domain/trace.hpp"
 #include "borba/draw/infra/images.hpp"
@@ -146,6 +147,35 @@ constexpr std::size_t WAND_SPECKLE = 16;
 constexpr int WAND_TOLERANCE_STEP = 5;
 constexpr int WAND_MIN_TOLERANCE = 1;
 
+/// The topmost selectable image whose pixels lie under a point, looking through the shapes
+/// above it (an outline traced earlier covers the same area).
+std::optional<domain::Shape> image_under(const domain::Document& document, domain::Point point) {
+    for (const domain::Layer& layer : std::views::reverse(document.layers())) {
+        if (layer.visibility != domain::Visibility::Visible ||
+            layer.lock != domain::Lock::Unlocked) {
+            continue;
+        }
+        for (const domain::Shape& shape : std::views::reverse(layer.shapes)) {
+            const auto* image = std::get_if<domain::ImageGeometry>(&shape.geometry);
+            if (image == nullptr || !image->data ||
+                shape.visibility != domain::Visibility::Visible ||
+                shape.lock != domain::Lock::Unlocked) {
+                continue;
+            }
+            const auto to_pixels = infra::pixels_to_parent(shape, *image).inverted();
+            if (!to_pixels) {
+                continue;
+            }
+            const domain::Point pixel = to_pixels->apply(point);
+            if (pixel.x >= 0.0 && pixel.y >= 0.0 && pixel.x < image->data->width &&
+                pixel.y < image->data->height) {
+                return shape;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 void MagicWandTool::press(const PointerEvent& event) {
@@ -153,22 +183,20 @@ void MagicWandTool::press(const PointerEvent& event) {
         return;
     }
     auto& controller = host().controller();
-    const auto hit = controller.document().shape_at(event.document, host().pick_tolerance());
-    const auto found = hit ? controller.document().find(*hit) : std::nullopt;
-    const auto* image =
-        found ? std::get_if<domain::ImageGeometry>(&found->get().geometry) : nullptr;
-    if (!found || image == nullptr || !image->data) {
+    const auto picked = image_under(controller.document(), event.document);
+    if (!picked) {
         controller.inform(QCoreApplication::translate("Tools", "Click inside an image."));
         return;
     }
-    const domain::Shape shape = found->get();
-    const domain::Transform to_parent = infra::pixels_to_parent(shape, *image);
+    const domain::Shape& shape = *picked;
+    const auto& image = std::get<domain::ImageGeometry>(shape.geometry);
+    const domain::Transform to_parent = infra::pixels_to_parent(shape, image);
     const auto to_pixels = to_parent.inverted();
     if (!to_pixels) {
         return;
     }
     const domain::Point pixel = to_pixels->apply(event.document);
-    const domain::Raster raster = infra::raster_of(image->data);
+    const domain::Raster raster = infra::raster_of(image.data);
     const domain::Bitmap region = domain::despeckled(
         domain::majority_smoothed(
             domain::region_at(

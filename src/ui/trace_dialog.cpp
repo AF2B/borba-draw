@@ -267,7 +267,6 @@ void TraceDialog::build_controls(QFormLayout* form) {
     smoothing_ = slider(this, 0, PERCENT);
     corners_ = slider(this, MIN_CORNER_DEGREES, MAX_CORNER_DEGREES);
     accuracy_ = slider(this, MIN_ACCURACY_STEPS, MAX_ACCURACY_STEPS);
-    accuracy_->setInvertedAppearance(true);
     detail_ = new QComboBox{this};
     for (const int side : DETAIL_SIDES) {
         detail_->addItem(

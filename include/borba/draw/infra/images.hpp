@@ -55,6 +55,13 @@ enum class ImageEncoding : std::uint8_t {
 std::shared_ptr<const domain::ImageData>
 encoded(const QImage& image, ImageEncoding encoding, int quality);
 
+/// Edited pixels encoded the way the original image was: JPEG photos stay JPEG (at high
+/// quality) unless the edit made some pixels transparent; everything else is PNG.
+/// @param raster the edited pixels
+/// @param original the image they come from
+std::shared_ptr<const domain::ImageData> encoded_like(
+    const domain::Raster& raster, const std::shared_ptr<const domain::ImageData>& original);
+
 /// Pixels encoded losslessly (PNG) for the document.
 /// @param raster the pixels
 std::shared_ptr<const domain::ImageData> encoded(const domain::Raster& raster);
