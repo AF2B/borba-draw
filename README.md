@@ -45,6 +45,15 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   clipart (flat colours stacked without gaps), line art, sketches and signatures (centrelines) and
   photos. Automatic threshold, noise and speck removal, smoothing, corner sharpness and node count are
   all adjustable. The **magic wand** (`W`) outlines the area of an image you click.
+- **Production** (for metal, wood and acrylic workshops): a production sheet with cut length,
+  area, pierces, weight by material and thickness and an estimated cost; G-code for plasma, laser
+  and CNC tables with kerf compensation, lead-ins, holes cut before the part around them and
+  circular curves as G2/G3 arcs; nesting of parts on a sheet; bridges for stencils; a clean-up that
+  turns flat curves into lines and merges straight runs; and a generator of stars, gears, spirals,
+  grilles, spear points and S scrolls.
+- **Measuring photos**: give a photographed piece its real size by clicking two points of something
+  you know the length of, and straighten a photo taken at an angle by clicking four corners.
+- **Effects**: blends between two shapes and envelopes with eight handles.
 - **Bitmaps**: remove the background, crop to a shape, brightness and contrast, greyscale, black and
   white, negative, resample and compress (PNG or JPEG), and the size and resolution of each image.
 - **Precision**: millimetre rulers, guides dragged out of the rulers, an adjustable grid, and snapping
