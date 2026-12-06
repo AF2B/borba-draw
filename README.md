@@ -32,7 +32,21 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
 - **Shaping**: weld (union), trim (back minus front), intersect, outline to object and contours.
 - **Pages and styles**: several pages per document, saved styles, an eyedropper that copies paint,
   and the colours of the drawing next to the brand palette.
-- **Images**: import PNG, JPEG, WebP, BMP or GIF at their physical size and trace them into vectors.
+- **Importing**: `File ▸ Import` (`Ctrl+I`) takes several pictures and drawings at once and places
+  each one where you click, as in CorelDRAW; drop files or pictures from a browser onto the window,
+  or paste a picture copied anywhere. Pictures come in at their physical size (PNG, JPEG, WebP, BMP,
+  GIF, TIFF and every other format the Qt image plugins read). SVG import follows CSS classes,
+  `use`/`symbol`, gradients, clip paths (as PowerClip) and multi-line `tspan` text; DXF import reads
+  lines, polylines with arcs (bulges), circles, arcs, ellipses, splines, blocks and solid hatches.
+- **Tracing** (`Bitmaps ▸ Trace Bitmap`, `Ctrl+Shift+T`): turns a picture into clean Bézier
+  outlines — straight where the edge is straight, sharp where it turns — with a live preview that
+  updates as you adjust, in the background. Presets for a *cutting outline* (a photographed piece of
+  metal or wood: the backdrop is found from the border, holes through the piece are kept), logos and
+  clipart (flat colours stacked without gaps), line art, sketches and signatures (centrelines) and
+  photos. Automatic threshold, noise and speck removal, smoothing, corner sharpness and node count are
+  all adjustable. The **magic wand** (`W`) outlines the area of an image you click.
+- **Bitmaps**: remove the background, crop to a shape, brightness and contrast, greyscale, black and
+  white, negative, resample and compress (PNG or JPEG), and the size and resolution of each image.
 - **Precision**: millimetre rulers, guides dragged out of the rulers, an adjustable grid, and snapping
   to grid, guides, page and object edges and centres. Shift constrains angles to 15° steps.
 - **Colour**: the BORBA palette on the right edge (left click fills, right click outlines; the crossed
@@ -40,7 +54,7 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   and dot ends, outline width and object opacity.
 - **Layers**: add, delete, rename, hide, lock, reorder, and move the selection between layers.
 - **Files**: the native `.bdraw` format (versioned, readable JSON, saved atomically, version 1 files
-  still open), SVG and DXF import (also by drag and drop), export to SVG, PNG (any DPI, paper or
+  still open), export to SVG, PNG (any DPI, paper or
   transparent), PDF and DXF, print PDFs with bleed, crop marks and CMYK, export of the selection alone
   or of each layer, and a recovery copy every two minutes that is offered back after a crash.
 - **Comfort**: a command palette (`Ctrl+K`) over every menu command, dark and light themes.
@@ -87,6 +101,7 @@ first run. `BorbaDraw-windows-x64.zip` is the same program without installing an
 | Text | `T` / `F8` | Click and type on the canvas; Ctrl+Enter or a click outside finishes |
 | Dimension | `D` | Drag between two points to measure them |
 | Eyedropper | `I` | Click an object to copy its paint to the selection |
+| Magic wand | `W` | Click an area of an image to outline it; `[` and `]` change the tolerance |
 | Knife | `K` | Drag a line across shapes to cut them in two |
 | Eraser | `X` | Drag over shapes to rub out what the pen covers |
 | Pan | `H` | Drag the view; the middle button and Space pan with any tool |
