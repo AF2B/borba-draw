@@ -35,6 +35,9 @@ enum class EditFailure : std::uint8_t {
     NothingToCut,
     NotAnImage,
     NoHoles,
+    NotEditingSymbol,   ///< The page shown is not a symbol being edited.
+    SymbolInsideItself, ///< A symbol cannot hold an instance of itself.
+    NotASymbol,         ///< Nothing selected is an instance of a symbol.
 };
 
 /// What makes two shapes the same for `select_same`.
@@ -396,6 +399,36 @@ public:
 
     /// @param page the new page size
     EditResult<> set_page(domain::PageSize page);
+
+    /// Turns the selection into a new symbol and puts an instance of it in its place.
+    /// @param name the symbol's name
+    EditResult<domain::SymbolId> make_symbol(std::string name);
+
+    /// Places an instance of a symbol on the active layer, centred on a point, and selects it.
+    /// @param id the symbol placed
+    /// @param centre where the middle of the instance goes
+    EditResult<> place_symbol(domain::SymbolId id, domain::Point centre);
+
+    /// Opens a page holding the symbol's shapes, where they are edited with every tool.
+    /// @param id the symbol edited
+    /// @param page_name name of the page
+    /// @param layer_name name of its layer
+    EditResult<> edit_symbol(domain::SymbolId id, std::string page_name, std::string layer_name);
+
+    /// Saves what the symbol page holds as the symbol, refreshes every instance and closes the
+    /// page.
+    EditResult<> finish_symbol_edit();
+
+    /// @param id the symbol renamed
+    /// @param name its new name
+    EditResult<> rename_symbol(domain::SymbolId id, std::string name);
+
+    /// Forgets a symbol; its instances stay as plain groups.
+    /// @param id the symbol removed
+    EditResult<> remove_symbol(domain::SymbolId id);
+
+    /// Turns the selected instances into plain groups that no longer follow their symbol.
+    EditResult<> break_symbol_links();
 
 private:
     using Change = std::function<EditResult<>(domain::Document&)>;

@@ -154,7 +154,7 @@ TEST_CASE("a PowerClip is as big as its container", "[powerclip]") {
     Shape inside = rectangle({0, 0}, {100, 100});
     Shape frame = rectangle({10, 10}, {20, 20});
     Shape clip;
-    clip.geometry = GroupGeometry{{frame, inside}, ClipMode::FirstChildClips};
+    clip.geometry = GroupGeometry{{frame, inside}, ClipMode::FirstChildClips, std::nullopt};
     REQUIRE(bounds(clip)->max == Point{20, 20});
     REQUIRE_FALSE(hits(clip, {50, 50}, 0.1));
 }

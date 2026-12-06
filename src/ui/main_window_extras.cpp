@@ -23,6 +23,7 @@
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/messages.hpp"
 #include "borba/draw/ui/panels.hpp"
+#include "borba/draw/ui/symbols_panel.hpp"
 #include "borba/draw/ui/trace_dialog.hpp"
 
 #include "file_paths.hpp"
@@ -97,7 +98,7 @@ traced_shapes(const TraceChoice& choice, const domain::Transform& pixels_to_page
         return pieces;
     }
     domain::Shape group;
-    group.geometry = domain::GroupGeometry{std::move(pieces), domain::ClipMode::None};
+    group.geometry = domain::GroupGeometry{std::move(pieces), domain::ClipMode::None, std::nullopt};
     group.style.stroke.reset();
     return {std::move(group)};
 }
@@ -141,6 +142,15 @@ void MainWindow::add_object_extras(QMenu* object) {
     selection_actions_ << clip->addAction(tr("Extract Contents"), this, [this, &editor] {
         controller_.apply(editor.ungroup_selection());
     });
+    QMenu* symbol = object->addMenu(tr("S&ymbol"));
+    selection_actions_ << symbol->addAction(
+        tr("Convert to &Symbol"), QKeySequence{tr("Ctrl+F3")}, this, [this] {
+            symbols_->make_symbol();
+        });
+    selection_actions_ << symbol->addAction(tr("&Break Link to Symbol"), this, [this, &editor] {
+        controller_.apply(editor.break_symbol_links());
+    });
+    symbol->addAction(tr("&Finish Editing Symbol"), this, [this] { symbols_->finish_editing(); });
     QMenu* arrays = object->addMenu(tr("A&rrays"));
     selection_actions_ << arrays->addAction(tr("Grid…"), this, &MainWindow::grid_array);
     selection_actions_ << arrays->addAction(

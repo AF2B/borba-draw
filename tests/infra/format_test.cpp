@@ -50,7 +50,8 @@ domain::Document sample() {
     domain::Shape ellipse;
     ellipse.geometry = domain::EllipseGeometry{{{1, 1}, {2, 3}}};
     domain::Shape group;
-    group.geometry = domain::GroupGeometry{{curve, polygon, ellipse}};
+    group.geometry =
+        domain::GroupGeometry{{curve, polygon, ellipse}, domain::ClipMode::None, std::nullopt};
     REQUIRE(document.insert(document.with_fresh_ids(group)));
 
     domain::Shape faded;
@@ -77,12 +78,21 @@ domain::Document sample() {
     domain::Shape measure;
     measure.geometry = domain::DimensionGeometry{{0, 0}, {100, 0}, -8.5};
     domain::Shape clipped;
-    clipped.geometry = domain::GroupGeometry{{faded, picture}, domain::ClipMode::FirstChildClips};
+    clipped.geometry =
+        domain::GroupGeometry{{faded, picture}, domain::ClipMode::FirstChildClips, std::nullopt};
     REQUIRE(document.insert(document.with_fresh_ids(clipped)));
     REQUIRE(document.insert(document.with_fresh_ids(measure)));
     document.save_style({"Destaque", faded.style});
     document.add_sheet("Verso", "Base");
     REQUIRE(document.insert(document.with_fresh_ids(testing::rectangle({5, 5}, {6, 6}))));
+    const domain::SymbolId symbol =
+        document.add_symbol("Rebite", {testing::rectangle({0, 0}, {2, 2})});
+    domain::Shape instance;
+    instance.geometry =
+        domain::GroupGeometry{{testing::rectangle({0, 0}, {2, 2})}, domain::ClipMode::None, symbol};
+    instance.transform = domain::Transform::translation({30, 40});
+    REQUIRE(document.insert(document.with_fresh_ids(instance)));
+    REQUIRE(document.add_symbol_sheet(symbol, "Símbolo: Rebite", "Base"));
     REQUIRE(document.activate_sheet(0));
 
     document.add_layer("Frente");

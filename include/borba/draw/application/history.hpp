@@ -55,6 +55,13 @@ enum class EditAction : std::uint8_t {
     ReduceNodes,
     Corners,
     Hatch,
+    MakeSymbol,
+    PlaceSymbol,
+    EditSymbol,
+    FinishSymbol,
+    RenameSymbol,
+    RemoveSymbol,
+    BreakSymbol,
 };
 
 /// Linear undo and redo over whole document states.

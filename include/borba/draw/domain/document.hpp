@@ -60,6 +60,7 @@ enum class DocumentError : std::uint8_t {
     SheetNotFound,
     LastSheet,
     StyleNotFound,
+    SymbolNotFound,
 };
 
 /// Size of the printable page, in millimetres.
@@ -115,11 +116,13 @@ enum class AreaSelection : std::uint8_t {
 /// Read-only view of a shape inside a document.
 using ShapeView = std::reference_wrapper<const Shape>;
 
-/// One page of a multi-page document: its own layers, all pages share the page size.
+/// One page of a multi-page document: its own layers, all pages share the page size. A page
+/// with `editing` is a temporary one where that symbol's shapes are being edited.
 struct Sheet {
     std::string name;
     std::vector<Layer> layers;
     LayerId active_layer;
+    std::optional<SymbolId> editing;
 
     friend bool operator==(const Sheet&, const Sheet&) = default;
 };
@@ -131,6 +134,21 @@ struct NamedStyle {
 
     friend bool operator==(const NamedStyle&, const NamedStyle&) = default;
 };
+
+/// Shapes saved once under a name and placed many times: every instance follows the symbol.
+/// Its shapes keep the coordinates they had when the symbol was made.
+struct Symbol {
+    SymbolId id;
+    std::string name;
+    std::vector<Shape> shapes;
+
+    friend bool operator==(const Symbol&, const Symbol&) = default;
+};
+
+/// Whether any of the shapes, or anything inside them, is an instance of the symbol.
+/// @param shapes the shapes searched, groups included
+/// @param symbol the symbol looked for
+bool contains_instance(std::span<const Shape> shapes, SymbolId symbol);
 
 /// The drawing: pages of layered shapes, guides and named styles. Every edit keeps four
 /// invariants: at least one page, at least one layer per page, an active page and layer that
@@ -158,6 +176,7 @@ public:
         std::size_t active_sheet = 0;
         std::vector<Guide> guides;
         std::vector<NamedStyle> styles;
+        std::vector<Symbol> symbols;
     };
 
     /// Rebuilds a multi-page document, checking its invariants.
@@ -201,6 +220,46 @@ public:
 
     /// @param index the style removed
     std::expected<void, DocumentError> remove_style(std::size_t index);
+
+    /// Every symbol, in the order they were made.
+    [[nodiscard]] std::span<const Symbol> symbols() const {
+        return symbols_;
+    }
+
+    /// @param id the symbol looked up
+    [[nodiscard]] std::optional<std::reference_wrapper<const Symbol>>
+    find_symbol(SymbolId id) const;
+
+    /// Saves shapes as a new symbol.
+    /// @param name the symbol's name
+    /// @param shapes its shapes, in page coordinates
+    SymbolId add_symbol(std::string name, std::vector<Shape> shapes);
+
+    /// @param id the symbol renamed
+    /// @param name its new name
+    std::expected<void, DocumentError> rename_symbol(SymbolId id, std::string name);
+
+    /// Gives a symbol new shapes and refreshes every instance of it, on every page and inside
+    /// other symbols; each instance keeps its own place, size and turn.
+    /// @param id the symbol changed
+    /// @param shapes its new shapes
+    std::expected<void, DocumentError> redefine_symbol(SymbolId id, std::vector<Shape> shapes);
+
+    /// Forgets a symbol; its instances stay as plain groups.
+    /// @param id the symbol removed
+    std::expected<void, DocumentError> remove_symbol(SymbolId id);
+
+    /// How many instances of a symbol there are, on every page.
+    /// @param id the symbol counted
+    [[nodiscard]] std::size_t instance_count(SymbolId id) const;
+
+    /// Adds a page after the active one holding a copy of a symbol's shapes, marked as the
+    /// page where that symbol is edited, and makes it active.
+    /// @param id the symbol edited
+    /// @param name the page name
+    /// @param layer_name name of its layer
+    std::expected<std::size_t, DocumentError>
+    add_symbol_sheet(SymbolId id, std::string name, std::string layer_name);
 
     [[nodiscard]] PageSize page() const {
         return page_;
@@ -342,6 +401,8 @@ private:
         return sheets_[active_sheet_].layers;
     }
 
+    void refresh_instances(std::vector<Shape>& shapes, const Symbol& symbol);
+
     [[nodiscard]] LayerId& current_active_layer() {
         return sheets_[active_sheet_].active_layer;
     }
@@ -361,7 +422,9 @@ private:
     std::size_t active_sheet_ = 0;
     std::vector<Guide> guides_;
     std::vector<NamedStyle> styles_;
+    std::vector<Symbol> symbols_;
     std::uint64_t next_shape_id_ = 1;
+    std::uint64_t next_symbol_id_ = 1;
     std::uint64_t next_layer_id_ = 1;
 };
 

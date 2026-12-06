@@ -141,7 +141,8 @@ std::expected<PolygonSides, PolygonError> PolygonSides::of(int count) {
 }
 
 bool operator==(const GroupGeometry& left, const GroupGeometry& right) {
-    return left.clip == right.clip && left.children == right.children;
+    return left.clip == right.clip && left.symbol == right.symbol &&
+           left.children == right.children;
 }
 
 bool operator==(const ImageGeometry& left, const ImageGeometry& right) {

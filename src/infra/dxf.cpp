@@ -631,7 +631,8 @@ std::optional<domain::Shape> inserted(const Entity& entity, const Blocks& blocks
                     domain::Angle::from_degrees(-entity.number(code::START_ANGLE)), {}))
             .then(domain::Transform::translation(at - domain::Point{}));
     domain::Shape group;
-    group.geometry = domain::GroupGeometry{std::move(children)};
+    group.geometry =
+        domain::GroupGeometry{std::move(children), domain::ClipMode::None, std::nullopt};
     group.style.stroke.reset();
     return domain::transformed(std::move(group), place);
 }

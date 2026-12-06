@@ -42,6 +42,8 @@ theme::Mode saved_theme();
 
 /// The BorbaDraw window: header with the BORBA logo and menus, toolbox, rulers and canvas,
 /// palette, properties and layers.
+class SymbolsPanel;
+
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
@@ -163,6 +165,7 @@ private:
     QTimer* autosave_timer_ = nullptr;
     QString recovery_file_;
     std::unique_ptr<QLockFile> recovery_lock_;
+    SymbolsPanel* symbols_ = nullptr;
 };
 
 } // namespace borba::draw::ui
