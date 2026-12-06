@@ -61,7 +61,7 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
 
 ## The interface
 
-![BorbaDraw with a rectangle, an ellipse and a polygon; the ellipse is selected](docs/images/main-window.png)
+![BorbaDraw with the showcase poster open and its PowerClip globe selected: toolbox, rulers, properties, layers and the BORBA palette](docs/images/main-window.png)
 
 ## Install
 

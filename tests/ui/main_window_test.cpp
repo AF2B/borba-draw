@@ -99,19 +99,14 @@ TEST_CASE("a screenshot of a sample drawing can be taken", "[ui][screenshot]") {
     window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
     window.show();
     REQUIRE(QTest::qWaitForWindowExposed(&window));
+    // The README poster, opened in the window with an object selected.
+    window.open_path(QStringLiteral(QT_TESTCASE_SOURCEDIR "/../docs/examples/showcase.bdraw"));
     ui::Canvas& canvas = canvas_of(window);
-    auto& controller = canvas.controller();
-    controller.defaults().style.fill = domain::brand::ELECTRIC_BLUE;
-    canvas.set_tool(ui::ToolKind::Rectangle);
-    drag(canvas, {420, 180}, {640, 330});
-    controller.defaults().style.fill = domain::brand::MIDNIGHT;
-    canvas.set_tool(ui::ToolKind::Ellipse);
-    drag(canvas, {560, 280}, {760, 460});
-    controller.defaults().style.fill = domain::brand::STATUS_OK;
-    canvas.set_tool(ui::ToolKind::Polygon);
-    drag(canvas, {450, 420}, {580, 560});
+    canvas.fit_page();
+    const auto shapes = canvas.controller().document().layers().front().shapes;
+    REQUIRE_FALSE(shapes.empty());
     canvas.set_tool(ui::ToolKind::Select);
-    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {660, 370});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {700, 430});
     QApplication::processEvents();
     REQUIRE(window.grab().save(QString::fromLocal8Bit(target)));
 }
