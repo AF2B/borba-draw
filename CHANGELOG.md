@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.4.0
+
+- Bend tool (`G`): drag a line and it follows like hot iron; from an end it bends the end, from
+  the middle it draws an arc; `[` and `]` change how far the bend spreads.
+- Large, finely cut drawings respond much faster: the painted drawing is cached and reused while
+  hovering and dragging, shapes out of sight are skipped, and a shape index answers clicks, area
+  selection, snapping and smart guides (a click on 8 400 shapes: 39 ms to 0.04 ms).
+- Picture edits run off the interface thread, and decoded pictures stay within 512 MB however
+  many times a photo is edited.
+- Panels refresh only when the drawing changes, not on every selection.
+- `make bench` times a large traced ornament; builds and checks use half the cores by default.
+
 ## v3.3.0
 
 - PDF and Illustrator import as editable paths, with colours, outline widths, forms and pictures.

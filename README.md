@@ -68,6 +68,9 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   while you drag or draw. Shift constrains angles to 15° steps. The Transform panel moves, rotates,
   scales, mirrors, resizes or skews by typed values around any of nine reference points, optionally
   as a row of copies. The wireframe view (`Shift+F9`) shows only the lines a machine cuts.
+- **Bending**: the Bend tool (`G`) shapes traced ornaments and bars like hot iron: drag a line
+  and the part within reach follows, fading out with distance; pulled at an end it bends the end,
+  pulled in the middle it draws an arc. `[` and `]` change the reach.
 - **Symbols**: turn shapes into a symbol (`Ctrl+F3`), place it many times from the Symbols panel,
   and edit it once: every instance follows, each keeping its own place, size and turn.
 - **Colour**: the BORBA palette on the right edge (left click fills, right click outlines; the crossed

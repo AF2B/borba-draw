@@ -262,6 +262,12 @@ public:
 
     /// Joins the outlines of the selection into the backmost shape (combine): holes cut where
     /// outlines overlap with opposite directions; the other shapes go away.
+    /// The selected shapes as `reshape_selection` would leave them, without changing anything:
+    /// the preview of a reshaping drag.
+    /// @param reshape the change, applied to each outline in page coordinates
+    [[nodiscard]] std::vector<domain::Shape>
+    reshaped_selection(const std::function<domain::Path(const domain::Path&)>& reshape) const;
+
     EditResult<> merge_selection();
 
     /// Splits each selected outline into pieces: every outer loop with its holes (break apart).

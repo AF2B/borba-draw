@@ -1,7 +1,10 @@
 // Tools that run for one command: picking points (real size, perspective) and the envelope.
 #include <QCoreApplication>
+#include <QKeyEvent>
+#include <algorithm>
 #include <cmath>
 
+#include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/ui/theme.hpp"
 #include "borba/draw/ui/tools/tools.hpp"
@@ -102,6 +105,115 @@ QString MeasureTool::hint() const {
 
 Qt::CursorShape MeasureTool::cursor() const {
     return Qt::CrossCursor;
+}
+
+// ------------------------------------------------------------------ BendTool
+
+namespace {
+
+constexpr double MIN_BEND_REACH_MM = 1.0;
+constexpr double MAX_BEND_REACH_MM = 1000.0;
+/// Each `[` or `]` shrinks or grows the reach by this factor.
+constexpr double BEND_REACH_STEP = 1.25;
+constexpr int REACH_DECIMALS = 1;
+
+} // namespace
+
+std::function<domain::Path(const domain::Path&)> BendTool::bend_to(domain::Point to) const {
+    const domain::Point grab = grab_.value_or(to);
+    const double reach = reach_mm_;
+    return [grab, pull = to - grab, reach](const domain::Path& path) {
+        return domain::bent(path, grab, pull, reach);
+    };
+}
+
+void BendTool::press(const PointerEvent& event) {
+    if (event.button != Qt::LeftButton) {
+        return;
+    }
+    auto& editor = host().controller().editor();
+    const auto hit = editor.index().shape_at(event.document, reach_mm_);
+    const bool on_selection =
+        hit && std::ranges::find(editor.selection().ids(), *hit) != editor.selection().ids().end();
+    if (hit && !on_selection) {
+        editor.select({*hit});
+        host().controller().touch();
+    }
+    if (editor.selection().empty()) {
+        return;
+    }
+    grab_ = event.document;
+    host().set_cursor(Qt::ClosedHandCursor);
+}
+
+void BendTool::move(const PointerEvent& event) {
+    cursor_ = event.document;
+    if (grab_) {
+        host().show_shapes_preview(
+            host().controller().editor().reshaped_selection(bend_to(event.document)));
+    }
+    host().refresh();
+}
+
+void BendTool::release(const PointerEvent& event) {
+    if (!grab_ || event.button != Qt::LeftButton) {
+        return;
+    }
+    const auto reshape = bend_to(event.document);
+    const bool moved = domain::distance(*grab_, event.document) > domain::LENGTH_EPSILON;
+    grab_.reset();
+    host().clear_preview();
+    host().set_cursor(cursor());
+    if (moved) {
+        auto& controller = host().controller();
+        controller.apply(
+            controller.editor().reshape_selection(reshape, application::EditAction::Bend));
+    }
+}
+
+bool BendTool::key(const QKeyEvent& event) {
+    if (event.key() == Qt::Key_BracketLeft || event.key() == Qt::Key_BracketRight) {
+        const double factor =
+            event.key() == Qt::Key_BracketRight ? BEND_REACH_STEP : 1.0 / BEND_REACH_STEP;
+        reach_mm_ = std::clamp(reach_mm_ * factor, MIN_BEND_REACH_MM, MAX_BEND_REACH_MM);
+        host().controller().inform(
+            QCoreApplication::translate("Tools", "Bend reach: %1 mm")
+                .arg(reach_mm_, 0, 'f', REACH_DECIMALS));
+        host().refresh();
+        return true;
+    }
+    return false;
+}
+
+void BendTool::paint(QPainter& painter) const {
+    const auto centre = grab_ ? grab_ : cursor_;
+    if (!centre) {
+        return;
+    }
+    const ViewTransform& view = host().view();
+    const double radius = reach_mm_ * view.scale();
+    painter.setPen(overlay::dashed_pen());
+    painter.setBrush(Qt::NoBrush);
+    painter.drawEllipse(view.to_screen(*centre), radius, radius);
+}
+
+void BendTool::cancel() {
+    if (grab_) {
+        grab_.reset();
+        host().clear_preview();
+    }
+}
+
+QString BendTool::hint() const {
+    return QCoreApplication::translate(
+               "Tools",
+               "Bend: drag a line and it follows like hot iron — from an end it bends the end, "
+               "from the middle it makes an arc. [ and ] change the reach (%1 mm).")
+        .arg(reach_mm_, 0, 'f', REACH_DECIMALS);
+}
+
+Qt::CursorShape BendTool::cursor() const {
+    return Qt::OpenHandCursor;
 }
 
 // ------------------------------------------------------------------ PickPointsTool

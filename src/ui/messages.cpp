@@ -225,6 +225,8 @@ QString describe(application::EditAction action) {
         return QCoreApplication::translate("Messages", "Corners");
     case application::EditAction::Hatch:
         return QCoreApplication::translate("Messages", "Engraving Hatch");
+    case application::EditAction::Bend:
+        return QCoreApplication::translate("Messages", "Bend");
     case application::EditAction::MakeSymbol:
         return QCoreApplication::translate("Messages", "New Symbol");
     case application::EditAction::PlaceSymbol:

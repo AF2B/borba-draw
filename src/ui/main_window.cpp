@@ -85,6 +85,7 @@ struct ToolEntry {
 constexpr std::array TOOL_ENTRIES{
     ToolEntry{ToolKind::Select, QT_TRANSLATE_NOOP("MainWindow", "Pick"), {"V", nullptr}},
     ToolEntry{ToolKind::Node, QT_TRANSLATE_NOOP("MainWindow", "Shape (nodes)"), {"N", "F10"}},
+    ToolEntry{ToolKind::Bend, QT_TRANSLATE_NOOP("MainWindow", "Bend"), {"G", nullptr}},
     ToolEntry{ToolKind::Rectangle, QT_TRANSLATE_NOOP("MainWindow", "Rectangle"), {"R", "F6"}},
     ToolEntry{ToolKind::Ellipse, QT_TRANSLATE_NOOP("MainWindow", "Ellipse"), {"E", "F7"}},
     ToolEntry{ToolKind::Polygon, QT_TRANSLATE_NOOP("MainWindow", "Polygon"), {"Y", nullptr}},

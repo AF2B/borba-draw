@@ -278,6 +278,33 @@ private:
     bool dragging_ = false;
 };
 
+/// Bends lines like a hot bar: drag a point of the selected shapes (or of the shape under the
+/// mouse) and the part within reach follows, fading out with distance; `[` and `]` change the
+/// reach, shown as a circle around the mouse.
+class BendTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    bool key(const QKeyEvent& event) override;
+    void paint(QPainter& painter) const override;
+    void cancel() override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+
+private:
+    [[nodiscard]] std::function<domain::Path(const domain::Path&)> bend_to(domain::Point to) const;
+
+    /// Reach of a new bend tool, in millimetres.
+    static constexpr double DEFAULT_REACH_MM = 20.0;
+
+    std::optional<domain::Point> grab_;
+    std::optional<domain::Point> cursor_;
+    double reach_mm_ = DEFAULT_REACH_MM; ///< How far a bend spreads.
+};
+
 /// Picks a few points with clicks (for real-size and perspective commands), then hands
 /// them over and gives the mouse back to the pick tool; Escape cancels.
 class PickPointsTool final : public Tool {

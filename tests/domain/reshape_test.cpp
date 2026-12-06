@@ -101,3 +101,38 @@ TEST_CASE("the content of a picture is found inside its margins", "[reshape]") {
     REQUIRE(*content == PixelRect{4, 3, 3, 3});
     REQUIRE_FALSE(content_rect(Raster{2, 2, std::vector<Rgba>(4, Rgba{1, 1, 1, 255})}, 5));
 }
+
+TEST_CASE("pulling the middle of a bar bends it into an arc, the ends stay", "[bend]") {
+    const Path bar{{SubPath{{0, 0}, {LineSegment{{100, 0}}}, Closure::Open}}};
+    const Path arc = bent(bar, {50, 0}, {0, -20}, 40);
+    REQUIRE(arc.subpaths.size() == 1);
+    const SubPath& shaped = arc.subpaths.front();
+    REQUIRE(shaped.segments.size() > 4);
+    REQUIRE(shaped.start == Point{0, 0});
+    REQUIRE(end_of(shaped.segments.back()) == Point{100, 0});
+    // The middle followed the pull all the way; points in between follow part of it.
+    bool middle_found = false;
+    Point from = shaped.start;
+    for (const Segment& segment : shaped.segments) {
+        const Point to = end_of(segment);
+        REQUIRE(to.y <= 1e-9);
+        REQUIRE(to.y >= -20.0 - 1e-9);
+        if (std::abs(to.x - 50) < 1e-9) {
+            REQUIRE_THAT(to.y, WithinAbs(-20, 1e-9));
+            middle_found = true;
+        }
+        from = to;
+    }
+    REQUIRE(middle_found);
+    (void)from;
+}
+
+TEST_CASE("pulling an end bends only near it; out of reach nothing moves", "[bend]") {
+    const Path bar{{SubPath{{0, 0}, {LineSegment{{50, 0}}, LineSegment{{100, 0}}}, Closure::Open}}};
+    const Path hooked = bent(bar, {100, 0}, {0, 30}, 30);
+    const SubPath& shaped = hooked.subpaths.front();
+    REQUIRE(shaped.start == Point{0, 0});
+    REQUIRE(std::holds_alternative<LineSegment>(shaped.segments.front())); // Far from the grab.
+    REQUIRE_THAT(end_of(shaped.segments.back()).y, WithinAbs(30, 1e-9));
+    REQUIRE(bent(bar, {100, 0}, {0, 30}, 0.0) == bar);
+}

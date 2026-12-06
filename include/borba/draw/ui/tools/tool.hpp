@@ -20,6 +20,7 @@ namespace borba::draw::ui {
 enum class ToolKind : std::uint8_t {
     Select,
     Node,
+    Bend,
     Rectangle,
     Ellipse,
     Polygon,
@@ -41,6 +42,7 @@ enum class ToolKind : std::uint8_t {
 inline constexpr std::array ALL_TOOLS{
     ToolKind::Select,
     ToolKind::Node,
+    ToolKind::Bend,
     ToolKind::Rectangle,
     ToolKind::Ellipse,
     ToolKind::Polygon,

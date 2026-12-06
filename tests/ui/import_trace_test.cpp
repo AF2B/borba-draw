@@ -3,7 +3,6 @@
 #include <QClipboard>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
-#include <QElapsedTimer>
 #include <QPainter>
 #include <QPushButton>
 #include <QTest>
@@ -251,4 +250,33 @@ TEST_CASE("the measure tool reads length and angle", "[ui][measure]") {
     QTest::mouseMove(&canvas, to);
     QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, to);
     REQUIRE(canvas.controller().editor().done_steps().empty());
+}
+
+TEST_CASE("the bend tool pulls the middle of a bar into an arc", "[ui][bend]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    domain::Shape bar;
+    bar.geometry = domain::PathGeometry{domain::Path{
+        {domain::SubPath{{20, 100}, {domain::LineSegment{{120, 100}}}, domain::Closure::Open}}}};
+    const auto id = canvas.controller().editor().add(bar);
+    REQUIRE(id);
+    canvas.controller().touch();
+
+    canvas.set_tool(ui::ToolKind::Bend);
+    const QPoint grab = canvas.view().to_screen({70, 100}).toPoint();
+    const QPoint pulled = canvas.view().to_screen({70, 80}).toPoint();
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, grab);
+    QTest::mouseMove(&canvas, pulled);
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, pulled);
+
+    REQUIRE(canvas.controller().editor().next_undo() == application::EditAction::Bend);
+    const auto box = domain::bounds(canvas.controller().document().find(*id)->get());
+    REQUIRE(box);
+    // The ends stay; the middle rose with the mouse (screen pixels round it a little).
+    REQUIRE(std::abs(box->min.x - 20) < 1.0);
+    REQUIRE(std::abs(box->max.x - 120) < 1.0);
+    REQUIRE(box->min.y < 85);
 }

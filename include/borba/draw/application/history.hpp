@@ -55,6 +55,7 @@ enum class EditAction : std::uint8_t {
     ReduceNodes,
     Corners,
     Hatch,
+    Bend,
     MakeSymbol,
     PlaceSymbol,
     EditSymbol,

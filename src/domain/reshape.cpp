@@ -498,4 +498,117 @@ std::optional<PixelRect> content_rect(const Raster& raster, int tolerance_percen
     return PixelRect{left, top, right - left + 1, bottom - top + 1};
 }
 
+namespace {
+
+/// Pieces a curve near the grab is cut into, per reach of length: enough for a smooth bend.
+constexpr double BEND_PIECES_PER_REACH = 4.0;
+/// Most pieces one segment is cut into, however long.
+constexpr int MAX_BEND_PIECES = 32;
+constexpr double ONE_THIRD = 1.0 / 3.0;
+constexpr double TWO_THIRDS = 2.0 / 3.0;
+
+/// The share of the pull a point at `distance` from the grab follows: 1 at the grab, easing to
+/// 0 at `reach` with no kink at either end.
+double follow(double distance, double reach) {
+    if (distance >= reach) {
+        return 0.0;
+    }
+    const double ratio = distance / reach;
+    const double remaining = 1.0 - (ratio * ratio);
+    return remaining * remaining;
+}
+
+CubicSegment as_cubic(Point from, const Segment& segment) {
+    return std::visit(
+        Overloaded{
+            [from](const LineSegment& line) {
+                return CubicSegment{
+                    from + ((line.to - from) * ONE_THIRD),
+                    from + ((line.to - from) * TWO_THIRDS),
+                    line.to};
+            },
+            [](const CubicSegment& cubic) { return cubic; }},
+        segment);
+}
+
+/// Distance from a point to the box around a segment and its control points.
+double distance_to_hull(Point point, Point from, const Segment& segment) {
+    std::vector<Point> corners{from, end_of(segment)};
+    if (const auto* cubic = std::get_if<CubicSegment>(&segment)) {
+        corners.push_back(cubic->control1);
+        corners.push_back(cubic->control2);
+    }
+    const auto box = bounding_rect(corners).value_or(Rect{from, from});
+    const double dx = std::max({box.min.x - point.x, 0.0, point.x - box.max.x});
+    const double dy = std::max({box.min.y - point.y, 0.0, point.y - box.max.y});
+    return std::hypot(dx, dy);
+}
+
+/// The curve cut at `t` (de Casteljau): the first part, and what is left.
+std::pair<CubicSegment, CubicSegment> split_at(Point from, const CubicSegment& curve, double t) {
+    const auto mix = [t](Point first, Point second) {
+        return first + ((second - first) * t);
+    };
+    const Point a = mix(from, curve.control1);
+    const Point b = mix(curve.control1, curve.control2);
+    const Point c = mix(curve.control2, curve.to);
+    const Point ab = mix(a, b);
+    const Point bc = mix(b, c);
+    const Point middle = mix(ab, bc);
+    return {CubicSegment{a, ab, middle}, CubicSegment{bc, c, curve.to}};
+}
+
+/// The curve cut into pieces short enough to bend smoothly within `reach`.
+std::vector<CubicSegment> pieces_for_bending(Point from, const CubicSegment& curve, double reach) {
+    const double length = distance(from, curve.control1) +
+                          distance(curve.control1, curve.control2) +
+                          distance(curve.control2, curve.to);
+    const int count = std::clamp(
+        static_cast<int>(std::ceil(length * BEND_PIECES_PER_REACH / reach)), 1, MAX_BEND_PIECES);
+    std::vector<CubicSegment> pieces;
+    pieces.reserve(static_cast<std::size_t>(count));
+    CubicSegment rest = curve;
+    Point start = from;
+    for (int left = count; left > 1; --left) {
+        const auto [piece, remainder] = split_at(start, rest, 1.0 / left);
+        pieces.push_back(piece);
+        start = piece.to;
+        rest = remainder;
+    }
+    pieces.push_back(rest);
+    return pieces;
+}
+
+} // namespace
+
+Path bent(const Path& path, Point grab, Vector pull, double reach) {
+    if (reach <= LENGTH_EPSILON) {
+        return path;
+    }
+    const auto moved = [&](Point point) {
+        return point + (pull * follow(distance(point, grab), reach));
+    };
+    Path result;
+    for (const SubPath& subpath : path.subpaths) {
+        SubPath shaped{moved(subpath.start), {}, subpath.closure};
+        Point from = subpath.start;
+        for (const Segment& segment : subpath.segments) {
+            const Point to = end_of(segment);
+            if (distance_to_hull(grab, from, segment) >= reach) {
+                shaped.segments.push_back(segment); // Out of reach: stays exactly as it was.
+            } else {
+                for (const CubicSegment& piece :
+                     pieces_for_bending(from, as_cubic(from, segment), reach)) {
+                    shaped.segments.emplace_back(
+                        CubicSegment{
+                            moved(piece.control1), moved(piece.control2), moved(piece.to)});
+                }
+            }
+            from = to;
+        }
+        result.subpaths.push_back(std::move(shaped));
+    }
+    return result;
+}
+
 } // namespace borba::draw::domain
