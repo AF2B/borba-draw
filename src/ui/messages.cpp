@@ -112,6 +112,25 @@ QString describe(infra::FileError error) {
         return QCoreApplication::translate("Messages", "The file is not an SVG drawing.");
     case infra::FileError::InvalidSvg:
         return QCoreApplication::translate("Messages", "The SVG file is damaged.");
+    case infra::FileError::NotPdf:
+        return QCoreApplication::translate(
+            "Messages", "The file is not a PDF or Illustrator drawing.");
+    case infra::FileError::EncryptedPdf:
+        return QCoreApplication::translate(
+            "Messages", "The PDF is protected; save an unprotected copy and import that.");
+    case infra::FileError::EmptyPdf:
+        return QCoreApplication::translate(
+            "Messages", "The PDF has no drawing BorbaDraw can read on its first page.");
+    case infra::FileError::PostScript:
+        return QCoreApplication::translate(
+            "Messages", "EPS and old Illustrator files need Inkscape installed to be imported.");
+    case infra::FileError::ConverterMissing:
+        return QCoreApplication::translate(
+            "Messages",
+            "CorelDRAW, EPS and old Illustrator files need Inkscape (free, inkscape.org) "
+            "installed to be imported.");
+    case infra::FileError::ConversionFailed:
+        return QCoreApplication::translate("Messages", "Inkscape could not convert the file.");
     }
     return {};
 }

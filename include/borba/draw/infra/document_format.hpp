@@ -23,6 +23,12 @@ enum class FileError : std::uint8_t {
     InvalidDocument,    ///< Well-formed, but breaks a document invariant.
     NotSvg,
     InvalidSvg,
+    NotPdf,           ///< Not a PDF (nor a PDF-based Illustrator file).
+    EncryptedPdf,     ///< Protected with a password or permissions.
+    EmptyPdf,         ///< No page, or nothing BorbaDraw can draw on it.
+    PostScript,       ///< EPS or an old Illustrator file: needs Inkscape.
+    ConverterMissing, ///< The file needs Inkscape, which is not installed.
+    ConversionFailed, ///< Inkscape could not convert the file.
 };
 
 /// Version written into every file; files with a newer version are refused.

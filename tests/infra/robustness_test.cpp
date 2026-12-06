@@ -11,6 +11,7 @@
 #include "borba/draw/domain/warp.hpp"
 #include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/dxf.hpp"
+#include "borba/draw/infra/pdf_import.hpp"
 #include "borba/draw/infra/svg_import.hpp"
 #include "borba/draw/infra/svg_path_data.hpp"
 
@@ -41,6 +42,29 @@ const QByteArray DXF_SAMPLE =
     "0\nHATCH\n91\n1\n92\n1\n93\n2\n72\n1\n10\n0\n20\n0\n11\n5\n21\n5\n72\n2\n10\n5\n20\n5\n40\n2\n"
     "50\n0\n51\n180\n73\n0\n97\n0\n"
     "0\nENDSEC\n0\nEOF\n";
+
+const QByteArray PDF_SAMPLE = R"pdf(%PDF-1.5
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 200] >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /Contents [4 0 R 4 0 R] /Resources << /XObject << /F 5 0 R
+/I 6 0 R >> /ColorSpace << /C [/Indexed /DeviceRGB 1 <FF000000FF00>] /S [/Separation /Cut
+/DeviceCMYK 7 0 R] >> >> >> endobj
+4 0 obj << /Length 98 /Filter /ASCIIHexDecode >> stream
+712030203020726720313020313020353020353020726520662051202f4620446f
+202f4920446f20
+endstream endobj
+5 0 obj << /Subtype /Form /Matrix [1 0 0 1 5 5] /Resources << /XObject << /F 5 0 R >> >>
+/Length 40 >> stream
+/C cs 1 sc 0 0 m 9 9 l 0 9 9 0 5 5 c h B /F Do /S CS 0.5 SCN 2 w s
+endstream endobj
+6 0 obj << /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8
+/Length 6 >> stream
+)pdf"
+                              "\xFF\x01\x01\x01\xFF\x01"
+                              R"pdf(
+endstream endobj
+trailer << /Root 1 0 R >>
+)pdf";
 
 /// The sample with a few bytes flipped, dropped, duplicated or cut off.
 QByteArray mutant(const QByteArray& sample, std::mt19937& random) {
@@ -73,11 +97,14 @@ QByteArray mutant(const QByteArray& sample, std::mt19937& random) {
 
 } // namespace
 
-TEST_CASE("damaged SVG, DXF, path data and documents never crash the readers", "[robustness]") {
+TEST_CASE(
+    "damaged SVG, DXF, PDF, path data and documents never crash the readers", "[robustness]") {
+    REQUIRE(infra::import_pdf(PDF_SAMPLE).has_value());
     std::mt19937 random{SEED};
     for (int index = 0; index < MUTANTS; ++index) {
         (void)infra::import_svg(mutant(SVG_SAMPLE, random));
         (void)infra::decode_dxf(mutant(DXF_SAMPLE, random));
+        (void)infra::import_pdf(mutant(PDF_SAMPLE, random));
         (void)infra::parse_path_data(
             mutant("M0 0 L10 -5e3 c1 2 3 4 5 6 a 1 2 3 1 0 9 9 z m.5.5h1v1", random).toStdString());
     }

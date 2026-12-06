@@ -16,6 +16,7 @@ constexpr int MIN_VERSION = 1;
 constexpr int MAX_VERSION = 40;
 constexpr int VERSIONS = MAX_VERSION + 1;
 constexpr int BITS_PER_BYTE = 8;
+constexpr std::size_t BYTE_BITS = 8;
 constexpr int SIZE_BASE = 17;
 constexpr int SIZE_PER_VERSION = 4;
 constexpr int MASKS = 8;
@@ -201,8 +202,8 @@ public:
     [[nodiscard]] std::vector<std::uint8_t> bytes() const {
         std::vector<std::uint8_t> result(bits_.size() / BITS_PER_BYTE);
         for (std::size_t index = 0; index < bits_.size(); ++index) {
-            const auto shift = static_cast<unsigned>(BITS_PER_BYTE - 1 - (index % BITS_PER_BYTE));
-            result[index / BITS_PER_BYTE] |= static_cast<std::uint8_t>(bits_[index] << shift);
+            const auto shift = static_cast<unsigned>(BYTE_BITS - 1 - (index % BYTE_BITS));
+            result[index / BYTE_BITS] |= static_cast<std::uint8_t>(bits_[index] << shift);
         }
         return result;
     }
@@ -388,7 +389,7 @@ void draw_patterns(Grid& grid, int version, QrCorrection correction) {
 
 void draw_codewords(Grid& grid, std::span<const std::uint8_t> codewords) {
     const int size = grid.size;
-    const std::size_t total_bits = codewords.size() * BITS_PER_BYTE;
+    const std::size_t total_bits = codewords.size() * BYTE_BITS;
     std::size_t bit = 0;
     for (int right = size - 1; right >= 1; right -= 2) {
         if (right == TIMING) {
@@ -402,9 +403,9 @@ void draw_codewords(Grid& grid, std::span<const std::uint8_t> codewords) {
                 if (grid.fixed[grid.at(x, y)] != 0 || bit >= total_bits) {
                     continue;
                 }
-                const auto shift = static_cast<unsigned>(BITS_PER_BYTE - 1 - (bit % BITS_PER_BYTE));
-                grid.dark[grid.at(x, y)] =
-                    static_cast<std::uint8_t>((codewords[bit / BITS_PER_BYTE] >> shift) & 1U);
+                const auto shift = static_cast<unsigned>(BYTE_BITS - 1 - (bit % BYTE_BITS));
+                grid.dark[grid.at(x, y)] = static_cast<std::uint8_t>(
+                    (static_cast<unsigned>(codewords[bit / BYTE_BITS]) >> shift) & 1U);
                 ++bit;
             }
         }
