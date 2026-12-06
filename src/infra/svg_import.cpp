@@ -110,6 +110,7 @@ constexpr double PERCENT = 100.0;
 /// Fewest points that make a polyline.
 constexpr qsizetype MIN_POLYLINE_POINTS = 2;
 constexpr auto DEFAULT_FONT_FAMILY = "Inter";
+constexpr double HALF = 0.5;
 
 using Properties = QHash<QString, QString>;
 
@@ -117,6 +118,8 @@ using Properties = QHash<QString, QString>;
 struct Inherited {
     std::optional<domain::Color> fill = domain::brand::BLACK;
     std::optional<domain::Color> stroke;
+    QString fill_server;   ///< Id of the gradient filling, when the fill is `url(#id)`.
+    QString stroke_server; ///< Id of the gradient stroking, when the stroke is `url(#id)`.
     double stroke_width = DEFAULT_STROKE_WIDTH;
     domain::LineJoin join = domain::LineJoin::Miter;
     domain::LineCap cap = domain::LineCap::Butt;
@@ -201,6 +204,13 @@ std::optional<domain::Color> rgb_function(const QString& text) {
     return domain::Color::rgb(channels[0], channels[1], channels[2]);
 }
 
+/// The id inside `url(#id)`, or nothing for any other value.
+QString referenced_id(const QString& value) {
+    static const QRegularExpression pattern{QStringLiteral("^\\s*url\\(\\s*['\"]?#([^'\")]+)")};
+    const QRegularExpressionMatch match = pattern.match(value);
+    return match.hasMatch() ? match.captured(1) : QString{};
+}
+
 /// A paint value: nothing for `none`, the colour, or black for paint servers we do not read.
 std::optional<domain::Color> paint(const QString& value) {
     const QString trimmed = value.trimmed();
@@ -212,22 +222,6 @@ std::optional<domain::Color> paint(const QString& value) {
     }
     const QColor color = QColor::fromString(trimmed);
     return color.isValid() ? from_qt(color) : domain::brand::BLACK;
-}
-
-Properties properties_of(const QXmlStreamAttributes& attributes) {
-    Properties properties;
-    for (const QXmlStreamAttribute& attribute : attributes) {
-        properties.insert(attribute.name().toString(), attribute.value().toString());
-    }
-    const QString style = properties.value(QString{attribute::STYLE});
-    for (const QString& declaration : style.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
-        const qsizetype colon = declaration.indexOf(QLatin1Char(':'));
-        if (colon > 0) {
-            properties.insert(
-                declaration.left(colon).trimmed(), declaration.mid(colon + 1).trimmed());
-        }
-    }
-    return properties;
 }
 
 bool displayed(const Properties& properties) {
@@ -262,9 +256,11 @@ void inherit_paint(Inherited& state, const Properties& properties) {
     };
     if (present(attribute::FILL)) {
         state.fill = paint(properties.value(QString{attribute::FILL}));
+        state.fill_server = referenced_id(properties.value(QString{attribute::FILL}));
     }
     if (present(attribute::STROKE)) {
         state.stroke = paint(properties.value(QString{attribute::STROKE}));
+        state.stroke_server = referenced_id(properties.value(QString{attribute::STROKE}));
     }
     state.stroke_width = number_or(properties, attribute::STROKE_WIDTH, state.stroke_width);
     state.fill_opacity = number_or(properties, attribute::FILL_OPACITY, state.fill_opacity);
@@ -399,8 +395,297 @@ domain::Path polyline(const std::vector<Point>& points, domain::Closure closure)
     return domain::Path{{subpath}};
 }
 
+/// An element of the file, read whole before drawing so that references (`use`, gradients,
+/// clip paths, CSS) can be followed in any order.
+struct Node {
+    QString name;
+    Properties attributes;
+    QString text; ///< Character data directly inside the element.
+    std::vector<Node> children;
+};
+
+/// Elements nested deeper than this are skipped (a guard against hostile files).
+constexpr int MAX_DEPTH = 64;
+/// Lines of a text set with `tspan` elements that start anew.
+constexpr QChar LINE_BREAK{u'\n'};
+
+namespace element_more {
+constexpr QLatin1StringView DEFS{"defs"};
+constexpr QLatin1StringView USE{"use"};
+constexpr QLatin1StringView SYMBOL{"symbol"};
+constexpr QLatin1StringView STYLE{"style"};
+constexpr QLatin1StringView CLIP_PATH{"clipPath"};
+constexpr QLatin1StringView LINEAR_GRADIENT{"linearGradient"};
+constexpr QLatin1StringView RADIAL_GRADIENT{"radialGradient"};
+constexpr QLatin1StringView STOP{"stop"};
+constexpr QLatin1StringView TSPAN{"tspan"};
+} // namespace element_more
+
+namespace attribute_more {
+constexpr QLatin1StringView CLASS{"class"};
+constexpr QLatin1StringView HREF{"href"};
+constexpr QLatin1StringView CLIP_PATH{"clip-path"};
+constexpr QLatin1StringView OFFSET{"offset"};
+constexpr QLatin1StringView STOP_COLOR{"stop-color"};
+constexpr QLatin1StringView STOP_OPACITY{"stop-opacity"};
+constexpr QLatin1StringView GRADIENT_UNITS{"gradientUnits"};
+constexpr QLatin1StringView GRADIENT_TRANSFORM{"gradientTransform"};
+constexpr QLatin1StringView DY{"dy"};
+} // namespace attribute_more
+
+constexpr QLatin1StringView USER_SPACE{"userSpaceOnUse"};
+constexpr double FULL = 1.0;
+
+std::optional<Node> read_node(QXmlStreamReader& xml, int depth) {
+    Node node{xml.name().toString(), {}, {}, {}};
+    for (const QXmlStreamAttribute& attribute : xml.attributes()) {
+        node.attributes.insert(attribute.name().toString(), attribute.value().toString());
+    }
+    while (!xml.atEnd()) {
+        switch (xml.readNext()) {
+        case QXmlStreamReader::StartElement:
+            if (depth >= MAX_DEPTH) {
+                xml.skipCurrentElement();
+            } else if (auto child = read_node(xml, depth + 1)) {
+                node.children.push_back(std::move(*child));
+            }
+            break;
+        case QXmlStreamReader::Characters:
+            node.text += xml.text();
+            break;
+        case QXmlStreamReader::EndElement:
+            return node;
+        case QXmlStreamReader::NoToken:
+        case QXmlStreamReader::Invalid:
+            return std::nullopt;
+        case QXmlStreamReader::StartDocument:
+        case QXmlStreamReader::EndDocument:
+        case QXmlStreamReader::Comment:
+        case QXmlStreamReader::DTD:
+        case QXmlStreamReader::EntityReference:
+        case QXmlStreamReader::ProcessingInstruction:
+            break;
+        }
+    }
+    return node;
+}
+
+/// CSS rules of `<style>` elements, by selector: `tag`, `.class` or `#id`.
+using StyleSheet = QHash<QString, Properties>;
+
+Properties declarations(const QString& text) {
+    Properties properties;
+    for (const QString& declaration : text.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        const qsizetype colon = declaration.indexOf(QLatin1Char(':'));
+        if (colon > 0) {
+            properties.insert(
+                declaration.left(colon).trimmed(), declaration.mid(colon + 1).trimmed());
+        }
+    }
+    return properties;
+}
+
+void read_style_sheet(const QString& css, StyleSheet& sheet) {
+    static const QRegularExpression comments{
+        QStringLiteral("/\\*.*?\\*/"), QRegularExpression::DotMatchesEverythingOption};
+    QString text = css;
+    text.remove(comments);
+    for (const QString& rule : text.split(QLatin1Char('}'), Qt::SkipEmptyParts)) {
+        const qsizetype brace = rule.indexOf(QLatin1Char('{'));
+        if (brace <= 0) {
+            continue;
+        }
+        const Properties body = declarations(rule.mid(brace + 1));
+        for (const QString& selector :
+             rule.left(brace).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            Properties& target = sheet[selector.trimmed()];
+            for (auto entry = body.cbegin(); entry != body.cend(); ++entry) {
+                target.insert(entry.key(), entry.value());
+            }
+        }
+    }
+}
+
+/// Every element with an id, and every style sheet, anywhere in the file.
+struct Index {
+    QHash<QString, const Node*> by_id;
+    StyleSheet sheet;
+};
+
+void index_nodes(const Node& node, Index& index) {
+    const QString id = node.attributes.value(QString{attribute::ID});
+    if (!id.isEmpty()) {
+        index.by_id.insert(id, &node);
+    }
+    if (node.name == element_more::STYLE) {
+        read_style_sheet(node.text, index.sheet);
+    }
+    for (const Node& child : node.children) {
+        index_nodes(child, index);
+    }
+}
+
+/// Presentation attributes, then CSS rules (tag, class, id), then the `style` attribute.
+Properties properties_of(const Node& node, const Index& index) {
+    Properties properties = node.attributes;
+    const auto apply = [&](const QString& selector) {
+        const auto rule = index.sheet.constFind(selector);
+        if (rule == index.sheet.constEnd()) {
+            return;
+        }
+        for (auto entry = rule->cbegin(); entry != rule->cend(); ++entry) {
+            properties.insert(entry.key(), entry.value());
+        }
+    };
+    apply(node.name);
+    for (const QString& name :
+         node.attributes.value(QString{attribute_more::CLASS}).split(u' ', Qt::SkipEmptyParts)) {
+        apply(QStringLiteral(".") + name);
+    }
+    const QString id = node.attributes.value(QString{attribute::ID});
+    if (!id.isEmpty()) {
+        apply(QStringLiteral("#") + id);
+    }
+    const Properties inline_style = declarations(node.attributes.value(QString{attribute::STYLE}));
+    for (auto entry = inline_style.cbegin(); entry != inline_style.cend(); ++entry) {
+        properties.insert(entry.key(), entry.value());
+    }
+    return properties;
+}
+
+/// A fraction or a percentage (`0.5`, `50%`).
+std::optional<double> fraction_of(const QString& text) {
+    const QString trimmed = text.trimmed();
+    if (trimmed.isEmpty()) {
+        return std::nullopt;
+    }
+    bool parsed = false;
+    const double value = trimmed.endsWith(QLatin1Char('%'))
+                             ? trimmed.chopped(1).toDouble(&parsed) / PERCENT
+                             : trimmed.toDouble(&parsed);
+    return parsed ? std::optional{value} : std::nullopt;
+}
+
+/// The stops of a gradient, following `href` to the gradient they are inherited from.
+std::vector<domain::GradientStop> stops_of(const Node& gradient, const Index& index, int depth) {
+    std::vector<domain::GradientStop> stops;
+    for (const Node& child : gradient.children) {
+        if (child.name != element_more::STOP) {
+            continue;
+        }
+        const Properties properties = properties_of(child, index);
+        const double offset = std::clamp(
+            fraction_of(properties.value(QString{attribute_more::OFFSET})).value_or(0.0),
+            0.0,
+            FULL);
+        const domain::Color colour =
+            paint(properties.value(QString{attribute_more::STOP_COLOR}, QStringLiteral("black")))
+                .value_or(domain::brand::BLACK);
+        const double opacity = number_or(properties, attribute_more::STOP_OPACITY, FULL);
+        const double previous = stops.empty() ? 0.0 : stops.back().offset;
+        stops.push_back({std::max(offset, previous), colour.with_alpha(alpha_of(opacity))});
+    }
+    if (stops.empty() && depth < MAX_DEPTH) {
+        const auto parent = index.by_id.constFind(referenced_id(QStringLiteral("url(%1)").arg(
+            gradient.attributes.value(QString{attribute_more::HREF}))));
+        if (parent != index.by_id.constEnd()) {
+            return stops_of(**parent, index, depth + 1);
+        }
+    }
+    return stops;
+}
+
+/// A gradient of the file in the fractions of `bounds` the document uses.
+std::optional<domain::Gradient>
+gradient_of(const QString& id, const Index& index, const std::optional<domain::Rect>& bounds) {
+    const auto found = index.by_id.constFind(id);
+    if (id.isEmpty() || found == index.by_id.constEnd()) {
+        return std::nullopt;
+    }
+    const Node& node = **found;
+    const bool linear = node.name == element_more::LINEAR_GRADIENT;
+    if (!linear && node.name != element_more::RADIAL_GRADIENT) {
+        return std::nullopt;
+    }
+    domain::Gradient gradient;
+    gradient.stops = stops_of(node, index, 0);
+    if (gradient.stops.size() == 1) {
+        gradient.stops.push_back({FULL, gradient.stops.front().color});
+    }
+    if (gradient.stops.size() < domain::MIN_GRADIENT_STOPS) {
+        return std::nullopt;
+    }
+    const Properties& at = node.attributes;
+    const auto value = [&](QLatin1StringView key, double fallback) {
+        return fraction_of(at.value(QString{key})).value_or(fallback);
+    };
+    domain::Point start;
+    domain::Point end;
+    if (linear) {
+        gradient.kind = domain::GradientKind::Linear;
+        start = {value(attribute::X1, 0.0), value(attribute::Y1, 0.0)};
+        end = {value(attribute::X2, FULL), value(attribute::Y2, 0.0)};
+    } else {
+        gradient.kind = domain::GradientKind::Radial;
+        start = {value(attribute::CX, HALF), value(attribute::CY, HALF)};
+        end = {start.x + value(attribute::R, HALF), start.y};
+    }
+    // Gradients in user space are turned into fractions of the shape's own bounds.
+    if (at.value(QString{attribute_more::GRADIENT_UNITS}) == USER_SPACE && bounds &&
+        bounds->width() > 0.0 && bounds->height() > 0.0) {
+        const domain::Transform placed = transform_of(
+            Properties{
+                {QString{attribute::TRANSFORM},
+                 at.value(QString{attribute_more::GRADIENT_TRANSFORM})}});
+        const auto fraction = [&](domain::Point point) {
+            const domain::Point moved = placed.apply(point);
+            return domain::Point{
+                (moved.x - bounds->min.x) / bounds->width(),
+                (moved.y - bounds->min.y) / bounds->height()};
+        };
+        start = fraction(start);
+        end = fraction(end);
+    }
+    gradient.start = start;
+    gradient.end = end;
+    return domain::valid(gradient) ? std::optional{gradient} : std::nullopt;
+}
+
+/// Context of the walk over the elements.
+struct Walk {
+    const Index& index;
+    int depth = 0;
+};
+
+std::vector<Shape> shapes_of_children(const Node& node, const Inherited& inherited, Walk walk);
+std::optional<Shape> shape_of(const Node& node, const Inherited& inherited, Walk walk);
+
+/// The text of a `text` element: one line per `tspan` that sets its own position.
+QString text_of(const Node& node) {
+    QString text = node.text.simplified();
+    for (const Node& child : node.children) {
+        if (child.name != element_more::TSPAN) {
+            continue;
+        }
+        const bool new_line = child.attributes.contains(QString{attribute::X}) ||
+                              child.attributes.contains(QString{attribute::Y}) ||
+                              child.attributes.contains(QString{attribute_more::DY});
+        const QString part = text_of(child);
+        if (part.isEmpty()) {
+            continue;
+        }
+        if (text.isEmpty()) {
+            text = part;
+        } else {
+            text += new_line ? LINE_BREAK : QChar{u' '};
+            text += part;
+        }
+    }
+    return text;
+}
+
 std::optional<domain::Geometry> geometry_of(
-    QStringView name, const Properties& properties, const Inherited& state, QXmlStreamReader& xml) {
+    QStringView name, const Properties& properties, const Inherited& state, const Node& node) {
     const auto number = [&](QLatin1StringView key) {
         return number_or(properties, key, 0.0);
     };
@@ -443,12 +728,21 @@ std::optional<domain::Geometry> geometry_of(
         return domain::PathGeometry{*path};
     }
     if (name == element::TEXT) {
-        const QString content =
-            xml.readElementText(QXmlStreamReader::IncludeChildElements).simplified();
+        const QString content = text_of(node);
         if (content.isEmpty()) {
             return std::nullopt;
         }
-        const Point baseline{number(attribute::X), number(attribute::Y)};
+        // The first tspan often carries the position instead of the text element.
+        Properties placed = properties;
+        for (const Node& child : node.children) {
+            if (child.name == element_more::TSPAN && !properties.contains(QString{attribute::X})) {
+                placed.insert(QString{attribute::X}, child.attributes.value(QString{attribute::X}));
+                placed.insert(QString{attribute::Y}, child.attributes.value(QString{attribute::Y}));
+                break;
+            }
+        }
+        const Point baseline{
+            number_or(placed, attribute::X, 0.0), number_or(placed, attribute::Y, 0.0)};
         return domain::TextGeometry{
             {baseline.x, baseline.y - (state.font_size * ASCENT_SHARE)},
             content.toStdString(),
@@ -466,7 +760,7 @@ std::optional<domain::Geometry> geometry_of(
 
 bool is_container(QStringView name) {
     return name == element::GROUP || name == element::LINK || name == element::SWITCH ||
-           name == element::SVG;
+           name == element::SVG || name == element_more::SYMBOL;
 }
 
 bool is_shape(QStringView name) {
@@ -475,15 +769,11 @@ bool is_shape(QStringView name) {
            name == element::PATH || name == element::TEXT;
 }
 
-std::vector<Shape> read_children(QXmlStreamReader& xml, const Inherited& inherited);
-
 std::optional<Shape>
-read_group(QXmlStreamReader& xml, const Properties& properties, const Inherited& state) {
-    std::vector<Shape> children = read_children(xml, state);
+group_of(std::vector<Shape> children, const Properties& properties, domain::Transform transform) {
     if (children.empty()) {
         return std::nullopt;
     }
-    const domain::Transform transform = transform_of(properties);
     const domain::Opacity opacity = element_opacity(properties);
     if (children.size() == 1) {
         Shape only = domain::transformed(std::move(children.front()), transform);
@@ -503,39 +793,112 @@ read_group(QXmlStreamReader& xml, const Properties& properties, const Inherited&
     return group;
 }
 
-std::optional<Shape> read_element(QXmlStreamReader& xml, const Inherited& inherited) {
-    const QString name = xml.name().toString();
-    const Properties properties = properties_of(xml.attributes());
-    if (!displayed(properties) || (!is_container(name) && !is_shape(name))) {
-        xml.skipCurrentElement();
+/// A `use` element: the referenced element drawn again, moved by `x` and `y`.
+std::optional<Shape>
+used_shape(const Node& node, const Properties& properties, const Inherited& state, Walk walk) {
+    const auto target = walk.index.by_id.constFind(referenced_id(
+        QStringLiteral("url(%1)").arg(properties.value(QString{attribute_more::HREF}))));
+    if (target == walk.index.by_id.constEnd() || walk.depth >= MAX_DEPTH) {
         return std::nullopt;
     }
-    const Inherited state = inherit(inherited, properties);
-    if (is_container(name)) {
-        return read_group(xml, properties, state);
-    }
-    std::optional<domain::Geometry> geometry = geometry_of(name, properties, state, xml);
-    if (name != element::TEXT) {
-        xml.skipCurrentElement();
-    }
-    if (!geometry) {
+    ++walk.depth;
+    const Node& referenced = **target;
+    std::optional<Shape> shape =
+        referenced.name == element_more::SYMBOL
+            ? group_of(shapes_of_children(referenced, state, walk), referenced.attributes, {})
+            : shape_of(referenced, state, walk);
+    if (!shape) {
         return std::nullopt;
     }
-    const domain::Style style = style_of(state, properties);
+    const domain::Transform place =
+        domain::Transform::translation(
+            {number_or(properties, attribute::X, 0.0), number_or(properties, attribute::Y, 0.0)})
+            .then(transform_of(properties));
+    (void)node;
+    return domain::transformed(std::move(*shape), place);
+}
+
+/// The element clipped by its `clip-path`: a PowerClip with the clip outline as container.
+Shape clipped(Shape shape, const Properties& properties, const Inherited& state, Walk walk) {
+    const QString id = referenced_id(properties.value(QString{attribute_more::CLIP_PATH}));
+    const auto found = walk.index.by_id.constFind(id);
+    if (id.isEmpty() || found == walk.index.by_id.constEnd() || walk.depth >= MAX_DEPTH) {
+        return shape;
+    }
+    ++walk.depth;
+    const Node& clip = **found;
+    std::vector<Shape> outlines = shapes_of_children(clip, state, walk);
+    if (outlines.empty()) {
+        return shape;
+    }
+    Shape container = domain::transformed(
+        std::move(outlines.front()), transform_of(properties_of(clip, walk.index)));
+    container.style.fill.reset();
+    container.style.stroke.reset();
     return Shape{
         {},
-        properties.value(QString{attribute::ID}).toStdString(),
-        std::move(*geometry),
-        transform_of(properties),
-        style,
+        {},
+        domain::GroupGeometry{
+            {std::move(container), std::move(shape)}, domain::ClipMode::FirstChildClips},
+        {},
+        {},
         {},
         {}};
 }
 
-std::vector<Shape> read_children(QXmlStreamReader& xml, const Inherited& inherited) {
+std::optional<Shape> shape_of(const Node& node, const Inherited& inherited, Walk walk) {
+    const Properties properties = properties_of(node, walk.index);
+    if (!displayed(properties)) {
+        return std::nullopt;
+    }
+    const Inherited state = inherit(inherited, properties);
+    std::optional<Shape> shape;
+    if (node.name == element_more::USE) {
+        shape = used_shape(node, properties, state, walk);
+    } else if (is_container(node.name)) {
+        shape =
+            group_of(shapes_of_children(node, state, walk), properties, transform_of(properties));
+    } else if (is_shape(node.name)) {
+        std::optional<domain::Geometry> geometry = geometry_of(node.name, properties, state, node);
+        if (!geometry) {
+            return std::nullopt;
+        }
+        Shape plain{
+            {},
+            properties.value(QString{attribute::ID}).toStdString(),
+            std::move(*geometry),
+            {},
+            style_of(state, properties),
+            {},
+            {}};
+        const std::optional<domain::Rect> own_bounds = domain::bounds(plain);
+        if (const auto gradient = gradient_of(state.fill_server, walk.index, own_bounds);
+            gradient && plain.style.fill) {
+            plain.style.fill = *gradient;
+        }
+        if (const auto gradient = gradient_of(state.stroke_server, walk.index, own_bounds);
+            gradient && plain.style.stroke) {
+            plain.style.stroke->color = gradient->stops.front().color;
+        }
+        shape = domain::transformed(std::move(plain), transform_of(properties));
+    }
+    if (!shape) {
+        return std::nullopt;
+    }
+    return clipped(std::move(*shape), properties, state, walk);
+}
+
+std::vector<Shape> shapes_of_children(const Node& node, const Inherited& inherited, Walk walk) {
     std::vector<Shape> shapes;
-    while (xml.readNextStartElement()) {
-        if (std::optional<Shape> shape = read_element(xml, inherited)) {
+    for (const Node& child : node.children) {
+        // Definitions are drawn only where they are referenced.
+        if (child.name == element_more::DEFS || child.name == element_more::SYMBOL ||
+            child.name == element_more::CLIP_PATH || child.name == element_more::STYLE ||
+            child.name == element_more::LINEAR_GRADIENT ||
+            child.name == element_more::RADIAL_GRADIENT) {
+            continue;
+        }
+        if (std::optional<Shape> shape = shape_of(child, inherited, walk)) {
             shapes.push_back(std::move(*shape));
         }
     }
@@ -571,12 +934,17 @@ std::expected<std::vector<domain::Shape>, FileError> import_svg(const QByteArray
     if (!xml.readNextStartElement() || xml.name() != element::SVG) {
         return std::unexpected(xml.hasError() ? FileError::InvalidSvg : FileError::NotSvg);
     }
-    const Properties root = properties_of(xml.attributes());
-    const domain::Transform to_mm = transform_of(root).then(root_transform(root));
-    std::vector<Shape> shapes = read_children(xml, inherit(Inherited{}, root));
-    if (xml.hasError()) {
+    const std::optional<Node> root = read_node(xml, 0);
+    if (!root || xml.hasError()) {
         return std::unexpected(FileError::InvalidSvg);
     }
+    Index index;
+    index_nodes(*root, index);
+    const Properties root_properties = properties_of(*root, index);
+    const domain::Transform to_mm =
+        transform_of(root_properties).then(root_transform(root_properties));
+    std::vector<Shape> shapes =
+        shapes_of_children(*root, inherit(Inherited{}, root_properties), Walk{index, 0});
     for (Shape& shape : shapes) {
         shape = domain::transformed(std::move(shape), to_mm);
     }

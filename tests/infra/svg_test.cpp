@@ -100,3 +100,52 @@ TEST_CASE("files that are not SVG are refused", "[svg][import]") {
     REQUIRE(infra::import_svg("<html/>").error() == infra::FileError::NotSvg);
     REQUIRE(infra::import_svg("<svg><rect></svg>").error() == infra::FileError::InvalidSvg);
 }
+
+TEST_CASE("CSS classes, use and symbols are followed", "[svg][import]") {
+    const QByteArray svg = R"svg(<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100" width="100mm" height="100mm">
+  <style>/* brand */ .blue { fill: #0074D9 } #big { stroke: #000 }</style>
+  <defs>
+    <rect id="tile" class="blue" width="10" height="10"/>
+    <symbol id="pair"><circle r="2"/><circle cx="5" r="2"/></symbol>
+  </defs>
+  <use xlink:href="#tile" x="20" y="30"/>
+  <use href="#pair" x="50" y="50"/>
+  <rect id="big" class="blue" width="5" height="5"/>
+</svg>)svg";
+    const auto shapes = infra::import_svg(svg);
+    REQUIRE(shapes.has_value());
+    REQUIRE(shapes->size() == 3);
+    REQUIRE(domain::solid_color(shapes->at(0).style.fill) == domain::brand::ELECTRIC_BLUE);
+    REQUIRE_THAT(domain::bounds(shapes->at(0))->min.x, WithinAbs(20, TOLERANCE));
+    REQUIRE(std::get<domain::GroupGeometry>(shapes->at(1).geometry).children.size() == 2);
+    REQUIRE(shapes->at(2).style.stroke.has_value());
+}
+
+TEST_CASE("gradients, clip paths and tspans are read", "[svg][import]") {
+    const QByteArray svg = R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="fade"><stop offset="0" stop-color="#000"/><stop offset="100%"
+      stop-color="#fff"/></linearGradient>
+    <radialGradient id="glow" xlink:href="#fade" xmlns:xlink="http://www.w3.org/1999/xlink"/>
+    <clipPath id="round"><circle cx="50" cy="50" r="20"/></clipPath>
+  </defs>
+  <rect width="100" height="10" fill="url(#fade)"/>
+  <rect width="100" height="10" fill="url(#glow)"/>
+  <rect width="100" height="100" fill="red" clip-path="url(#round)"/>
+  <text x="5" y="90"><tspan x="5">first</tspan><tspan x="5" dy="10">second</tspan></text>
+</svg>)svg";
+    const auto shapes = infra::import_svg(svg);
+    REQUIRE(shapes.has_value());
+    REQUIRE(shapes->size() == 4);
+    const auto& linear = std::get<domain::Gradient>(*shapes->at(0).style.fill);
+    REQUIRE(linear.kind == domain::GradientKind::Linear);
+    REQUIRE(linear.stops.back().color == domain::brand::WHITE);
+    const auto& radial = std::get<domain::Gradient>(*shapes->at(1).style.fill);
+    REQUIRE(radial.kind == domain::GradientKind::Radial);
+    REQUIRE(radial.stops.size() == 2);
+    const auto& clip = std::get<domain::GroupGeometry>(shapes->at(2).geometry);
+    REQUIRE(clip.clip == domain::ClipMode::FirstChildClips);
+    REQUIRE(domain::kind_of(clip.children.front().geometry) == domain::ShapeKind::Ellipse);
+    REQUIRE(std::get<domain::TextGeometry>(shapes->at(3).geometry).content == "first\nsecond");
+}
