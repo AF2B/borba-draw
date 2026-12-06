@@ -1,5 +1,6 @@
 #include "borba/draw/domain/snap.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -51,6 +52,36 @@ Vector snap_offset(const Rect& box, Vector offset, const SnapField& field, doubl
     const double dx = snap_correction(xs, field.xs, field.grid_spacing, threshold).value_or(0.0);
     const double dy = snap_correction(ys, field.ys, field.grid_spacing, threshold).value_or(0.0);
     return offset + Vector{dx, dy};
+}
+
+std::vector<AlignmentLine>
+alignment_lines(const Rect& box, std::span<const Rect> others, double tolerance) {
+    std::vector<AlignmentLine> lines;
+    const std::array box_xs{box.min.x, box.center().x, box.max.x};
+    const std::array box_ys{box.min.y, box.center().y, box.max.y};
+    for (const Rect& other : others) {
+        const std::array other_xs{other.min.x, other.center().x, other.max.x};
+        const std::array other_ys{other.min.y, other.center().y, other.max.y};
+        const double top = std::min(box.min.y, other.min.y);
+        const double bottom = std::max(box.max.y, other.max.y);
+        const double left = std::min(box.min.x, other.min.x);
+        const double right = std::max(box.max.x, other.max.x);
+        for (const double x : box_xs) {
+            for (const double target : other_xs) {
+                if (std::abs(x - target) <= tolerance) {
+                    lines.push_back({{target, top}, {target, bottom}});
+                }
+            }
+        }
+        for (const double y : box_ys) {
+            for (const double target : other_ys) {
+                if (std::abs(y - target) <= tolerance) {
+                    lines.push_back({{left, target}, {right, target}});
+                }
+            }
+        }
+    }
+    return lines;
 }
 
 } // namespace borba::draw::domain

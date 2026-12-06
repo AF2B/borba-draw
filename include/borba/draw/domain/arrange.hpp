@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -47,5 +48,58 @@ std::vector<Vector> grid_array(int rows, int columns, Vector spacing);
 /// @param center the pivot
 /// @param sweep the angle covered; a full turn spreads the items evenly
 std::vector<Transform> circular_array(int count, Point center, Angle sweep);
+
+/// What a transformation typed in numbers does.
+enum class TransformKind : std::uint8_t {
+    Position, ///< Moves by (x, y), or puts the reference point at (x, y).
+    Rotate,   ///< Turns by an angle, counter-clockwise, around the reference point.
+    Scale,    ///< Scales by percentages; a negative one mirrors.
+    Size,     ///< Resizes to a width and height in millimetres.
+    Skew,     ///< Slants by horizontal and vertical angles.
+};
+
+/// One of the nine points of a box that a transformation keeps or aims.
+enum class Reference : std::uint8_t {
+    TopLeft,
+    Top,
+    TopRight,
+    Left,
+    Centre,
+    Right,
+    BottomLeft,
+    Bottom,
+    BottomRight,
+};
+
+/// How a position is read.
+enum class Placement : std::uint8_t {
+    Relative, ///< An offset from where the selection is.
+    Absolute, ///< Where the reference point goes on the page.
+};
+
+/// A transformation typed in numbers, as in a transformation panel.
+struct NumericTransform {
+    TransformKind kind = TransformKind::Position;
+    double first = 0.0;  ///< x, angle, horizontal percentage, width or horizontal skew.
+    double second = 0.0; ///< y, vertical percentage, height or vertical skew; unused by Rotate.
+    Placement placement = Placement::Relative;
+    Reference reference = Reference::Centre;
+};
+
+/// The point of a box at a reference.
+/// @param box the box
+/// @param reference which of its nine points
+Point reference_point(const Rect& box, Reference reference);
+
+/// The map of a numeric transformation of the selection whose bounds are `box`; nothing when
+/// it would squash the selection flat (a zero scale or size, a skew of 90°).
+/// @param box the bounds of the selection
+/// @param request what to do
+std::optional<Transform> numeric_map(const Rect& box, const NumericTransform& request);
+
+/// The maps of `copies` successive copies: the first applies `map` once, the second twice…
+/// @param map the step from one copy to the next
+/// @param copies how many copies
+std::vector<Transform> repeated(const Transform& map, int copies);
 
 } // namespace borba::draw::domain

@@ -115,3 +115,53 @@ TEST_CASE("the grid snaps to its nearest line", "[snap]") {
     const SnapField field{{}, {}, 5.0};
     require_point(snap_point({11.2, 23.9}, field, 1.5), {10, 25});
 }
+
+TEST_CASE("alignment lines show where a box lines up with others", "[snap]") {
+    const Rect moving{{0, 50}, {20, 60}};
+    const std::array others{Rect{{20, 0}, {40, 10}}, Rect{{100, 100}, {110, 110}}};
+    const auto lines = alignment_lines(moving, others, 0.01);
+    REQUIRE(lines.size() == 1);
+    REQUIRE(lines[0] == AlignmentLine{{20, 0}, {20, 60}});
+    REQUIRE(alignment_lines(moving, {}, 0.01).empty());
+}
+
+TEST_CASE("numeric transformations act on the reference point", "[transform]") {
+    const Rect box{{10, 10}, {30, 20}};
+    const auto moved = numeric_map(
+        box, {TransformKind::Position, 100, 50, Placement::Absolute, Reference::TopLeft});
+    REQUIRE(moved);
+    require_point(moved->apply(Point{10, 10}), {100, 50});
+
+    const auto sized =
+        numeric_map(box, {TransformKind::Size, 40, 5, Placement::Relative, Reference::TopLeft});
+    REQUIRE(sized);
+    require_point(sized->apply(Point{30, 20}), {50, 15});
+
+    const auto mirrored =
+        numeric_map(box, {TransformKind::Scale, -100, 100, Placement::Relative, Reference::Centre});
+    REQUIRE(mirrored);
+    require_point(mirrored->apply(Point{10, 10}), {30, 10});
+
+    const auto turned =
+        numeric_map(box, {TransformKind::Rotate, 90, 0, Placement::Relative, Reference::TopLeft});
+    REQUIRE(turned);
+    // Counter-clockwise on a page whose y grows downwards: right turns into up.
+    require_point(turned->apply(Point{20, 10}), {10, 0});
+
+    const auto skewed =
+        numeric_map(box, {TransformKind::Skew, 45, 0, Placement::Relative, Reference::TopLeft});
+    REQUIRE(skewed);
+    require_point(skewed->apply(Point{10, 20}), {20, 20});
+
+    REQUIRE_FALSE(
+        numeric_map(box, {TransformKind::Scale, 0, 100, Placement::Relative, Reference::Centre}));
+    REQUIRE_FALSE(
+        numeric_map(box, {TransformKind::Skew, 90, 0, Placement::Relative, Reference::Centre}));
+}
+
+TEST_CASE("copies of a transformation repeat it", "[transform]") {
+    const auto maps = repeated(Transform::translation({5, 0}), 3);
+    REQUIRE(maps.size() == 3);
+    require_point(maps[2].apply(Point{0, 0}), {15, 0});
+    REQUIRE(repeated(Transform{}, 0).empty());
+}

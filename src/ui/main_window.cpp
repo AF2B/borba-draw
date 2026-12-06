@@ -29,6 +29,7 @@
 #include "borba/draw/ui/panels.hpp"
 #include "borba/draw/ui/side_widgets.hpp"
 #include "borba/draw/ui/theme.hpp"
+#include "borba/draw/ui/transform_panel.hpp"
 #include "borba/draw/ui/wordmark.hpp"
 
 #include "file_paths.hpp"
@@ -426,6 +427,9 @@ void MainWindow::build_view_menu() {
     };
     toggle(tr("Show &Grid"), &CanvasSettings::show_grid);
     toggle(tr("Show G&uides"), &CanvasSettings::show_guides);
+    toggle(tr("S&mart Guides"), &CanvasSettings::smart_guides);
+    toggle(tr("&Wireframe"), &CanvasSettings::wireframe);
+    view->actions().back()->setShortcut(QKeySequence{tr("Shift+F9")});
     QAction* rulers = view->addAction(tr("Show &Rulers"));
     rulers->setCheckable(true);
     rulers->setChecked(true);
@@ -531,6 +535,11 @@ void MainWindow::build_docks() {
     styles->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
     styles->setWidget(new StylesPanel{controller_, styles});
     addDockWidget(Qt::RightDockWidgetArea, styles);
+    auto* transform = new QDockWidget{tr("TRANSFORM"), this};
+    transform->setObjectName(QStringLiteral("transform"));
+    transform->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
+    transform->setWidget(new TransformPanel{controller_, transform});
+    addDockWidget(Qt::RightDockWidgetArea, transform);
     auto* history = new QDockWidget{tr("HISTORY"), this};
     history->setObjectName(QStringLiteral("history"));
     history->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable);
@@ -538,10 +547,11 @@ void MainWindow::build_docks() {
     addDockWidget(Qt::RightDockWidgetArea, history);
     tabifyDockWidget(layers, styles);
     tabifyDockWidget(styles, history);
+    tabifyDockWidget(history, transform);
     layers->raise();
     resizeDocks({properties, layers}, {PROPERTIES_DOCK_SHARE, LAYERS_DOCK_SHARE}, Qt::Vertical);
     QMenu* panels = view_menu_->addMenu(tr("&Panels"));
-    for (const QDockWidget* dock : {properties, layers, styles, history}) {
+    for (const QDockWidget* dock : {properties, layers, styles, history, transform}) {
         panels->addAction(dock->toggleViewAction());
     }
 }

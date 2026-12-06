@@ -26,6 +26,13 @@ void paint_layers(QPainter& painter, const domain::Document& document);
 /// @param sheet the page painted
 void paint_sheet(QPainter& painter, const domain::Sheet& sheet);
 
+/// Paints every visible shape of the active page as a hairline outline, without fills,
+/// strokes or pictures (an image shows as its frame): the wireframe view, which shows exactly
+/// the lines a cutting machine follows.
+/// @param painter the painter, in page millimetres
+/// @param document the document painted
+void paint_wireframe(QPainter& painter, const domain::Document& document);
+
 /// Paints the page as a sheet of paper.
 /// @param painter the painter, in page millimetres
 /// @param page the page size

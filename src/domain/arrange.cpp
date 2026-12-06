@@ -111,4 +111,103 @@ std::vector<Transform> circular_array(int count, Point center, Angle sweep) {
     return maps;
 }
 
+namespace {
+
+constexpr double PERCENT = 100.0;
+/// Skews this close to a right angle would throw the shape to infinity.
+constexpr double MAX_SKEW_DEGREES = 89.0;
+
+/// The factor that takes `current` to `wanted`; 1 for a box flat on that axis.
+std::optional<double> size_factor(double current, double wanted) {
+    if (current < LENGTH_EPSILON) {
+        return 1.0;
+    }
+    if (std::abs(wanted) < LENGTH_EPSILON) {
+        return std::nullopt;
+    }
+    return wanted / current;
+}
+
+Transform about(Point pivot, const AffineMatrix& linear) {
+    return Transform::translation(Point{} - pivot)
+        .then(Transform::from_matrix(linear))
+        .then(Transform::translation(pivot - Point{}));
+}
+
+} // namespace
+
+Point reference_point(const Rect& box, Reference reference) {
+    const Point centre = box.center();
+    switch (reference) {
+    case Reference::TopLeft:
+        return box.min;
+    case Reference::Top:
+        return {centre.x, box.min.y};
+    case Reference::TopRight:
+        return {box.max.x, box.min.y};
+    case Reference::Left:
+        return {box.min.x, centre.y};
+    case Reference::Centre:
+        return centre;
+    case Reference::Right:
+        return {box.max.x, centre.y};
+    case Reference::BottomLeft:
+        return {box.min.x, box.max.y};
+    case Reference::Bottom:
+        return {centre.x, box.max.y};
+    case Reference::BottomRight:
+        return box.max;
+    }
+    return centre;
+}
+
+std::optional<Transform> numeric_map(const Rect& box, const NumericTransform& request) {
+    const Point pivot = reference_point(box, request.reference);
+    switch (request.kind) {
+    case TransformKind::Position:
+        return request.placement == Placement::Relative
+                   ? Transform::translation({request.first, request.second})
+                   : Transform::translation(Point{request.first, request.second} - pivot);
+    case TransformKind::Rotate:
+        // The page's y grows downwards, so a counter-clockwise turn is a negative angle.
+        return Transform::rotation(Angle::from_degrees(-request.first), pivot);
+    case TransformKind::Scale: {
+        const Scale factors{request.first / PERCENT, request.second / PERCENT};
+        if (std::abs(factors.x) < LENGTH_EPSILON || std::abs(factors.y) < LENGTH_EPSILON) {
+            return std::nullopt;
+        }
+        return Transform::scaling(factors, pivot);
+    }
+    case TransformKind::Size: {
+        const auto x = size_factor(box.width(), request.first);
+        const auto y = size_factor(box.height(), request.second);
+        if (!x || !y) {
+            return std::nullopt;
+        }
+        return Transform::scaling({*x, *y}, pivot);
+    }
+    case TransformKind::Skew: {
+        if (std::abs(request.first) > MAX_SKEW_DEGREES ||
+            std::abs(request.second) > MAX_SKEW_DEGREES) {
+            return std::nullopt;
+        }
+        const double horizontal = std::tan(Angle::from_degrees(request.first).radians);
+        const double vertical = std::tan(Angle::from_degrees(request.second).radians);
+        return about(pivot, {1.0, vertical, horizontal, 1.0, 0.0, 0.0});
+    }
+    }
+    return std::nullopt;
+}
+
+std::vector<Transform> repeated(const Transform& map, int copies) {
+    std::vector<Transform> maps;
+    maps.reserve(static_cast<std::size_t>(std::max(copies, 0)));
+    Transform current = map;
+    for (int copy = 0; copy < copies; ++copy) {
+        maps.push_back(current);
+        current = current.then(map);
+    }
+    return maps;
+}
+
 } // namespace borba::draw::domain
