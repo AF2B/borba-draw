@@ -893,6 +893,17 @@ std::expected<std::vector<domain::Shape>, FileError> decode_shapes(const QByteAr
     if (reader.failed()) {
         return std::unexpected(reader.failure());
     }
+    // Symbol ids only mean something in the drawing they came from; a pasted instance may land
+    // in another one, where the same id is another symbol.
+    const auto unlink = [](auto& self, std::vector<domain::Shape>& list) -> void {
+        for (domain::Shape& shape : list) {
+            if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+                group->symbol.reset();
+                self(self, group->children);
+            }
+        }
+    };
+    unlink(unlink, shapes);
     return shapes;
 }
 

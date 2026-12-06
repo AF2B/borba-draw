@@ -21,6 +21,7 @@ namespace {
 constexpr int THUMBNAIL_PX = 40;
 constexpr int THUMBNAIL_MARGIN_PX = 3;
 constexpr int SYMBOL_ID_ROLE = Qt::UserRole + 1;
+constexpr double HALF = 0.5;
 
 /// The shapes of a symbol drawn to fit a small square.
 QPixmap thumbnail(const domain::Symbol& symbol) {
@@ -41,8 +42,8 @@ QPixmap thumbnail(const domain::Symbol& symbol) {
     QPainter painter{&pixmap};
     painter.setRenderHint(QPainter::Antialiasing);
     painter.translate(
-        THUMBNAIL_MARGIN_PX + ((room - (box->width() * scale)) / 2.0),
-        THUMBNAIL_MARGIN_PX + ((room - (box->height() * scale)) / 2.0));
+        THUMBNAIL_MARGIN_PX + ((room - (box->width() * scale)) * HALF),
+        THUMBNAIL_MARGIN_PX + ((room - (box->height() * scale)) * HALF));
     painter.scale(scale, scale);
     painter.translate(-box->min.x, -box->min.y);
     for (const domain::Shape& shape : symbol.shapes) {

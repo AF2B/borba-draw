@@ -25,6 +25,14 @@ constexpr int OCTAL_BASE = 8;
 constexpr int MAX_OCTAL_DIGITS = 3;
 constexpr int BITS_PER_BYTE = 8;
 constexpr int PNG_PREDICTORS = 10;
+// The filter byte at the start of each PNG row.
+constexpr unsigned char PNG_SUB = 1;
+constexpr unsigned char PNG_UP = 2;
+constexpr unsigned char PNG_AVERAGE = 3;
+constexpr unsigned char PNG_PAETH = 4;
+constexpr std::uint64_t BYTE_MASK = 0xFFU;
+/// A name escape: `#` and two hexadecimal digits.
+constexpr qsizetype NAME_ESCAPE_LENGTH = 3;
 constexpr int BASE85 = 85;
 constexpr int BASE85_GROUP = 5;
 constexpr int BASE85_BYTES = 4;
@@ -35,8 +43,11 @@ constexpr int RUN_LENGTH_END = 128;
 constexpr int RUN_LENGTH_COPY_LIMIT = 128;
 constexpr int RUN_LENGTH_REPEAT_BASE = 257;
 
-const Object NULL_OBJECT{};
-const QByteArray TYPE_KEY{"Type"};
+/// The null every missing value resolves to.
+const Object& null_object() {
+    static const Object nothing{};
+    return nothing;
+}
 
 bool is_blank(char letter) {
     return letter == '\0' || letter == '\t' || letter == '\n' || letter == '\f' || letter == '\r' ||
@@ -91,6 +102,21 @@ std::optional<int> whole(const Object& object) {
     return static_cast<int>(*value);
 }
 
+/// The PNG "Paeth" guess: whichever neighbour is closest to left + up − corner.
+int paeth(int left, int up, int corner) {
+    const int estimate = left + up - corner;
+    const int to_left = std::abs(estimate - left);
+    const int to_up = std::abs(estimate - up);
+    const int to_corner = std::abs(estimate - corner);
+    if (to_left <= to_up && to_left <= to_corner) {
+        return left;
+    }
+    if (to_up <= to_corner) {
+        return up;
+    }
+    return corner;
+}
+
 /// Bytes of an image row as PNG filters left them, undone in place.
 QByteArray without_png_predictor(const QByteArray& data, int colours, int bits, int columns) {
     const qsizetype row =
@@ -112,25 +138,18 @@ QByteArray without_png_predictor(const QByteArray& data, int colours, int bits, 
                 index >= pixel ? static_cast<unsigned char>(previous.at(index - pixel)) : 0;
             int predicted = 0;
             switch (filter) {
-            case 1:
+            case PNG_SUB:
                 predicted = left;
                 break;
-            case 2:
+            case PNG_UP:
                 predicted = up;
                 break;
-            case 3:
+            case PNG_AVERAGE:
                 predicted = (left + up) / 2;
                 break;
-            case 4: {
-                const int estimate = left + up - corner;
-                const int to_left = std::abs(estimate - left);
-                const int to_up = std::abs(estimate - up);
-                const int to_corner = std::abs(estimate - corner);
-                predicted = (to_left <= to_up && to_left <= to_corner) ? left
-                            : (to_up <= to_corner)                     ? up
-                                                                       : corner;
+            case PNG_PAETH:
+                predicted = paeth(left, up, corner);
                 break;
-            }
             default:
                 break;
             }
@@ -190,11 +209,10 @@ QByteArray from_base85(const QByteArray& data) {
         }
         for (int index = 0; index < count - 1; ++index) {
             const auto shift = static_cast<unsigned>(BITS_PER_BYTE * (BASE85_BYTES - 1 - index));
-            result.append(static_cast<char>((value >> shift) & 0xFFU));
+            result.append(static_cast<char>((value >> shift) & BYTE_MASK));
         }
     };
-    for (qsizetype index = 0; index < data.size(); ++index) {
-        const char letter = data.at(index);
+    for (const char letter : data) {
         if (letter == '~') {
             break;
         }
@@ -284,7 +302,7 @@ std::optional<Reference> Object::reference() const {
 
 const Object& Dictionary::get(const QByteArray& key) const {
     const auto found = entries.find(key);
-    return found != entries.end() ? found->second : NULL_OBJECT;
+    return found != entries.end() ? found->second : null_object();
 }
 
 Lexer::Lexer(const QByteArray& bytes, qsizetype start)
@@ -435,7 +453,7 @@ Object Lexer::read_name() {
             text.append(
                 static_cast<char>(
                     (hex_value(at(position_ + 1)) * HEX_BASE) + hex_value(at(position_ + 2))));
-            position_ += 3;
+            position_ += NAME_ESCAPE_LENGTH;
         } else {
             text.append(letter);
             ++position_;
@@ -623,7 +641,7 @@ void ObjectTable::unpack_object_streams() {
     for (const auto& [number, object] : objects_) {
         const auto* stream = std::get_if<std::shared_ptr<const Stream>>(&object.value);
         if (stream != nullptr) {
-            const QByteArray* type = (*stream)->dictionary.get(TYPE_KEY).name();
+            const QByteArray* type = (*stream)->dictionary.get("Type").name();
             if (type != nullptr && *type == "ObjStm") {
                 packs.push_back(*stream);
             }
@@ -677,7 +695,7 @@ void ObjectTable::note_trailers(const QByteArray& bytes) {
     for (const auto& [number, object] : objects_) {
         const Stream* stream = object.stream();
         const QByteArray* type =
-            stream != nullptr ? stream->dictionary.get(TYPE_KEY).name() : nullptr;
+            stream != nullptr ? stream->dictionary.get("Type").name() : nullptr;
         if (type != nullptr && *type == "XRef") {
             note(stream->dictionary);
         }
@@ -693,11 +711,11 @@ const Object& ObjectTable::resolve(const Object& object) const {
         }
         const auto found = objects_.find(reference->number);
         if (found == objects_.end()) {
-            return NULL_OBJECT;
+            return null_object();
         }
         current = &found->second;
     }
-    return NULL_OBJECT;
+    return null_object();
 }
 
 const Dictionary* ObjectTable::catalog() const {
@@ -709,7 +727,7 @@ const Dictionary* ObjectTable::catalog() const {
     const Dictionary* found = nullptr;
     for (const auto& [number, object] : objects_) {
         const Dictionary* dictionary = object.dictionary();
-        const QByteArray* type = dictionary != nullptr ? dictionary->get(TYPE_KEY).name() : nullptr;
+        const QByteArray* type = dictionary != nullptr ? dictionary->get("Type").name() : nullptr;
         if (type != nullptr && *type == "Catalog") {
             found = dictionary;
         }

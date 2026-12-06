@@ -658,6 +658,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Mostrar g&amp;uias</translation>
     </message>
     <message>
+        <source>S&amp;mart Guides</source>
+        <translation>Guias &amp;inteligentes</translation>
+    </message>
+    <message>
+        <source>&amp;Wireframe</source>
+        <translation>&amp;Aramado</translation>
+    </message>
+    <message>
+        <source>Shift+F9</source>
+        <translation>Shift+F9</translation>
+    </message>
+    <message>
         <source>Show &amp;Rulers</source>
         <translation>Mostrar &amp;réguas</translation>
     </message>
@@ -728,6 +740,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>STYLES</source>
         <translation>ESTILOS</translation>
+    </message>
+    <message>
+        <source>TRANSFORM</source>
+        <translation>TRANSFORMAR</translation>
+    </message>
+    <message>
+        <source>SYMBOLS</source>
+        <translation>SÍMBOLOS</translation>
     </message>
     <message>
         <source>HISTORY</source>
@@ -898,6 +918,26 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Imprimir em tamanho &amp;real em folhas…</translation>
     </message>
     <message>
+        <source>S&amp;ymbol</source>
+        <translation>Sím&amp;bolo</translation>
+    </message>
+    <message>
+        <source>Convert to &amp;Symbol</source>
+        <translation>Converter em &amp;símbolo</translation>
+    </message>
+    <message>
+        <source>Ctrl+F3</source>
+        <translation>Ctrl+F3</translation>
+    </message>
+    <message>
+        <source>&amp;Break Link to Symbol</source>
+        <translation>&amp;Desvincular do símbolo</translation>
+    </message>
+    <message>
+        <source>&amp;Finish Editing Symbol</source>
+        <translation>&amp;Concluir edição do símbolo</translation>
+    </message>
+    <message>
         <source>Fit Text to Path</source>
         <translation>Encaixar texto no caminho</translation>
     </message>
@@ -952,6 +992,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>DXF drawing</source>
         <translation>Desenho DXF</translation>
+    </message>
+    <message>
+        <source>PDF and Illustrator</source>
+        <translation>PDF e Illustrator</translation>
+    </message>
+    <message>
+        <source>CorelDRAW and EPS (with Inkscape)</source>
+        <translation>CorelDRAW e EPS (com Inkscape)</translation>
     </message>
     <message>
         <source>Import</source>
@@ -1173,6 +1221,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Gerar &amp;peça…</translation>
     </message>
     <message>
+        <source>&amp;QR Code…</source>
+        <translation>Código &amp;QR…</translation>
+    </message>
+    <message>
         <source>B&amp;lend…</source>
         <translation>&amp;Mistura…</translation>
     </message>
@@ -1279,6 +1331,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Part</source>
         <translation>Peça</translation>
+    </message>
+    <message>
+        <source>Too long for a QR code.</source>
+        <translation>Longo demais para um código QR.</translation>
+    </message>
+    <message>
+        <source>QR code</source>
+        <translation>Código QR</translation>
     </message>
     <message>
         <source>Blend</source>
@@ -1456,6 +1516,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>O estilo não existe mais.</translation>
     </message>
     <message>
+        <source>The symbol no longer exists.</source>
+        <translation>O símbolo não existe mais.</translation>
+    </message>
+    <message>
         <source>Select an object first.</source>
         <translation>Selecione um objeto antes.</translation>
     </message>
@@ -1512,6 +1576,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>A seleção não tem furos para receber pontes.</translation>
     </message>
     <message>
+        <source>This page is not a symbol being edited.</source>
+        <translation>Esta página não é um símbolo em edição.</translation>
+    </message>
+    <message>
+        <source>A symbol cannot contain itself.</source>
+        <translation>Um símbolo não pode conter a si mesmo.</translation>
+    </message>
+    <message>
+        <source>Select an instance of a symbol.</source>
+        <translation>Selecione uma cópia de um símbolo.</translation>
+    </message>
+    <message>
         <source>The file could not be read.</source>
         <translation>Não foi possível ler o arquivo.</translation>
     </message>
@@ -1538,6 +1614,30 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>The SVG file is damaged.</source>
         <translation>O arquivo SVG está danificado.</translation>
+    </message>
+    <message>
+        <source>The file is not a PDF or Illustrator drawing.</source>
+        <translation>O arquivo não é um desenho PDF ou Illustrator.</translation>
+    </message>
+    <message>
+        <source>The PDF is protected; save an unprotected copy and import that.</source>
+        <translation>O PDF é protegido; salve uma cópia sem proteção e importe essa.</translation>
+    </message>
+    <message>
+        <source>The PDF has no drawing BorbaDraw can read on its first page.</source>
+        <translation>O PDF não tem, na primeira página, desenho que o BorbaDraw consiga ler.</translation>
+    </message>
+    <message>
+        <source>EPS and old Illustrator files need Inkscape installed to be imported.</source>
+        <translation>Arquivos EPS e Illustrator antigos precisam do Inkscape instalado para serem importados.</translation>
+    </message>
+    <message>
+        <source>CorelDRAW, EPS and old Illustrator files need Inkscape (free, inkscape.org) installed to be imported.</source>
+        <translation>Arquivos CorelDRAW, EPS e Illustrator antigos precisam do Inkscape (gratuito, inkscape.org) instalado para serem importados.</translation>
+    </message>
+    <message>
+        <source>Inkscape could not convert the file.</source>
+        <translation>O Inkscape não conseguiu converter o arquivo.</translation>
     </message>
     <message>
         <source>Draw</source>
@@ -1714,6 +1814,34 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Engraving Hatch</source>
         <translation>Hachura de gravação</translation>
+    </message>
+    <message>
+        <source>New Symbol</source>
+        <translation>Novo símbolo</translation>
+    </message>
+    <message>
+        <source>Place Symbol</source>
+        <translation>Inserir símbolo</translation>
+    </message>
+    <message>
+        <source>Edit Symbol</source>
+        <translation>Editar símbolo</translation>
+    </message>
+    <message>
+        <source>Finish Editing Symbol</source>
+        <translation>Concluir edição do símbolo</translation>
+    </message>
+    <message>
+        <source>Rename Symbol</source>
+        <translation>Renomear símbolo</translation>
+    </message>
+    <message>
+        <source>Delete Symbol</source>
+        <translation>Excluir símbolo</translation>
+    </message>
+    <message>
+        <source>Break Link to Symbol</source>
+        <translation>Desvincular do símbolo</translation>
     </message>
     <message>
         <source>Midnight Blue</source>
@@ -2053,6 +2181,46 @@ Total: %8</translation>
         <source>Turns</source>
         <translation>Voltas</translation>
     </message>
+    <message>
+        <source>QR Code</source>
+        <translation>Código QR</translation>
+    </message>
+    <message>
+        <source>Low (7 %)</source>
+        <translation>Baixa (7 %)</translation>
+    </message>
+    <message>
+        <source>Medium (15 %)</source>
+        <translation>Média (15 %)</translation>
+    </message>
+    <message>
+        <source>Quartile (25 %)</source>
+        <translation>Alta (25 %)</translation>
+    </message>
+    <message>
+        <source>High (30 %)</source>
+        <translation>Máxima (30 %)</translation>
+    </message>
+    <message>
+        <source>Too long for a QR code.</source>
+        <translation>Longo demais para um código QR.</translation>
+    </message>
+    <message>
+        <source>%1 × %1 modules of %2 mm</source>
+        <translation>%1 × %1 módulos de %2 mm</translation>
+    </message>
+    <message>
+        <source>Text or address</source>
+        <translation>Texto ou endereço</translation>
+    </message>
+    <message>
+        <source>Damage it survives</source>
+        <translation>Dano que suporta</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Tamanho</translation>
+    </message>
 </context>
 <context>
     <name>PropertiesPanel</name>
@@ -2252,6 +2420,72 @@ Total: %8</translation>
     <message>
         <source>Name</source>
         <translation>Nome</translation>
+    </message>
+</context>
+<context>
+    <name>SymbolsPanel</name>
+    <message>
+        <source>Finish Editing</source>
+        <translation>Concluir edição</translation>
+    </message>
+    <message>
+        <source>Double click places the symbol; F2 renames it.</source>
+        <translation>Clique duplo insere o símbolo; F2 renomeia.</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Novo</translation>
+    </message>
+    <message>
+        <source>Turn the selection into a symbol</source>
+        <translation>Transformar a seleção em símbolo</translation>
+    </message>
+    <message>
+        <source>Place</source>
+        <translation>Inserir</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Excluir</translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n time(s)</source>
+        <translation>
+            <numerusform>Inserido %n vez</numerusform>
+            <numerusform>Inserido %n vezes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Editing “%1”</source>
+        <translation>Editando “%1”</translation>
+    </message>
+    <message>
+        <source>Editing a symbol</source>
+        <translation>Editando um símbolo</translation>
+    </message>
+    <message>
+        <source>Symbol %1</source>
+        <translation>Símbolo %1</translation>
+    </message>
+    <message>
+        <source>Pick a symbol in the list.</source>
+        <translation>Escolha um símbolo na lista.</translation>
+    </message>
+    <message>
+        <source>Symbol: %1</source>
+        <translation>Símbolo: %1</translation>
+    </message>
+    <message>
+        <source>Delete Symbol</source>
+        <translation>Excluir símbolo</translation>
+    </message>
+    <message>
+        <source>Delete the symbol? Its instances stay in the drawing as plain groups.</source>
+        <translation>Excluir o símbolo? As cópias continuam no desenho como grupos comuns.</translation>
     </message>
 </context>
 <context>
@@ -2534,6 +2768,93 @@ Total: %8</translation>
     <message>
         <source>Nothing to trace with these settings.</source>
         <translation>Nada para vetorizar com estes ajustes.</translation>
+    </message>
+</context>
+<context>
+    <name>TransformPanel</name>
+    <message>
+        <source>Relative to where it is</source>
+        <translation>Relativo à posição atual</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Posição</translation>
+    </message>
+    <message>
+        <source>Rotate</source>
+        <translation>Girar</translation>
+    </message>
+    <message>
+        <source>Scale and Mirror</source>
+        <translation>Escala e espelhamento</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Tamanho</translation>
+    </message>
+    <message>
+        <source>Skew</source>
+        <translation>Inclinar</translation>
+    </message>
+    <message>
+        <source>0 transforms the selection itself</source>
+        <translation>0 transforma a própria seleção</translation>
+    </message>
+    <message>
+        <source>Transformation</source>
+        <translation>Transformação</translation>
+    </message>
+    <message>
+        <source>Reference point</source>
+        <translation>Ponto de referência</translation>
+    </message>
+    <message>
+        <source>Copies</source>
+        <translation>Cópias</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>x (mm)</source>
+        <translation>x (mm)</translation>
+    </message>
+    <message>
+        <source>y (mm)</source>
+        <translation>y (mm)</translation>
+    </message>
+    <message>
+        <source>Angle (°, counter-clockwise)</source>
+        <translation>Ângulo (°, anti-horário)</translation>
+    </message>
+    <message>
+        <source>Horizontal (%, negative mirrors)</source>
+        <translation>Horizontal (%, negativo espelha)</translation>
+    </message>
+    <message>
+        <source>Vertical (%, negative mirrors)</source>
+        <translation>Vertical (%, negativo espelha)</translation>
+    </message>
+    <message>
+        <source>Width (mm)</source>
+        <translation>Largura (mm)</translation>
+    </message>
+    <message>
+        <source>Height (mm)</source>
+        <translation>Altura (mm)</translation>
+    </message>
+    <message>
+        <source>Horizontal (°)</source>
+        <translation>Horizontal (°)</translation>
+    </message>
+    <message>
+        <source>Vertical (°)</source>
+        <translation>Vertical (°)</translation>
+    </message>
+    <message>
+        <source>That would squash the selection flat.</source>
+        <translation>Isso achataria a seleção por completo.</translation>
     </message>
 </context>
 <context>
@@ -2883,6 +3204,18 @@ Total: %8</translation>
         <translation>Mostrar g&amp;uias</translation>
     </message>
     <message>
+        <source>S&amp;mart Guides</source>
+        <translation>Guias &amp;inteligentes</translation>
+    </message>
+    <message>
+        <source>&amp;Wireframe</source>
+        <translation>&amp;Aramado</translation>
+    </message>
+    <message>
+        <source>Shift+F9</source>
+        <translation>Shift+F9</translation>
+    </message>
+    <message>
         <source>Show &amp;Rulers</source>
         <translation>Mostrar &amp;réguas</translation>
     </message>
@@ -2953,6 +3286,14 @@ Total: %8</translation>
     <message>
         <source>STYLES</source>
         <translation>ESTILOS</translation>
+    </message>
+    <message>
+        <source>TRANSFORM</source>
+        <translation>TRANSFORMAR</translation>
+    </message>
+    <message>
+        <source>SYMBOLS</source>
+        <translation>SÍMBOLOS</translation>
     </message>
     <message>
         <source>HISTORY</source>
@@ -3123,6 +3464,26 @@ Total: %8</translation>
         <translation>Imprimir em tamanho &amp;real em folhas…</translation>
     </message>
     <message>
+        <source>S&amp;ymbol</source>
+        <translation>Sím&amp;bolo</translation>
+    </message>
+    <message>
+        <source>Convert to &amp;Symbol</source>
+        <translation>Converter em &amp;símbolo</translation>
+    </message>
+    <message>
+        <source>Ctrl+F3</source>
+        <translation>Ctrl+F3</translation>
+    </message>
+    <message>
+        <source>&amp;Break Link to Symbol</source>
+        <translation>&amp;Desvincular do símbolo</translation>
+    </message>
+    <message>
+        <source>&amp;Finish Editing Symbol</source>
+        <translation>&amp;Concluir edição do símbolo</translation>
+    </message>
+    <message>
         <source>Fit Text to Path</source>
         <translation>Encaixar texto no caminho</translation>
     </message>
@@ -3177,6 +3538,14 @@ Total: %8</translation>
     <message>
         <source>DXF drawing</source>
         <translation>Desenho DXF</translation>
+    </message>
+    <message>
+        <source>PDF and Illustrator</source>
+        <translation>PDF e Illustrator</translation>
+    </message>
+    <message>
+        <source>CorelDRAW and EPS (with Inkscape)</source>
+        <translation>CorelDRAW e EPS (com Inkscape)</translation>
     </message>
     <message>
         <source>Import</source>
@@ -3358,6 +3727,10 @@ Total: %8</translation>
         <translation>Gerar &amp;peça…</translation>
     </message>
     <message>
+        <source>&amp;QR Code…</source>
+        <translation>Código &amp;QR…</translation>
+    </message>
+    <message>
         <source>B&amp;lend…</source>
         <translation>&amp;Mistura…</translation>
     </message>
@@ -3464,6 +3837,14 @@ Total: %8</translation>
     <message>
         <source>Part</source>
         <translation>Peça</translation>
+    </message>
+    <message>
+        <source>Too long for a QR code.</source>
+        <translation>Longo demais para um código QR.</translation>
+    </message>
+    <message>
+        <source>QR code</source>
+        <translation>Código QR</translation>
     </message>
     <message>
         <source>Blend</source>
@@ -3800,6 +4181,159 @@ Total: %8</translation>
     <message>
         <source>Name</source>
         <translation>Nome</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::SymbolsPanel</name>
+    <message>
+        <source>Finish Editing</source>
+        <translation>Concluir edição</translation>
+    </message>
+    <message>
+        <source>Double click places the symbol; F2 renames it.</source>
+        <translation>Clique duplo insere o símbolo; F2 renomeia.</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>Novo</translation>
+    </message>
+    <message>
+        <source>Turn the selection into a symbol</source>
+        <translation>Transformar a seleção em símbolo</translation>
+    </message>
+    <message>
+        <source>Place</source>
+        <translation>Inserir</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Editar</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Excluir</translation>
+    </message>
+    <message numerus="yes">
+        <source>Placed %n time(s)</source>
+        <translation>
+            <numerusform>Inserido %n vez</numerusform>
+            <numerusform>Inserido %n vezes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Editing “%1”</source>
+        <translation>Editando “%1”</translation>
+    </message>
+    <message>
+        <source>Editing a symbol</source>
+        <translation>Editando um símbolo</translation>
+    </message>
+    <message>
+        <source>Symbol %1</source>
+        <translation>Símbolo %1</translation>
+    </message>
+    <message>
+        <source>Pick a symbol in the list.</source>
+        <translation>Escolha um símbolo na lista.</translation>
+    </message>
+    <message>
+        <source>Symbol: %1</source>
+        <translation>Símbolo: %1</translation>
+    </message>
+    <message>
+        <source>Delete Symbol</source>
+        <translation>Excluir símbolo</translation>
+    </message>
+    <message>
+        <source>Delete the symbol? Its instances stay in the drawing as plain groups.</source>
+        <translation>Excluir o símbolo? As cópias continuam no desenho como grupos comuns.</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::TransformPanel</name>
+    <message>
+        <source>Relative to where it is</source>
+        <translation>Relativo à posição atual</translation>
+    </message>
+    <message>
+        <source>Position</source>
+        <translation>Posição</translation>
+    </message>
+    <message>
+        <source>Rotate</source>
+        <translation>Girar</translation>
+    </message>
+    <message>
+        <source>Scale and Mirror</source>
+        <translation>Escala e espelhamento</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Tamanho</translation>
+    </message>
+    <message>
+        <source>Skew</source>
+        <translation>Inclinar</translation>
+    </message>
+    <message>
+        <source>0 transforms the selection itself</source>
+        <translation>0 transforma a própria seleção</translation>
+    </message>
+    <message>
+        <source>Transformation</source>
+        <translation>Transformação</translation>
+    </message>
+    <message>
+        <source>Reference point</source>
+        <translation>Ponto de referência</translation>
+    </message>
+    <message>
+        <source>Copies</source>
+        <translation>Cópias</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Aplicar</translation>
+    </message>
+    <message>
+        <source>x (mm)</source>
+        <translation>x (mm)</translation>
+    </message>
+    <message>
+        <source>y (mm)</source>
+        <translation>y (mm)</translation>
+    </message>
+    <message>
+        <source>Angle (°, counter-clockwise)</source>
+        <translation>Ângulo (°, anti-horário)</translation>
+    </message>
+    <message>
+        <source>Horizontal (%, negative mirrors)</source>
+        <translation>Horizontal (%, negativo espelha)</translation>
+    </message>
+    <message>
+        <source>Vertical (%, negative mirrors)</source>
+        <translation>Vertical (%, negativo espelha)</translation>
+    </message>
+    <message>
+        <source>Width (mm)</source>
+        <translation>Largura (mm)</translation>
+    </message>
+    <message>
+        <source>Height (mm)</source>
+        <translation>Altura (mm)</translation>
+    </message>
+    <message>
+        <source>Horizontal (°)</source>
+        <translation>Horizontal (°)</translation>
+    </message>
+    <message>
+        <source>Vertical (°)</source>
+        <translation>Vertical (°)</translation>
+    </message>
+    <message>
+        <source>That would squash the selection flat.</source>
+        <translation>Isso achataria a seleção por completo.</translation>
     </message>
 </context>
 <context>

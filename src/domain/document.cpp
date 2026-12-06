@@ -397,7 +397,8 @@ Document::redefine_symbol(SymbolId id, std::vector<Shape> shapes) {
         return std::unexpected(DocumentError::SymbolNotFound);
     }
     found->shapes = std::move(shapes);
-    const Symbol symbol = *found;
+    // Only other symbols' shapes change below: the definition stays where it is.
+    const Symbol& symbol = *found;
     for (Sheet& sheet : sheets_) {
         for (Layer& layer : sheet.layers) {
             refresh_instances(layer.shapes, symbol);

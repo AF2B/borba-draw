@@ -19,7 +19,11 @@ constexpr int BITS_PER_BYTE = 8;
 constexpr std::size_t BYTE_BITS = 8;
 constexpr int SIZE_BASE = 17;
 constexpr int SIZE_PER_VERSION = 4;
-constexpr int MASKS = 8;
+constexpr std::size_t MASKS = 8;
+/// Every third row or column, in the mask rules.
+constexpr int THIRD = 3;
+/// Fewest corners of an outline.
+constexpr std::size_t MIN_CORNERS = 3;
 
 // Tables of ISO/IEC 18004, indexed by correction level then version (index 0 unused).
 constexpr std::array<std::array<int, VERSIONS>, 4> ECC_PER_BLOCK{{
@@ -51,11 +55,12 @@ constexpr int LAST_SHORT_COUNT_VERSION = 9;
 constexpr int MAX_TERMINATOR_BITS = 4;
 constexpr std::array<std::uint8_t, 2> PAD_BYTES{0xEC, 0x11};
 constexpr unsigned GF_REDUCER = 0x11D;
+constexpr unsigned HIGH_BIT = 7U;
 constexpr unsigned FORMAT_GENERATOR = 0x537;
 constexpr unsigned FORMAT_MASK = 0x5412;
-constexpr int FORMAT_ECC_BITS = 10;
+constexpr unsigned FORMAT_ECC_BITS = 10U;
 constexpr unsigned VERSION_GENERATOR = 0x1F25;
-constexpr int VERSION_ECC_BITS = 12;
+constexpr unsigned VERSION_ECC_BITS = 12U;
 constexpr int VERSION_BITS = 18;
 constexpr int FIRST_VERSION_WITH_INFO = 7;
 constexpr int TIMING = 6;
@@ -75,21 +80,13 @@ std::size_t level(QrCorrection correction) {
 
 /// The two format bits of a correction level, as the standard numbers them.
 unsigned format_level(QrCorrection correction) {
-    switch (correction) {
-    case QrCorrection::Low:
-        return 1;
-    case QrCorrection::Medium:
-        return 0;
-    case QrCorrection::Quartile:
-        return 3;
-    case QrCorrection::High:
-        return 2;
-    }
-    return 0;
+    // Low, Medium, Quartile, High: the standard numbers them 1, 0, 3, 2.
+    constexpr std::array<unsigned, 4> FORMAT_LEVELS{1U, 0U, 3U, 2U};
+    return FORMAT_LEVELS.at(level(correction));
 }
 
 int side(int version) {
-    return SIZE_BASE + SIZE_PER_VERSION * version;
+    return SIZE_BASE + (SIZE_PER_VERSION * version);
 }
 
 /// Modules left for data and correction once the fixed patterns are drawn.
@@ -97,14 +94,14 @@ int raw_modules(int version) {
     constexpr int GROWTH = 16;
     constexpr int BASE = 128;
     constexpr int OFFSET = 64;
-    int result = ((GROWTH * version) + BASE) * version + OFFSET;
+    int result = (((GROWTH * version) + BASE) * version) + OFFSET;
     if (version >= 2) {
         constexpr int ALIGNMENT_SPAN = 7;
         constexpr int PER_PATTERN = 25;
         constexpr int SHARED_TIMING = 10;
         constexpr int OVERLAP = 55;
         const int alignments = (version / ALIGNMENT_SPAN) + 2;
-        result -= ((PER_PATTERN * alignments) - SHARED_TIMING) * alignments - OVERLAP;
+        result -= (((PER_PATTERN * alignments) - SHARED_TIMING) * alignments) - OVERLAP;
         if (version >= FIRST_VERSION_WITH_INFO) {
             constexpr int VERSION_INFO_MODULES = 36;
             result -= VERSION_INFO_MODULES;
@@ -149,7 +146,7 @@ std::vector<int> alignment_positions(int version) {
 std::uint8_t gf_multiply(std::uint8_t left, std::uint8_t right) {
     unsigned product = 0;
     for (int bit = BITS_PER_BYTE - 1; bit >= 0; --bit) {
-        product = (product << 1U) ^ ((product >> (BITS_PER_BYTE - 1)) * GF_REDUCER);
+        product = (product << 1U) ^ ((product >> HIGH_BIT) * GF_REDUCER);
         product ^= ((static_cast<unsigned>(right) >> static_cast<unsigned>(bit)) & 1U) * left;
     }
     return static_cast<std::uint8_t>(product);
@@ -297,11 +294,11 @@ bool bit_of(unsigned value, int index) {
 }
 
 void draw_format(Grid& grid, QrCorrection correction, int mask) {
-    constexpr int MASK_BITS = 3;
+    constexpr unsigned MASK_BITS = 3U;
     const unsigned data = (format_level(correction) << MASK_BITS) | static_cast<unsigned>(mask);
     unsigned remainder = data;
-    for (int round = 0; round < FORMAT_ECC_BITS; ++round) {
-        remainder = (remainder << 1U) ^ ((remainder >> (FORMAT_ECC_BITS - 1)) * FORMAT_GENERATOR);
+    for (unsigned round = 0; round < FORMAT_ECC_BITS; ++round) {
+        remainder = (remainder << 1U) ^ ((remainder >> (FORMAT_ECC_BITS - 1U)) * FORMAT_GENERATOR);
     }
     const unsigned bits = ((data << FORMAT_ECC_BITS) | remainder) ^ FORMAT_MASK;
     const int size = grid.size;
@@ -331,8 +328,9 @@ void draw_version(Grid& grid, int version) {
         return;
     }
     auto remainder = static_cast<unsigned>(version);
-    for (int round = 0; round < VERSION_ECC_BITS; ++round) {
-        remainder = (remainder << 1U) ^ ((remainder >> (VERSION_ECC_BITS - 1)) * VERSION_GENERATOR);
+    for (unsigned round = 0; round < VERSION_ECC_BITS; ++round) {
+        remainder =
+            (remainder << 1U) ^ ((remainder >> (VERSION_ECC_BITS - 1U)) * VERSION_GENERATOR);
     }
     const unsigned bits = (static_cast<unsigned>(version) << VERSION_ECC_BITS) | remainder;
     constexpr int ROWS = 3;
@@ -412,26 +410,22 @@ void draw_codewords(Grid& grid, std::span<const std::uint8_t> codewords) {
     }
 }
 
+using MaskRule = bool (*)(int, int);
+
+/// The eight mask patterns of the standard, by number: a module flips where its rule holds.
+constexpr std::array<MaskRule, MASKS> MASK_RULES{
+    [](int x, int y) { return (x + y) % 2 == 0; },
+    [](int /*x*/, int y) { return y % 2 == 0; },
+    [](int x, int /*y*/) { return x % THIRD == 0; },
+    [](int x, int y) { return (x + y) % THIRD == 0; },
+    [](int x, int y) { return ((x / THIRD) + (y / 2)) % 2 == 0; },
+    [](int x, int y) { return ((x * y) % 2) + ((x * y) % THIRD) == 0; },
+    [](int x, int y) { return (((x * y) % 2) + ((x * y) % THIRD)) % 2 == 0; },
+    [](int x, int y) { return (((x + y) % 2) + ((x * y) % THIRD)) % 2 == 0; },
+};
+
 bool masked(int mask, int x, int y) {
-    constexpr int THREE = 3;
-    switch (mask) {
-    case 0:
-        return (x + y) % 2 == 0;
-    case 1:
-        return y % 2 == 0;
-    case 2:
-        return x % THREE == 0;
-    case 3:
-        return (x + y) % THREE == 0;
-    case 4:
-        return ((x / THREE) + (y / 2)) % 2 == 0;
-    case 5:
-        return ((x * y) % 2) + ((x * y) % THREE) == 0;
-    case 6:
-        return (((x * y) % 2) + ((x * y) % THREE)) % 2 == 0;
-    default:
-        return (((x + y) % 2) + ((x * y) % THREE)) % 2 == 0;
-    }
+    return MASK_RULES.at(static_cast<std::size_t>(mask))(x, y);
 }
 
 void apply_mask(Grid& grid, int mask) {
@@ -554,7 +548,8 @@ std::expected<QrCode, QrError> qr_encode(std::string_view text, QrCorrection cor
 
     Grid best;
     int best_penalty = std::numeric_limits<int>::max();
-    for (int mask = 0; mask < MASKS; ++mask) {
+    for (std::size_t number = 0; number < MASKS; ++number) {
+        const auto mask = static_cast<int>(number);
         Grid candidate = grid;
         apply_mask(candidate, mask);
         draw_format(candidate, correction, mask);
@@ -578,7 +573,7 @@ Path qr_outline(const QrCode& code, double module, Point origin) {
     for (const std::vector<Point>& loop :
          pixel_loops(bitmap, {}).value_or(std::vector<std::vector<Point>>{})) {
         const std::vector<Point> corners = without_collinear(loop);
-        if (corners.size() < 3) {
+        if (corners.size() < MIN_CORNERS) {
             continue;
         }
         const auto place = [&](Point corner) {

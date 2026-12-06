@@ -31,6 +31,18 @@ constexpr double MM_PER_UNIT = 25.4 / 72.0;
 constexpr std::array<double, 4> LETTER_BOX{0.0, 0.0, 612.0, 792.0};
 constexpr std::size_t BOX_VALUES = 4;
 constexpr std::size_t MATRIX_VALUES = 6;
+/// Operands of one, two and three points.
+constexpr std::size_t ONE_POINT = 2;
+constexpr std::size_t TWO_POINTS = 4;
+constexpr std::size_t THREE_POINTS = 6;
+// Components of a CMYK colour, in order.
+constexpr std::size_t CYAN = 0;
+constexpr std::size_t MAGENTA = 1;
+constexpr std::size_t YELLOW = 2;
+constexpr std::size_t KEY = 3;
+// Entries of an /Indexed colour space array: [/Indexed base highest lookup].
+constexpr std::size_t INDEXED_BASE = 1;
+constexpr std::size_t INDEXED_LOOKUP = 3;
 /// The header may be preceded by junk, within the first kilobyte.
 constexpr qsizetype HEADER_WINDOW = 1024;
 constexpr QByteArrayView PDF_HEADER{"%PDF"};
@@ -43,9 +55,9 @@ constexpr std::size_t MAX_OPERATORS = 20'000'000;
 constexpr double HAIRLINE_MM = 0.1;
 constexpr double FULL_CHANNEL = 255.0;
 constexpr int BITS_PER_COMPONENT = 8;
-constexpr int GREY_COMPONENTS = 1;
-constexpr int RGB_COMPONENTS = 3;
-constexpr int CMYK_COMPONENTS = 4;
+constexpr std::size_t GREY_COMPONENTS = 1;
+constexpr std::size_t RGB_COMPONENTS = 3;
+constexpr std::size_t CMYK_COMPONENTS = 4;
 /// Inkscape gets this long to convert one file.
 constexpr int CONVERSION_TIMEOUT_MS = 120'000;
 
@@ -85,12 +97,42 @@ domain::Color grey(double value) {
     return domain::Color::rgb(level, level, level);
 }
 
-domain::Color from_cmyk(double cyan, double magenta, double yellow, double black) {
-    const double light = 1.0 - std::clamp(black, 0.0, 1.0);
+/// A CMYK colour on screen, the simple way: each ink takes away its share of light.
+/// @param values cyan, magenta, yellow and black, 0 to 1
+domain::Color from_cmyk(std::span<const double, CMYK_COMPONENTS> values) {
+    const double light = 1.0 - std::clamp(values[KEY], 0.0, 1.0);
     return domain::Color::rgb(
-        channel((1.0 - cyan) * light),
-        channel((1.0 - magenta) * light),
-        channel((1.0 - yellow) * light));
+        channel((1.0 - values[CYAN]) * light),
+        channel((1.0 - values[MAGENTA]) * light),
+        channel((1.0 - values[YELLOW]) * light));
+}
+
+/// Numbers per colour in a space; one for grey, tints, indices and patterns.
+std::size_t components_of(SpaceKind kind) {
+    switch (kind) {
+    case SpaceKind::Rgb:
+        return RGB_COMPONENTS;
+    case SpaceKind::Cmyk:
+        return CMYK_COMPONENTS;
+    case SpaceKind::Grey:
+    case SpaceKind::Tint:
+    case SpaceKind::Indexed:
+    case SpaceKind::Pattern:
+        return GREY_COMPONENTS;
+    }
+    return GREY_COMPONENTS;
+}
+
+/// The device space with that many numbers per colour.
+SpaceKind kind_of_components(std::size_t components) {
+    switch (components) {
+    case CMYK_COMPONENTS:
+        return SpaceKind::Cmyk;
+    case RGB_COMPONENTS:
+        return SpaceKind::Rgb;
+    default:
+        return SpaceKind::Grey;
+    }
 }
 
 std::vector<double> numbers_of(std::span<const Object> operands) {
@@ -138,6 +180,15 @@ std::optional<domain::Transform> matrix_of(const Object& object, const ObjectTab
         matrix.at(index) = *value;
     }
     return domain::Transform::from_matrix(matrix);
+}
+
+/// The entry a numeric code picks, the first one for codes out of range.
+template <class Value, std::size_t Count>
+Value coded(const std::array<Value, Count>& table, double code) {
+    const auto index = code >= 0.0 && code < static_cast<double>(Count)
+                           ? static_cast<std::size_t>(code)
+                           : std::size_t{0};
+    return table.at(index);
 }
 
 /// A page with what it inherits from the page tree.
@@ -190,7 +241,7 @@ public:
         if (depth > MAX_NESTING) {
             return;
         }
-        state_ = state;
+        state_ = std::move(state);
         stack_.clear();
         path_ = {};
         pdf::Lexer lexer{content, 0};
@@ -238,8 +289,15 @@ private:
         const Dictionary* resources,
         int depth) {
         const std::vector<double> values = numbers_of(operands);
+        if (!std::ranges::all_of(values, [](double number) { return std::isfinite(number); })) {
+            return; // Damaged numbers would throw shapes to infinity.
+        }
         const auto value = [&values](std::size_t index) {
             return index < values.size() ? values[index] : 0.0;
+        };
+        // The n-th point of the operands: x and y one after the other.
+        const auto point = [&value](std::size_t pair) {
+            return domain::Point{value(2 * pair), value((2 * pair) + 1)};
         };
         if (op == "q") {
             stack_.push_back(state_);
@@ -249,25 +307,19 @@ private:
                 stack_.pop_back();
             }
         } else if (op == "cm" && values.size() == MATRIX_VALUES) {
-            state_.matrix = domain::Transform::from_matrix(
-                                {value(0), value(1), value(2), value(3), value(4), value(5)})
-                                .then(state_.matrix);
+            domain::AffineMatrix matrix{};
+            std::ranges::copy(values, matrix.begin());
+            state_.matrix = domain::Transform::from_matrix(matrix).then(state_.matrix);
         } else if (op == "w" && !values.empty()) {
             state_.line_width = std::abs(value(0));
         } else if (op == "J" && !values.empty()) {
-            constexpr int ROUND = 1;
-            constexpr int SQUARE = 2;
-            const auto code = static_cast<int>(value(0));
-            state_.cap = code == ROUND    ? domain::LineCap::Round
-                         : code == SQUARE ? domain::LineCap::Square
-                                          : domain::LineCap::Butt;
+            constexpr std::array CAPS{
+                domain::LineCap::Butt, domain::LineCap::Round, domain::LineCap::Square};
+            state_.cap = coded(CAPS, value(0));
         } else if (op == "j" && !values.empty()) {
-            constexpr int ROUND = 1;
-            constexpr int BEVEL = 2;
-            const auto code = static_cast<int>(value(0));
-            state_.join = code == ROUND   ? domain::LineJoin::Round
-                          : code == BEVEL ? domain::LineJoin::Bevel
-                                          : domain::LineJoin::Miter;
+            constexpr std::array JOINS{
+                domain::LineJoin::Miter, domain::LineJoin::Round, domain::LineJoin::Bevel};
+            state_.join = coded(JOINS, value(0));
         } else if (op == "g" || op == "G") {
             set_space(op == "G", ColourSpace{SpaceKind::Grey, {}, {}}, values);
         } else if (op == "rg" || op == "RG") {
@@ -281,26 +333,25 @@ private:
             const bool stroking = op == "SC" || op == "SCN";
             const ColourSpace& space = stroking ? state_.stroke_space : state_.fill_space;
             (stroking ? state_.stroke : state_.fill) = colour_in(space, values);
-        } else if (op == "m" && values.size() >= 2) {
-            start_subpath({value(0), value(1)});
-        } else if (op == "l" && values.size() >= 2) {
-            line_to({value(0), value(1)});
-        } else if (op == "c" && values.size() >= MATRIX_VALUES) {
-            curve_to(domain::Point{value(0), value(1)}, {value(2), value(3)}, {value(4), value(5)});
-        } else if (op == "v" && values.size() >= 4) {
-            curve_to(std::nullopt, {value(0), value(1)}, {value(2), value(3)});
-        } else if (op == "y" && values.size() >= 4) {
-            const domain::Point end{value(2), value(3)};
-            curve_to(domain::Point{value(0), value(1)}, end, end);
+        } else if (op == "m" && values.size() >= ONE_POINT) {
+            start_subpath(point(0));
+        } else if (op == "l" && values.size() >= ONE_POINT) {
+            line_to(point(0));
+        } else if (op == "c" && values.size() >= THREE_POINTS) {
+            curve_to(point(0), point(1), point(2));
+        } else if (op == "v" && values.size() >= TWO_POINTS) {
+            curve_to(std::nullopt, point(0), point(1));
+        } else if (op == "y" && values.size() >= TWO_POINTS) {
+            curve_to(point(0), point(1), point(1));
         } else if (op == "h") {
             close_subpath();
-        } else if (op == "re" && values.size() >= 4) {
-            const double x = value(0);
-            const double y = value(1);
-            start_subpath({x, y});
-            line_to({x + value(2), y});
-            line_to({x + value(2), y + value(3)});
-            line_to({x, y + value(3)});
+        } else if (op == "re" && values.size() >= TWO_POINTS) {
+            const domain::Point corner = point(0);
+            const domain::Point extent = point(1);
+            start_subpath(corner);
+            line_to({corner.x + extent.x, corner.y});
+            line_to({corner.x + extent.x, corner.y + extent.y});
+            line_to({corner.x, corner.y + extent.y});
             close_subpath();
         } else if (op == "S" || op == "s") {
             if (op == "s") {
@@ -397,9 +448,8 @@ private:
         case SpaceKind::Rgb:
         case SpaceKind::Cmyk:
         case SpaceKind::Indexed:
+        case SpaceKind::Tint: // Full tint: the ink itself.
             return domain::brand::BLACK;
-        case SpaceKind::Tint:
-            return domain::brand::BLACK; // Full tint: the ink itself.
         case SpaceKind::Pattern:
             return domain::brand::GREY;
         }
@@ -407,19 +457,19 @@ private:
     }
 
     static domain::Color base_colour(SpaceKind kind, std::span<const double> values) {
-        const auto value = [&values](std::size_t index) {
-            return index < values.size() ? values[index] : 0.0;
-        };
+        std::array<double, CMYK_COMPONENTS> padded{};
+        std::ranges::copy(values.first(std::min(values.size(), padded.size())), padded.begin());
         switch (kind) {
         case SpaceKind::Rgb:
-            return domain::Color::rgb(channel(value(0)), channel(value(1)), channel(value(2)));
+            return domain::Color::rgb(
+                channel(padded[0]), channel(padded[1]), channel(padded[YELLOW]));
         case SpaceKind::Cmyk:
-            return from_cmyk(value(0), value(1), value(2), value(3));
+            return from_cmyk(padded);
         case SpaceKind::Grey:
         case SpaceKind::Tint:
         case SpaceKind::Indexed:
         case SpaceKind::Pattern:
-            return grey(value(0));
+            return grey(padded[0]);
         }
         return domain::brand::BLACK;
     }
@@ -430,42 +480,31 @@ private:
             return grey(1.0 - (values.empty() ? 1.0 : values.front()));
         case SpaceKind::Pattern:
             return domain::brand::GREY;
-        case SpaceKind::Indexed: {
-            const int per_colour = space.base == SpaceKind::Cmyk  ? CMYK_COMPONENTS
-                                   : space.base == SpaceKind::Rgb ? RGB_COMPONENTS
-                                                                  : GREY_COMPONENTS;
-            const auto index = static_cast<qsizetype>(values.empty() ? 0.0 : values.front());
-            const qsizetype start = index * per_colour;
-            if (index < 0 || start + per_colour > space.palette.size()) {
-                return domain::brand::BLACK;
-            }
-            std::vector<double> components;
-            for (int component = 0; component < per_colour; ++component) {
-                components.push_back(
-                    static_cast<unsigned char>(space.palette.at(start + component)) / FULL_CHANNEL);
-            }
-            return base_colour(space.base, components);
-        }
+        case SpaceKind::Indexed:
+            return palette_colour(space, values.empty() ? 0.0 : values.front());
         case SpaceKind::Grey:
         case SpaceKind::Rgb:
         case SpaceKind::Cmyk:
             break;
         }
         // Device spaces, and anything mis-declared: the operand count tells.
-        switch (values.size()) {
-        case RGB_COMPONENTS:
-            return base_colour(SpaceKind::Rgb, values);
-        case CMYK_COMPONENTS:
-            return base_colour(SpaceKind::Cmyk, values);
-        default:
-            return base_colour(SpaceKind::Grey, values);
-        }
+        return base_colour(kind_of_components(values.size()), values);
     }
 
-    [[nodiscard]] static SpaceKind kind_of_components(int components) {
-        return components == CMYK_COMPONENTS  ? SpaceKind::Cmyk
-               : components == RGB_COMPONENTS ? SpaceKind::Rgb
-                                              : SpaceKind::Grey;
+    static domain::Color palette_colour(const ColourSpace& space, double entry) {
+        const auto per_colour = static_cast<qsizetype>(components_of(space.base));
+        const auto index = static_cast<qsizetype>(entry);
+        const qsizetype start = index * per_colour;
+        if (index < 0 || start + per_colour > space.palette.size()) {
+            return domain::brand::BLACK;
+        }
+        std::vector<double> components;
+        components.reserve(static_cast<std::size_t>(per_colour));
+        for (qsizetype component = 0; component < per_colour; ++component) {
+            components.push_back(
+                static_cast<unsigned char>(space.palette.at(start + component)) / FULL_CHANNEL);
+        }
+        return base_colour(space.base, components);
     }
 
     [[nodiscard]] ColourSpace space_of(const Object& definition, int depth) const {
@@ -495,7 +534,11 @@ private:
             const auto components =
                 profile != nullptr ? table_.resolve(profile->get("N")).number() : std::nullopt;
             return {
-                kind_of_components(static_cast<int>(components.value_or(RGB_COMPONENTS))), {}, {}};
+                kind_of_components(
+                    static_cast<std::size_t>(
+                        std::max(components.value_or(static_cast<double>(RGB_COMPONENTS)), 0.0))),
+                {},
+                {}};
         }
         if (*family == "Separation" || *family == "DeviceN") {
             return {SpaceKind::Tint, {}, {}};
@@ -503,9 +546,9 @@ private:
         if (*family == "Pattern") {
             return {SpaceKind::Pattern, {}, {}};
         }
-        if ((*family == "Indexed" || *family == "I") && array->size() > 3) {
-            const ColourSpace base = space_of((*array)[1], depth + 1);
-            const Object& lookup = table_.resolve((*array)[3]);
+        if ((*family == "Indexed" || *family == "I") && array->size() > INDEXED_LOOKUP) {
+            const ColourSpace base = space_of((*array)[INDEXED_BASE], depth + 1);
+            const Object& lookup = table_.resolve((*array)[INDEXED_LOOKUP]);
             QByteArray palette;
             if (const auto* text = std::get_if<pdf::Text>(&lookup.value)) {
                 palette = text->bytes;
@@ -617,28 +660,26 @@ private:
 
     static std::shared_ptr<const domain::ImageData>
     raw_pixels(const QByteArray& data, int width, int height, const ColourSpace& space) {
-        const int components = space.kind == SpaceKind::Rgb    ? RGB_COMPONENTS
-                               : space.kind == SpaceKind::Cmyk ? CMYK_COMPONENTS
-                                                               : GREY_COMPONENTS;
-        const qsizetype needed = static_cast<qsizetype>(width) * height * components;
+        const std::size_t components = components_of(space.kind);
+        const qsizetype needed =
+            static_cast<qsizetype>(width) * height * static_cast<qsizetype>(components);
         if (needed <= 0 || data.size() < needed) {
             return nullptr;
         }
         QImage picture{width, height, QImage::Format_RGB32};
         qsizetype at = 0;
+        std::vector<double> values;
+        values.reserve(components);
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
-                std::array<double, CMYK_COMPONENTS> values{};
-                for (int component = 0; component < components; ++component) {
-                    values.at(static_cast<std::size_t>(component)) =
-                        static_cast<unsigned char>(data.at(at++)) / FULL_CHANNEL;
+                values.clear();
+                for (std::size_t component = 0; component < components; ++component) {
+                    values.push_back(static_cast<unsigned char>(data.at(at++)) / FULL_CHANNEL);
                 }
-                const domain::Color colour =
-                    space.kind == SpaceKind::Indexed
-                        ? colour_in(space, {values[0] * FULL_CHANNEL})
-                        : colour_in(
-                              space,
-                              std::vector<double>(values.begin(), values.begin() + components));
+                if (space.kind == SpaceKind::Indexed) {
+                    values.front() *= FULL_CHANNEL; // Indices are bytes, not fractions.
+                }
+                const domain::Color colour = colour_in(space, values);
                 picture.setPixel(x, y, qRgb(colour.red(), colour.green(), colour.blue()));
             }
         }
@@ -735,13 +776,13 @@ std::expected<std::vector<domain::Shape>, FileError> import_pdf_file(const QStri
 }
 
 std::optional<QString> inkscape_program() {
-    const QString found = QStandardPaths::findExecutable(QStringLiteral("inkscape"));
+    QString found = QStandardPaths::findExecutable(QStringLiteral("inkscape"));
     if (!found.isEmpty()) {
         return found;
     }
     for (const char* folder :
          {"C:/Program Files/Inkscape/bin", "C:/Program Files (x86)/Inkscape/bin"}) {
-        const QString candidate =
+        QString candidate =
             QDir{QString::fromLatin1(folder)}.filePath(QStringLiteral("inkscape.exe"));
         if (QFile::exists(candidate)) {
             return candidate;
@@ -758,7 +799,7 @@ std::expected<std::vector<domain::Shape>, FileError> import_with_inkscape(const 
     if (!program) {
         return std::unexpected(FileError::ConverterMissing);
     }
-    QTemporaryDir folder;
+    const QTemporaryDir folder;
     if (!folder.isValid()) {
         return std::unexpected(FileError::CannotWrite);
     }

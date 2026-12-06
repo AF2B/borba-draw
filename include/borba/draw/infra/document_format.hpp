@@ -47,6 +47,8 @@ std::expected<domain::Document, FileError> decode(const QByteArray& bytes);
 /// @param shapes the shapes written
 QByteArray encode_shapes(std::span<const domain::Shape> shapes);
 
+/// Shapes read back from the clipboard; instances of symbols come back as plain groups, since
+/// they may be pasted into another drawing.
 /// @param bytes what `encode_shapes` wrote
 std::expected<std::vector<domain::Shape>, FileError> decode_shapes(const QByteArray& bytes);
 

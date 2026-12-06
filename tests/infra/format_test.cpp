@@ -1,4 +1,5 @@
 #include <QTemporaryDir>
+#include <array>
 #include <memory>
 
 #include <catch2/catch_test_macros.hpp>
@@ -162,4 +163,17 @@ TEST_CASE("version 1 files still open as a single page", "[format]") {
     const auto& shape = layers.front().shapes.front();
     REQUIRE(domain::solid_color(shape.style.fill) == domain::brand::ELECTRIC_BLUE);
     REQUIRE(shape.style.stroke->dash == domain::DashStyle::Solid);
+}
+
+TEST_CASE("pasted instances of a symbol come back as plain groups", "[format]") {
+    domain::Shape instance;
+    instance.geometry = domain::GroupGeometry{
+        {testing::rectangle({0, 0}, {2, 2})}, domain::ClipMode::None, domain::SymbolId{7}};
+    const std::array shapes{instance};
+    const auto pasted = infra::decode_shapes(infra::encode_shapes(shapes));
+    REQUIRE(pasted);
+    REQUIRE(pasted->size() == 1);
+    const auto& group = std::get<domain::GroupGeometry>(pasted->front().geometry);
+    REQUIRE_FALSE(group.symbol);
+    REQUIRE(group.children.size() == 1);
 }

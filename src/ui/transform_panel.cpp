@@ -71,10 +71,11 @@ TransformPanel::TransformPanel(DocumentController& controller, QWidget* parent)
     copies_->setToolTip(tr("0 transforms the selection itself"));
 
     auto* grid = new QGridLayout;
-    for (int index = 0; index < static_cast<int>(REFERENCES.size()); ++index) {
+    for (std::size_t index = 0; index < REFERENCES.size(); ++index) {
         auto* point = new QRadioButton{this};
-        reference_->addButton(point, index);
-        grid->addWidget(point, index / GRID_SIDE, index % GRID_SIDE);
+        const auto id = static_cast<int>(index);
+        reference_->addButton(point, id);
+        grid->addWidget(point, id / GRID_SIDE, id % GRID_SIDE);
     }
     reference_->button(CENTRE_INDEX)->setChecked(true);
 
@@ -94,7 +95,12 @@ TransformPanel::TransformPanel(DocumentController& controller, QWidget* parent)
 
     connect(kind_, &QComboBox::currentIndexChanged, this, &TransformPanel::kind_changed);
     connect(relative_, &QCheckBox::toggled, this, &TransformPanel::fill_defaults);
-    connect(reference_, &QButtonGroup::idClicked, this, &TransformPanel::fill_defaults);
+    connect(reference_, &QButtonGroup::idClicked, this, [this] {
+        // Only a target position depends on the reference point; typed offsets stay.
+        if (kind() == domain::TransformKind::Position && !relative_->isChecked()) {
+            fill_defaults();
+        }
+    });
     connect(apply_button, &QPushButton::clicked, this, &TransformPanel::apply);
     connect(&controller_, &DocumentController::changed, this, [this] {
         // Absolute values follow the selection; offsets and angles stay as typed.
