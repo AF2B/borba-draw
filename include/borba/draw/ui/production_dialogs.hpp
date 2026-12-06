@@ -3,9 +3,11 @@
 #include <QWidget>
 #include <cstdint>
 #include <optional>
+#include <string>
 
 #include "borba/draw/domain/fabrication.hpp"
 #include "borba/draw/domain/parts.hpp"
+#include "borba/draw/domain/qr.hpp"
 
 /// Dialogs of the Production menu; each `ask` returns nothing when the user cancels.
 namespace borba::draw::ui {
@@ -59,6 +61,21 @@ class PartDialog final {
 public:
     /// @param parent the window the dialog belongs to
     static std::optional<domain::PartSettings> ask(QWidget* parent);
+};
+
+/// Choices of a QR code.
+struct QrChoice {
+    std::string text; ///< What the code says, UTF-8.
+    domain::QrCorrection correction = domain::QrCorrection::Medium;
+    double size = 0.0; ///< Side of the code, quiet zone left out, in millimetres.
+};
+
+/// Text, correction level and size of a QR code, with its module count; size and level are
+/// remembered.
+class QrDialog final {
+public:
+    /// @param parent the window the dialog belongs to
+    static std::optional<QrChoice> ask(QWidget* parent);
 };
 
 } // namespace borba::draw::ui

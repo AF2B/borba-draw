@@ -23,6 +23,11 @@ struct CanvasSettings {
     bool snap_to_grid = false;
     bool snap_to_guides = true;
     bool snap_to_objects = true;
+    /// Shows dynamic guides where the moving or drawn object lines up with others, and snaps
+    /// to them.
+    bool smart_guides = true;
+    /// Shows outlines only: no fills, strokes or pictures.
+    bool wireframe = false;
     double grid_spacing = DEFAULT_GRID_MM;
 };
 
@@ -146,6 +151,13 @@ private:
     [[nodiscard]] Tool& active_tool() const;
     [[nodiscard]] domain::SnapField snap_field(std::span<const domain::ShapeId> ignored) const;
     [[nodiscard]] double snap_threshold() const;
+    [[nodiscard]] std::vector<domain::Rect>
+    object_boxes(std::span<const domain::ShapeId> ignored) const;
+    /// Works out the dynamic guides of a box that just snapped.
+    /// @param box where the box ends up
+    /// @param ignored the shapes moving with it
+    void track_alignment(const domain::Rect& box, std::span<const domain::ShapeId> ignored) const;
+    void paint_alignment(QPainter& painter) const;
     [[nodiscard]] const domain::Document& shown() const;
     void paint_grid(QPainter& painter) const;
     void paint_guides(QPainter& painter) const;
@@ -181,6 +193,8 @@ private:
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;
+    /// Dynamic guides of the last snap; worked out while snapping, which is a query.
+    mutable std::vector<domain::AlignmentLine> alignment_;
     QPlainTextEdit* text_editor_ = nullptr;
     std::optional<TextSession> text_session_;
     bool space_held_ = false;

@@ -23,6 +23,12 @@ enum class FileError : std::uint8_t {
     InvalidDocument,    ///< Well-formed, but breaks a document invariant.
     NotSvg,
     InvalidSvg,
+    NotPdf,           ///< Not a PDF (nor a PDF-based Illustrator file).
+    EncryptedPdf,     ///< Protected with a password or permissions.
+    EmptyPdf,         ///< No page, or nothing BorbaDraw can draw on it.
+    PostScript,       ///< EPS or an old Illustrator file: needs Inkscape.
+    ConverterMissing, ///< The file needs Inkscape, which is not installed.
+    ConversionFailed, ///< Inkscape could not convert the file.
 };
 
 /// Version written into every file; files with a newer version are refused.
@@ -41,6 +47,8 @@ std::expected<domain::Document, FileError> decode(const QByteArray& bytes);
 /// @param shapes the shapes written
 QByteArray encode_shapes(std::span<const domain::Shape> shapes);
 
+/// Shapes read back from the clipboard; instances of symbols come back as plain groups, since
+/// they may be pasted into another drawing.
 /// @param bytes what `encode_shapes` wrote
 std::expected<std::vector<domain::Shape>, FileError> decode_shapes(const QByteArray& bytes);
 

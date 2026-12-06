@@ -297,6 +297,25 @@ void paint_layers(QPainter& painter, const domain::Document& document) {
     paint_sheet(painter, document.sheets()[document.active_sheet()]);
 }
 
+void paint_wireframe(QPainter& painter, const domain::Document& document) {
+    painter.save();
+    QPen hairline{infra::to_qt(domain::brand::BLACK)};
+    hairline.setCosmetic(true);
+    painter.setPen(hairline);
+    painter.setBrush(Qt::NoBrush);
+    for (const domain::Layer& layer : document.layers()) {
+        if (layer.visibility == domain::Visibility::Hidden) {
+            continue;
+        }
+        for (const domain::Shape& shape : layer.shapes) {
+            if (shape.visibility == domain::Visibility::Visible) {
+                painter.drawPath(shape_outline(shape));
+            }
+        }
+    }
+    painter.restore();
+}
+
 void paint_paper(QPainter& painter, domain::PageSize page) {
     painter.save();
     painter.setPen(Qt::NoPen);

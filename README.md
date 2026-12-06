@@ -40,6 +40,10 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   GIF, TIFF and every other format the Qt image plugins read). SVG import follows CSS classes,
   `use`/`symbol`, gradients, clip paths (as PowerClip) and multi-line `tspan` text; DXF import reads
   lines, polylines with arcs (bulges), circles, arcs, ellipses, splines, blocks and solid hatches.
+  PDF and Illustrator files (`.ai` saved since Illustrator 9) come in as editable paths with their
+  colours and outline widths, read by BorbaDraw itself (convert text to curves before saving them).
+  CorelDRAW (`.cdr`, `.cmx`), EPS and older Illustrator files come in when
+  [Inkscape](https://inkscape.org) is installed, which converts them behind the scenes.
 - **Tracing** (`Bitmaps ▸ Trace Bitmap`, `Ctrl+Shift+T`): turns a picture into clean Bézier
   outlines — straight where the edge is straight, sharp where it turns — with a live preview that
   updates as you adjust, in the background. Presets for a *cutting outline* (a photographed piece of
@@ -52,14 +56,20 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   and CNC tables with kerf compensation, lead-ins, holes cut before the part around them and
   circular curves as G2/G3 arcs; nesting of parts on a sheet; bridges for stencils; a clean-up that
   turns flat curves into lines and merges straight runs; and a generator of stars, gears, spirals,
-  grilles, spear points and S scrolls; engraving hatches that fill an area with laser passes.
+  grilles, spear points and S scrolls; engraving hatches that fill an area with laser passes; QR
+  codes from any text or address, merged into clean outlines to engrave or cut on plates.
 - **Measuring photos**: give a photographed piece its real size by clicking two points of something
   you know the length of, and straighten a photo taken at an angle by clicking four corners.
 - **Effects**: blends between two shapes and envelopes with eight handles.
 - **Bitmaps**: remove the background, trim margins, crop to a shape, brightness and contrast, greyscale, black and
   white, negative, resample and compress (PNG or JPEG), and the size and resolution of each image.
 - **Precision**: millimetre rulers, guides dragged out of the rulers, an adjustable grid, and snapping
-  to grid, guides, page and object edges and centres. Shift constrains angles to 15° steps.
+  to grid, guides, page and object edges and centres, with smart guides that show what lines up
+  while you drag or draw. Shift constrains angles to 15° steps. The Transform panel moves, rotates,
+  scales, mirrors, resizes or skews by typed values around any of nine reference points, optionally
+  as a row of copies. The wireframe view (`Shift+F9`) shows only the lines a machine cuts.
+- **Symbols**: turn shapes into a symbol (`Ctrl+F3`), place it many times from the Symbols panel,
+  and edit it once: every instance follows, each keeping its own place, size and turn.
 - **Colour**: the BORBA palette on the right edge (left click fills, right click outlines; the crossed
   swatch removes), any other colour with alpha, linear and radial gradients, dashed outlines, arrow
   and dot ends, outline width and object opacity.

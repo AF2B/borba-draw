@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.3.0
+
+- PDF and Illustrator import as editable paths, with colours, outline widths, forms and pictures.
+- CorelDRAW, CMX, EPS and old Illustrator import through Inkscape, when it is installed.
+- Symbols: reusable shapes placed many times; editing the symbol updates every instance.
+- Transform panel: position, rotation, scale and mirror, size and skew by typed values, around
+  nine reference points, with optional copies.
+- Smart guides while moving and drawing, and a wireframe view (`Shift+F9`).
+- QR codes ready to engrave or cut, with no extra library.
+
 ## v3.2.0
 
 - Combine, break apart (keeping holes with their outline), join curves and reduce nodes.

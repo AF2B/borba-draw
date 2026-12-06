@@ -75,6 +75,9 @@ constexpr QLatin1StringView TO{"to"};
 constexpr QLatin1StringView SHEETS{"sheets"};
 constexpr QLatin1StringView ACTIVE_SHEET{"activeSheet"};
 constexpr QLatin1StringView STYLES{"styles"};
+constexpr QLatin1StringView SYMBOL{"symbol"};
+constexpr QLatin1StringView SYMBOLS{"symbols"};
+constexpr QLatin1StringView EDITING_SYMBOL{"editingSymbol"};
 } // namespace key
 
 constexpr QLatin1StringView FORMAT_NAME{"borbadraw"};
@@ -338,6 +341,9 @@ void write_geometry(QJsonObject& object, const domain::Geometry& geometry) {
                 }
                 object[key::CHILDREN] = children;
                 object[key::CLIP] = to_code(CLIP_CODES, group.clip);
+                if (group.symbol) {
+                    object[key::SYMBOL] = static_cast<qint64>(group.symbol->value);
+                }
             },
             [&](const domain::ImageGeometry& image) {
                 object[key::BOUNDS] = write_rect(image.bounds);
@@ -645,6 +651,9 @@ domain::Geometry read_geometry(Reader& reader, const QJsonObject& object, domain
             group.children.push_back(read_shape(reader, child));
         }
         group.clip = reader.code_or(CLIP_CODES, object[key::CLIP], domain::ClipMode::None);
+        if (!object[key::SYMBOL].isUndefined()) {
+            group.symbol = domain::SymbolId{reader.id(object[key::SYMBOL])};
+        }
         return group;
     }
     case domain::ShapeKind::Image: {
@@ -740,7 +749,8 @@ std::vector<domain::Sheet> read_sheets(Reader& reader, const QJsonObject& root) 
         return {domain::Sheet{
             {},
             read_layers(reader, root[key::LAYERS]),
-            domain::LayerId{reader.id(root[key::ACTIVE_LAYER])}}};
+            domain::LayerId{reader.id(root[key::ACTIVE_LAYER])},
+            std::nullopt}};
     }
     std::vector<domain::Sheet> sheets;
     for (const auto& value : reader.array(root[key::SHEETS])) {
@@ -748,7 +758,10 @@ std::vector<domain::Sheet> read_sheets(Reader& reader, const QJsonObject& root) 
         sheets.push_back(
             {reader.text(sheet[key::NAME]).toStdString(),
              read_layers(reader, sheet[key::LAYERS]),
-             domain::LayerId{reader.id(sheet[key::ACTIVE_LAYER])}});
+             domain::LayerId{reader.id(sheet[key::ACTIVE_LAYER])},
+             sheet[key::EDITING_SYMBOL].isUndefined()
+                 ? std::nullopt
+                 : std::optional{domain::SymbolId{reader.id(sheet[key::EDITING_SYMBOL])}}});
     }
     return sheets;
 }
@@ -758,11 +771,22 @@ std::vector<domain::Sheet> read_sheets(Reader& reader, const QJsonObject& root) 
 QByteArray encode(const domain::Document& document) {
     QJsonArray sheets;
     for (const domain::Sheet& sheet : document.sheets()) {
-        sheets.append(
+        QJsonObject object{
+            {key::NAME, QString::fromStdString(sheet.name)},
+            {key::ACTIVE_LAYER, static_cast<qint64>(sheet.active_layer.value)},
+            {key::LAYERS, write_layers(sheet.layers)}};
+        if (sheet.editing) {
+            object[key::EDITING_SYMBOL] = static_cast<qint64>(sheet.editing->value);
+        }
+        sheets.append(object);
+    }
+    QJsonArray symbols;
+    for (const domain::Symbol& symbol : document.symbols()) {
+        symbols.append(
             QJsonObject{
-                {key::NAME, QString::fromStdString(sheet.name)},
-                {key::ACTIVE_LAYER, static_cast<qint64>(sheet.active_layer.value)},
-                {key::LAYERS, write_layers(sheet.layers)}});
+                {key::ID, static_cast<qint64>(symbol.id.value)},
+                {key::NAME, QString::fromStdString(symbol.name)},
+                {key::SHAPES, write_shapes(symbol.shapes)}});
     }
     QJsonArray guides;
     for (const domain::Guide& guide : document.guides()) {
@@ -787,7 +811,8 @@ QByteArray encode(const domain::Document& document) {
         {key::ACTIVE_SHEET, static_cast<qint64>(document.active_sheet())},
         {key::SHEETS, sheets},
         {key::GUIDES, guides},
-        {key::STYLES, styles}};
+        {key::STYLES, styles},
+        {key::SYMBOLS, symbols}};
     return QJsonDocument{root}.toJson(QJsonDocument::Indented);
 }
 
@@ -816,6 +841,16 @@ std::expected<domain::Document, FileError> decode(const QByteArray& bytes) {
                  read_style(reader, style[key::STYLE])});
         }
     }
+    std::vector<domain::Symbol> symbols;
+    if (!(*root)[key::SYMBOLS].isUndefined()) {
+        for (const auto& value : reader.array((*root)[key::SYMBOLS])) {
+            const QJsonObject symbol = reader.object(value);
+            symbols.push_back(
+                {domain::SymbolId{reader.id(symbol[key::ID])},
+                 reader.text(symbol[key::NAME]).toStdString(),
+                 read_shapes(reader, symbol[key::SHAPES])});
+        }
+    }
     std::vector<domain::Sheet> sheets = read_sheets(reader, *root);
     const auto active_sheet =
         static_cast<std::size_t>(reader.number_or((*root)[key::ACTIVE_SHEET], 0.0));
@@ -828,7 +863,12 @@ std::expected<domain::Document, FileError> decode(const QByteArray& bytes) {
     }
     auto document = domain::Document::restore(
         domain::Document::Contents{
-            *page, std::move(sheets), active_sheet, std::move(guides), std::move(styles)});
+            *page,
+            std::move(sheets),
+            active_sheet,
+            std::move(guides),
+            std::move(styles),
+            std::move(symbols)});
     if (!document) {
         return std::unexpected(FileError::InvalidDocument);
     }
@@ -853,6 +893,17 @@ std::expected<std::vector<domain::Shape>, FileError> decode_shapes(const QByteAr
     if (reader.failed()) {
         return std::unexpected(reader.failure());
     }
+    // Symbol ids only mean something in the drawing they came from; a pasted instance may land
+    // in another one, where the same id is another symbol.
+    const auto unlink = [](auto& self, std::vector<domain::Shape>& list) -> void {
+        for (domain::Shape& shape : list) {
+            if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+                group->symbol.reset();
+                self(self, group->children);
+            }
+        }
+    };
+    unlink(unlink, shapes);
     return shapes;
 }
 

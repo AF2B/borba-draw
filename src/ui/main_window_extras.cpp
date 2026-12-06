@@ -11,6 +11,7 @@
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QTimer>
+#include <algorithm>
 #include <array>
 
 #include "borba/draw/domain/arrange.hpp"
@@ -18,11 +19,13 @@
 #include "borba/draw/infra/dxf.hpp"
 #include "borba/draw/infra/exporter.hpp"
 #include "borba/draw/infra/images.hpp"
+#include "borba/draw/infra/pdf_import.hpp"
 #include "borba/draw/infra/svg_import.hpp"
 #include "borba/draw/ui/dialogs.hpp"
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/messages.hpp"
 #include "borba/draw/ui/panels.hpp"
+#include "borba/draw/ui/symbols_panel.hpp"
 #include "borba/draw/ui/trace_dialog.hpp"
 
 #include "file_paths.hpp"
@@ -44,6 +47,9 @@ constexpr auto RECOVERY_FOLDER = "recovery";
 constexpr auto RECOVERY_SUFFIX = ".recovery.bdraw";
 constexpr auto LOCK_SUFFIX = ".lock";
 constexpr auto SVGZ_EXTENSION = "svgz";
+constexpr auto ILLUSTRATOR_EXTENSION = "ai";
+/// Files only Inkscape opens for us: CorelDRAW drawings and exchange files, EPS, PostScript.
+constexpr std::array CONVERTED_EXTENSIONS{"cdr", "cmx", "eps", "ps"};
 /// Files dropped or imported together land this far apart, in millimetres.
 constexpr double CASCADE_MM = 10.0;
 /// Margin kept around a selection exported alone, in millimetres.
@@ -97,7 +103,7 @@ traced_shapes(const TraceChoice& choice, const domain::Transform& pixels_to_page
         return pieces;
     }
     domain::Shape group;
-    group.geometry = domain::GroupGeometry{std::move(pieces), domain::ClipMode::None};
+    group.geometry = domain::GroupGeometry{std::move(pieces), domain::ClipMode::None, std::nullopt};
     group.style.stroke.reset();
     return {std::move(group)};
 }
@@ -111,6 +117,20 @@ std::expected<std::vector<domain::Shape>, infra::FileError> shapes_of_file(const
     }
     if (suffix == QString::fromLatin1(DXF_EXTENSION)) {
         return infra::import_dxf_file(path);
+    }
+    if (suffix == QString::fromLatin1(PDF_EXTENSION) ||
+        suffix == QString::fromLatin1(ILLUSTRATOR_EXTENSION)) {
+        auto shapes = infra::import_pdf_file(path);
+        // Illustrator files older than version 9 are PostScript: Inkscape reads those.
+        if (!shapes && shapes.error() == infra::FileError::PostScript) {
+            return infra::import_with_inkscape(path);
+        }
+        return shapes;
+    }
+    if (std::ranges::any_of(CONVERTED_EXTENSIONS, [&suffix](const char* extension) {
+            return suffix == QString::fromLatin1(extension);
+        })) {
+        return infra::import_with_inkscape(path);
     }
     return infra::load_image(path).transform(
         [](domain::Shape shape) { return std::vector<domain::Shape>{std::move(shape)}; });
@@ -141,6 +161,15 @@ void MainWindow::add_object_extras(QMenu* object) {
     selection_actions_ << clip->addAction(tr("Extract Contents"), this, [this, &editor] {
         controller_.apply(editor.ungroup_selection());
     });
+    QMenu* symbol = object->addMenu(tr("S&ymbol"));
+    selection_actions_ << symbol->addAction(
+        tr("Convert to &Symbol"), QKeySequence{tr("Ctrl+F3")}, this, [this] {
+            symbols_->make_symbol();
+        });
+    selection_actions_ << symbol->addAction(tr("&Break Link to Symbol"), this, [this, &editor] {
+        controller_.apply(editor.break_symbol_links());
+    });
+    symbol->addAction(tr("&Finish Editing Symbol"), this, [this] { symbols_->finish_editing(); });
     QMenu* arrays = object->addMenu(tr("A&rrays"));
     selection_actions_ << arrays->addAction(tr("Grid…"), this, &MainWindow::grid_array);
     selection_actions_ << arrays->addAction(
@@ -202,13 +231,26 @@ void MainWindow::build_page_menu() {
 
 void MainWindow::import_files() {
     QStringList patterns = infra::readable_image_patterns();
+    QStringList converted;
+    for (const char* extension : CONVERTED_EXTENSIONS) {
+        converted << QStringLiteral("*.") + QString::fromLatin1(extension);
+    }
     patterns << QStringLiteral("*.") + QString::fromLatin1(SVG_EXTENSION)
-             << QStringLiteral("*.") + QString::fromLatin1(DXF_EXTENSION);
+             << QStringLiteral("*.") + QString::fromLatin1(DXF_EXTENSION)
+             << QStringLiteral("*.") + QString::fromLatin1(PDF_EXTENSION)
+             << QStringLiteral("*.") + QString::fromLatin1(ILLUSTRATOR_EXTENSION) << converted;
     const QString filters =
         QStringLiteral("%1 (%2);;").arg(tr("Everything BorbaDraw imports"), patterns.join(u' ')) +
         QStringLiteral("%1 (%2);;").arg(tr("Images"), infra::readable_image_patterns().join(u' ')) +
         filter(tr("SVG drawing"), SVG_EXTENSION) + QStringLiteral(";;") +
-        filter(tr("DXF drawing"), DXF_EXTENSION);
+        filter(tr("DXF drawing"), DXF_EXTENSION) + QStringLiteral(";;") +
+        QStringLiteral("%1 (*.%2 *.%3);;")
+            .arg(
+                tr("PDF and Illustrator"),
+                QString::fromLatin1(PDF_EXTENSION),
+                QString::fromLatin1(ILLUSTRATOR_EXTENSION)) +
+        QStringLiteral("%1 (%2)").arg(
+            tr("CorelDRAW and EPS (with Inkscape)"), converted.join(u' '));
     const QStringList paths =
         QFileDialog::getOpenFileNames(this, tr("Import"), last_directory(), filters);
     if (paths.isEmpty()) {

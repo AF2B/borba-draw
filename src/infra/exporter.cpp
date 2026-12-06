@@ -160,7 +160,16 @@ export_pdf(const domain::Document& document, const QString& path, const PrintOpt
     }
     painter.setRenderHint(QPainter::Antialiasing);
     painter.scale(pixels_per_mm(PDF_DPI), pixels_per_mm(PDF_DPI));
-    const auto sheets = document.sheets();
+    // A page where a symbol is being edited is a workspace, not part of the drawing.
+    std::vector<const domain::Sheet*> sheets;
+    for (const domain::Sheet& sheet : document.sheets()) {
+        if (!sheet.editing) {
+            sheets.push_back(&sheet);
+        }
+    }
+    if (sheets.empty()) {
+        sheets.push_back(&document.sheets()[document.active_sheet()]);
+    }
     for (std::size_t index = 0; index < sheets.size(); ++index) {
         if (index > 0 && !writer.newPage()) {
             return std::unexpected(FileError::CannotWrite);
@@ -173,7 +182,7 @@ export_pdf(const domain::Document& document, const QString& path, const PrintOpt
                 -bleed,
                 page.width() + (BOTH_SIDES * bleed),
                 page.height() + (BOTH_SIDES * bleed)});
-        paint_sheet(painter, sheets[index]);
+        paint_sheet(painter, *sheets[index]);
         painter.restore();
         if (options.marks == CropMarks::Corners) {
             paint_crop_marks(painter, page, margin, bleed);

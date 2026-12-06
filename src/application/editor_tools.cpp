@@ -676,7 +676,8 @@ EditResult<> Editor::blend_selection(int steps) {
         children.push_back(std::move(step));
     }
     Shape group;
-    group.geometry = domain::GroupGeometry{std::move(children)};
+    group.geometry =
+        domain::GroupGeometry{std::move(children), domain::ClipMode::None, std::nullopt};
     group.style.stroke.reset();
     return place_over(back.id, {std::move(group)}, EditAction::Blend, AnchorFate::Keep);
 }

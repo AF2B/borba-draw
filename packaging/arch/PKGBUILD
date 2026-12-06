@@ -1,6 +1,6 @@
 # Maintainer: André Borba
 pkgname=borba-draw
-pkgver=3.2.0
+pkgver=3.3.0
 pkgrel=1
 pkgdesc='BorbaDraw: vector illustration with the BORBA look (Qt 6, C++23)'
 arch=('x86_64')
@@ -9,7 +9,8 @@ license=('MIT OR Apache-2.0')
 depends=('qt6-base' 'qt6-svg')
 makedepends=('git' 'cmake' 'ninja' 'qt6-tools')
 optdepends=('qt6-translations: Qt dialogs in Brazilian Portuguese'
-            'qt6-imageformats: TIFF, WebP and other image formats')
+            'qt6-imageformats: TIFF, WebP and other image formats'
+            'inkscape: import of CorelDRAW, EPS and old Illustrator files')
 source=("git+${url}.git#tag=v${pkgver}")
 sha256sums=('SKIP')
 

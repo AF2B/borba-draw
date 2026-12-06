@@ -17,6 +17,7 @@
 #include <QSettings>
 #include <QSpinBox>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <array>
 
 #include "borba/draw/infra/qt_geometry.hpp"
@@ -56,6 +57,17 @@ constexpr auto PRICE_METRE_KEY = "production/price-per-metre";
 constexpr double DEFAULT_THICKNESS = 3.0;
 constexpr double DEFAULT_PRICE_KG = 12.0;
 constexpr double DEFAULT_PRICE_METRE = 4.0;
+constexpr auto QR_SIZE_KEY = "qr/size";
+constexpr auto QR_CORRECTION_KEY = "qr/correction";
+constexpr double DEFAULT_QR_SIZE = 40.0;
+constexpr double MIN_QR_SIZE = 5.0;
+constexpr int QR_TEXT_WIDTH = 320;
+constexpr std::array QR_LEVELS{
+    domain::QrCorrection::Low,
+    domain::QrCorrection::Medium,
+    domain::QrCorrection::Quartile,
+    domain::QrCorrection::High,
+};
 constexpr auto FEED_KEY = "gcode/feed";
 constexpr auto PIERCE_KEY = "gcode/pierce-delay";
 constexpr auto LEAD_IN_KEY = "gcode/lead-in";
@@ -470,6 +482,64 @@ std::optional<domain::PartSettings> PartDialog::ask(QWidget* parent) {
         return std::nullopt;
     }
     return current();
+}
+
+std::optional<QrChoice> QrDialog::ask(QWidget* parent) {
+    QDialog dialog{parent};
+    dialog.setWindowTitle(text(QT_TRANSLATE_NOOP("ProductionDialogs", "QR Code")));
+    QSettings settings;
+    auto* message = new QLineEdit{&dialog};
+    message->setMinimumWidth(QR_TEXT_WIDTH);
+    message->setPlaceholderText(QStringLiteral("https://"));
+    auto* correction = new QComboBox{&dialog};
+    correction->addItems(
+        {text(QT_TRANSLATE_NOOP("ProductionDialogs", "Low (7 %)")),
+         text(QT_TRANSLATE_NOOP("ProductionDialogs", "Medium (15 %)")),
+         text(QT_TRANSLATE_NOOP("ProductionDialogs", "Quartile (25 %)")),
+         text(QT_TRANSLATE_NOOP("ProductionDialogs", "High (30 %)"))});
+    correction->setCurrentIndex(
+        std::clamp(
+            settings.value(QString::fromLatin1(QR_CORRECTION_KEY), 1).toInt(),
+            0,
+            static_cast<int>(QR_LEVELS.size()) - 1));
+    auto* size = number(
+        &dialog,
+        MAX_LENGTH_MM,
+        settings.value(QString::fromLatin1(QR_SIZE_KEY), DEFAULT_QR_SIZE).toDouble(),
+        QStringLiteral(" mm"));
+    size->setMinimum(MIN_QR_SIZE);
+    auto* summary = new QLabel{&dialog};
+    const auto level = [&] {
+        return QR_LEVELS.at(static_cast<std::size_t>(std::max(correction->currentIndex(), 0)));
+    };
+    auto* buttons = ok_cancel(dialog);
+    const auto describe = [&] {
+        const auto code = domain::qr_encode(message->text().toStdString(), level());
+        if (!code) {
+            summary->setText(
+                text(QT_TRANSLATE_NOOP("ProductionDialogs", "Too long for a QR code.")));
+            return;
+        }
+        summary->setText(text(QT_TRANSLATE_NOOP("ProductionDialogs", "%1 × %1 modules of %2 mm"))
+                             .arg(code->size)
+                             .arg(size->value() / code->size, 0, 'f', LENGTH_DECIMALS));
+    };
+    QObject::connect(message, &QLineEdit::textChanged, &dialog, describe);
+    QObject::connect(correction, &QComboBox::currentIndexChanged, &dialog, describe);
+    QObject::connect(size, &QDoubleSpinBox::valueChanged, &dialog, describe);
+    describe();
+    auto* form = new QFormLayout{&dialog};
+    form->addRow(text(QT_TRANSLATE_NOOP("ProductionDialogs", "Text or address")), message);
+    form->addRow(text(QT_TRANSLATE_NOOP("ProductionDialogs", "Damage it survives")), correction);
+    form->addRow(text(QT_TRANSLATE_NOOP("ProductionDialogs", "Size")), size);
+    form->addRow(QString{}, summary);
+    form->addRow(buttons);
+    if (dialog.exec() != QDialog::Accepted) {
+        return std::nullopt;
+    }
+    settings.setValue(QString::fromLatin1(QR_SIZE_KEY), size->value());
+    settings.setValue(QString::fromLatin1(QR_CORRECTION_KEY), correction->currentIndex());
+    return QrChoice{message->text().toStdString(), level(), size->value()};
 }
 
 } // namespace borba::draw::ui

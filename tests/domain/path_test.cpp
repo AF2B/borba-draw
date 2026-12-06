@@ -117,7 +117,7 @@ TEST_CASE("group bounds include the group transform", "[shape]") {
     Shape child;
     child.geometry = RectangleGeometry{{{0, 0}, {10, 10}}, 0};
     Shape group;
-    group.geometry = GroupGeometry{{child}};
+    group.geometry = GroupGeometry{{child}, ClipMode::None, std::nullopt};
     group.transform = Transform::scaling({2, 2}, {});
     REQUIRE(bounds(group)->max == Point{20, 20});
 }

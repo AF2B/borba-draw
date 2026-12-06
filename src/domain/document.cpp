@@ -137,7 +137,11 @@ Document::Document(Contents contents)
     , sheets_(std::move(contents.sheets))
     , active_sheet_(contents.active_sheet)
     , guides_(std::move(contents.guides))
-    , styles_(std::move(contents.styles)) {
+    , styles_(std::move(contents.styles))
+    , symbols_(std::move(contents.symbols)) {
+    for (const Symbol& symbol : symbols_) {
+        next_symbol_id_ = std::max(next_symbol_id_, symbol.id.value + 1);
+    }
     for (const ShapeId id : every_id(sheets_)) {
         next_shape_id_ = std::max(next_shape_id_, id.value + 1);
     }
@@ -151,13 +155,24 @@ Document::Document(Contents contents)
 Document Document::create(PageSize page, std::string layer_name) {
     const LayerId first{1};
     return Document{Contents{
-        page, {Sheet{{}, {Layer{first, std::move(layer_name), {}, {}, {}}}, first}}, 0, {}, {}}};
+        page,
+        {Sheet{{}, {Layer{first, std::move(layer_name), {}, {}, {}}}, first, std::nullopt}},
+        0,
+        {},
+        {},
+        {}}};
 }
 
 std::expected<Document, DocumentError> Document::restore(
     PageSize page, std::vector<Layer> layers, std::vector<Guide> guides, LayerId active) {
     return restore(
-        Contents{page, {Sheet{{}, std::move(layers), active}}, 0, std::move(guides), {}});
+        Contents{
+            page,
+            {Sheet{{}, std::move(layers), active, std::nullopt}},
+            0,
+            std::move(guides),
+            {},
+            {}});
 }
 
 std::expected<Document, DocumentError> Document::restore(Contents contents) {
@@ -180,6 +195,12 @@ std::expected<Document, DocumentError> Document::restore(Contents contents) {
             }
         }
     }
+    std::set<SymbolId> symbol_ids;
+    for (const Symbol& symbol : contents.symbols) {
+        if (!symbol_ids.insert(symbol.id).second) {
+            return std::unexpected(DocumentError::DuplicateId);
+        }
+    }
     std::vector<ShapeId> ids = every_id(contents.sheets);
     std::ranges::sort(ids);
     if (std::ranges::adjacent_find(ids) != ids.end()) {
@@ -193,7 +214,11 @@ std::size_t Document::add_sheet(std::string name, std::string layer_name) {
     const std::size_t index = active_sheet_ + 1;
     sheets_.insert(
         sheets_.begin() + static_cast<std::ptrdiff_t>(index),
-        Sheet{std::move(name), {Layer{layer, std::move(layer_name), {}, {}, {}}}, layer});
+        Sheet{
+            std::move(name),
+            {Layer{layer, std::move(layer_name), {}, {}, {}}},
+            layer,
+            std::nullopt});
     active_sheet_ = index;
     return index;
 }
@@ -315,6 +340,141 @@ std::expected<void, DocumentError> Document::reorder_layer(LayerId layer, ZOrder
     }
     move_item(current_layers(), *index, order);
     return {};
+}
+
+bool contains_instance(std::span<const Shape> shapes, SymbolId symbol) {
+    return std::ranges::any_of(shapes, [symbol](const Shape& shape) {
+        const auto* group = std::get_if<GroupGeometry>(&shape.geometry);
+        return group != nullptr &&
+               (group->symbol == symbol || contains_instance(group->children, symbol));
+    });
+}
+
+std::optional<std::reference_wrapper<const Symbol>> Document::find_symbol(SymbolId id) const {
+    const auto found = std::ranges::find(symbols_, id, &Symbol::id);
+    if (found == symbols_.end()) {
+        return std::nullopt;
+    }
+    return std::cref(*found);
+}
+
+SymbolId Document::add_symbol(std::string name, std::vector<Shape> shapes) {
+    const SymbolId id{next_symbol_id_++};
+    symbols_.push_back(Symbol{id, std::move(name), std::move(shapes)});
+    return id;
+}
+
+std::expected<void, DocumentError> Document::rename_symbol(SymbolId id, std::string name) {
+    const auto found = std::ranges::find(symbols_, id, &Symbol::id);
+    if (found == symbols_.end()) {
+        return std::unexpected(DocumentError::SymbolNotFound);
+    }
+    found->name = std::move(name);
+    return {};
+}
+
+void Document::refresh_instances(std::vector<Shape>& shapes, const Symbol& symbol) {
+    for (Shape& shape : shapes) {
+        auto* group = std::get_if<GroupGeometry>(&shape.geometry);
+        if (group == nullptr) {
+            continue;
+        }
+        if (group->symbol != symbol.id) {
+            refresh_instances(group->children, symbol);
+            continue;
+        }
+        group->children.clear();
+        for (const Shape& original : symbol.shapes) {
+            group->children.push_back(with_fresh_ids(original));
+        }
+    }
+}
+
+std::expected<void, DocumentError>
+Document::redefine_symbol(SymbolId id, std::vector<Shape> shapes) {
+    const auto found = std::ranges::find(symbols_, id, &Symbol::id);
+    if (found == symbols_.end()) {
+        return std::unexpected(DocumentError::SymbolNotFound);
+    }
+    found->shapes = std::move(shapes);
+    // Only other symbols' shapes change below: the definition stays where it is.
+    const Symbol& symbol = *found;
+    for (Sheet& sheet : sheets_) {
+        for (Layer& layer : sheet.layers) {
+            refresh_instances(layer.shapes, symbol);
+        }
+    }
+    for (Symbol& other : symbols_) {
+        if (other.id != id) {
+            refresh_instances(other.shapes, symbol);
+        }
+    }
+    return {};
+}
+
+std::expected<void, DocumentError> Document::remove_symbol(SymbolId id) {
+    const auto found = std::ranges::find(symbols_, id, &Symbol::id);
+    if (found == symbols_.end()) {
+        return std::unexpected(DocumentError::SymbolNotFound);
+    }
+    symbols_.erase(found);
+    const auto forget = [id](auto& self, std::vector<Shape>& shapes) -> void {
+        for (Shape& shape : shapes) {
+            if (auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
+                if (group->symbol == id) {
+                    group->symbol.reset();
+                }
+                self(self, group->children);
+            }
+        }
+    };
+    for (Sheet& sheet : sheets_) {
+        for (Layer& layer : sheet.layers) {
+            forget(forget, layer.shapes);
+        }
+    }
+    for (Symbol& other : symbols_) {
+        forget(forget, other.shapes);
+    }
+    return {};
+}
+
+std::size_t Document::instance_count(SymbolId id) const {
+    const auto count = [id](auto& self, std::span<const Shape> shapes) -> std::size_t {
+        std::size_t total = 0;
+        for (const Shape& shape : shapes) {
+            if (const auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
+                total += (group->symbol == id ? 1U : 0U) + self(self, group->children);
+            }
+        }
+        return total;
+    };
+    std::size_t total = 0;
+    for (const Sheet& sheet : sheets_) {
+        if (sheet.editing) {
+            continue;
+        }
+        for (const Layer& layer : sheet.layers) {
+            total += count(count, layer.shapes);
+        }
+    }
+    return total;
+}
+
+std::expected<std::size_t, DocumentError>
+Document::add_symbol_sheet(SymbolId id, std::string name, std::string layer_name) {
+    const auto symbol = find_symbol(id);
+    if (!symbol) {
+        return std::unexpected(DocumentError::SymbolNotFound);
+    }
+    const std::vector<Shape> originals = symbol->get().shapes;
+    const std::size_t index = add_sheet(std::move(name), std::move(layer_name));
+    Sheet& sheet = sheets_[index];
+    sheet.editing = id;
+    for (const Shape& original : originals) {
+        sheet.layers.front().shapes.push_back(with_fresh_ids(original));
+    }
+    return index;
 }
 
 ShapeId Document::allocate_id() {

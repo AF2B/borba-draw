@@ -37,6 +37,8 @@ QString describe_document(domain::DocumentError error) {
         return QCoreApplication::translate("Messages", "A drawing needs at least one page.");
     case domain::DocumentError::StyleNotFound:
         return QCoreApplication::translate("Messages", "The style no longer exists.");
+    case domain::DocumentError::SymbolNotFound:
+        return QCoreApplication::translate("Messages", "The symbol no longer exists.");
     }
     return {};
 }
@@ -73,6 +75,12 @@ QString describe_failure(application::EditFailure failure) {
         return QCoreApplication::translate("Messages", "Select an image.");
     case application::EditFailure::NoHoles:
         return QCoreApplication::translate("Messages", "The selection has no holes to bridge.");
+    case application::EditFailure::NotEditingSymbol:
+        return QCoreApplication::translate("Messages", "This page is not a symbol being edited.");
+    case application::EditFailure::SymbolInsideItself:
+        return QCoreApplication::translate("Messages", "A symbol cannot contain itself.");
+    case application::EditFailure::NotASymbol:
+        return QCoreApplication::translate("Messages", "Select an instance of a symbol.");
     }
     return {};
 }
@@ -104,6 +112,25 @@ QString describe(infra::FileError error) {
         return QCoreApplication::translate("Messages", "The file is not an SVG drawing.");
     case infra::FileError::InvalidSvg:
         return QCoreApplication::translate("Messages", "The SVG file is damaged.");
+    case infra::FileError::NotPdf:
+        return QCoreApplication::translate(
+            "Messages", "The file is not a PDF or Illustrator drawing.");
+    case infra::FileError::EncryptedPdf:
+        return QCoreApplication::translate(
+            "Messages", "The PDF is protected; save an unprotected copy and import that.");
+    case infra::FileError::EmptyPdf:
+        return QCoreApplication::translate(
+            "Messages", "The PDF has no drawing BorbaDraw can read on its first page.");
+    case infra::FileError::PostScript:
+        return QCoreApplication::translate(
+            "Messages", "EPS and old Illustrator files need Inkscape installed to be imported.");
+    case infra::FileError::ConverterMissing:
+        return QCoreApplication::translate(
+            "Messages",
+            "CorelDRAW, EPS and old Illustrator files need Inkscape (free, inkscape.org) "
+            "installed to be imported.");
+    case infra::FileError::ConversionFailed:
+        return QCoreApplication::translate("Messages", "Inkscape could not convert the file.");
     }
     return {};
 }
@@ -198,6 +225,20 @@ QString describe(application::EditAction action) {
         return QCoreApplication::translate("Messages", "Corners");
     case application::EditAction::Hatch:
         return QCoreApplication::translate("Messages", "Engraving Hatch");
+    case application::EditAction::MakeSymbol:
+        return QCoreApplication::translate("Messages", "New Symbol");
+    case application::EditAction::PlaceSymbol:
+        return QCoreApplication::translate("Messages", "Place Symbol");
+    case application::EditAction::EditSymbol:
+        return QCoreApplication::translate("Messages", "Edit Symbol");
+    case application::EditAction::FinishSymbol:
+        return QCoreApplication::translate("Messages", "Finish Editing Symbol");
+    case application::EditAction::RenameSymbol:
+        return QCoreApplication::translate("Messages", "Rename Symbol");
+    case application::EditAction::RemoveSymbol:
+        return QCoreApplication::translate("Messages", "Delete Symbol");
+    case application::EditAction::BreakSymbol:
+        return QCoreApplication::translate("Messages", "Break Link to Symbol");
     }
     return {};
 }

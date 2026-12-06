@@ -23,6 +23,8 @@ constexpr double FIT_MARGIN_PX = 40.0;
 constexpr double PICK_PX = 4.0;
 /// Points within this many pixels of a snap line jump onto it.
 constexpr double SNAP_PX = 8.0;
+/// Coordinates closer than this many pixels count as lined up for the dynamic guides.
+constexpr double ALIGNED_PX = 0.5;
 /// A guide this close to the mouse, in pixels, can be grabbed.
 constexpr double GUIDE_PICK_PX = 4.0;
 /// Each wheel notch zooms by this factor.
@@ -194,14 +196,28 @@ void Canvas::refresh() {
 }
 
 domain::Point Canvas::snapped(domain::Point point, std::span<const domain::ShapeId> ignored) const {
-    return domain::snap_point(point, snap_field(ignored), snap_threshold());
+    const domain::Point result = domain::snap_point(point, snap_field(ignored), snap_threshold());
+    track_alignment(domain::Rect{result, result}, ignored);
+    return result;
 }
 
 domain::Vector Canvas::snapped_offset(
     const domain::Rect& box,
     domain::Vector offset,
     std::span<const domain::ShapeId> ignored) const {
-    return domain::snap_offset(box, offset, snap_field(ignored), snap_threshold());
+    const domain::Vector result =
+        domain::snap_offset(box, offset, snap_field(ignored), snap_threshold());
+    track_alignment(domain::Rect{box.min + result, box.max + result}, ignored);
+    return result;
+}
+
+void Canvas::track_alignment(
+    const domain::Rect& box, std::span<const domain::ShapeId> ignored) const {
+    alignment_.clear();
+    if (settings_.smart_guides) {
+        alignment_ = domain::alignment_lines(
+            box, object_boxes(ignored), view_.to_document_length(ALIGNED_PX));
+    }
 }
 
 double Canvas::pick_tolerance() const {
@@ -392,7 +408,11 @@ void Canvas::paintEvent(QPaintEvent* /*event*/) {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setTransform(view_.qt());
-    infra::paint_layers(painter, document);
+    if (settings_.wireframe) {
+        infra::paint_wireframe(painter, document);
+    } else {
+        infra::paint_layers(painter, document);
+    }
     painter.restore();
 
     QPen border{theme::qt(domain::brand::MUTED)};
@@ -405,6 +425,7 @@ void Canvas::paintEvent(QPaintEvent* /*event*/) {
             view_.to_screen({document.page().width(), document.page().height()})});
 
     paint_guides(painter);
+    paint_alignment(painter);
     active_tool().paint(painter);
 }
 
@@ -436,6 +457,7 @@ void Canvas::mousePressEvent(QMouseEvent* event) {
 }
 
 void Canvas::mouseMoveEvent(QMouseEvent* event) {
+    alignment_.clear();
     cursor_position_ = view_.to_document(event->position());
     Q_EMIT cursor_moved();
     if (pan_from_) {
@@ -453,6 +475,8 @@ void Canvas::mouseReleaseEvent(QMouseEvent* event) {
         return;
     }
     active_tool().release(pointer(*event));
+    alignment_.clear();
+    update();
 }
 
 void Canvas::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -494,6 +518,8 @@ void Canvas::keyReleaseEvent(QKeyEvent* event) {
 }
 
 void Canvas::leaveEvent(QEvent* event) {
+    alignment_.clear();
+    update();
     cursor_position_.reset();
     Q_EMIT cursor_moved();
     QWidget::leaveEvent(event);
@@ -528,22 +554,45 @@ domain::SnapField Canvas::snap_field(std::span<const domain::ShapeId> ignored) c
             lines.push_back(guide.position);
         }
     }
-    if (settings_.snap_to_objects) {
+    if (settings_.snap_to_objects || settings_.smart_guides) {
         add_box_lines(field, document.page().rect());
-        for (const domain::Layer& layer : document.layers()) {
-            if (layer.visibility == domain::Visibility::Hidden) {
-                continue;
-            }
-            for (const domain::Shape& shape : layer.shapes) {
-                const bool moving = std::ranges::find(ignored, shape.id) != ignored.end();
-                const auto box = moving ? std::nullopt : domain::bounds(shape);
-                if (box) {
-                    add_box_lines(field, *box);
-                }
-            }
+        for (const domain::Rect& box : object_boxes(ignored)) {
+            add_box_lines(field, box);
         }
     }
     return field;
+}
+
+std::vector<domain::Rect> Canvas::object_boxes(std::span<const domain::ShapeId> ignored) const {
+    std::vector<domain::Rect> boxes;
+    for (const domain::Layer& layer : controller_.document().layers()) {
+        if (layer.visibility == domain::Visibility::Hidden) {
+            continue;
+        }
+        for (const domain::Shape& shape : layer.shapes) {
+            const bool moving = std::ranges::find(ignored, shape.id) != ignored.end();
+            const auto box = moving ? std::nullopt : domain::bounds(shape);
+            if (box) {
+                boxes.push_back(*box);
+            }
+        }
+    }
+    return boxes;
+}
+
+void Canvas::paint_alignment(QPainter& painter) const {
+    if (alignment_.empty()) {
+        return;
+    }
+    QPen pen{theme::qt(domain::brand::ELECTRIC_BLUE)};
+    pen.setCosmetic(true);
+    pen.setStyle(Qt::DashLine);
+    painter.save();
+    painter.setPen(pen);
+    for (const domain::AlignmentLine& line : alignment_) {
+        painter.drawLine(view_.to_screen(line.from), view_.to_screen(line.to));
+    }
+    painter.restore();
 }
 
 double Canvas::snap_threshold() const {

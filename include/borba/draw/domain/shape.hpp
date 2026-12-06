@@ -319,16 +319,25 @@ struct DimensionGeometry {
 
 struct Shape;
 
+/// Identity of a symbol, unique inside its document.
+struct SymbolId {
+    std::uint64_t value = 0;
+
+    friend constexpr auto operator<=>(const SymbolId&, const SymbolId&) = default;
+};
+
 /// Whether a group clips its contents.
 enum class ClipMode : std::uint8_t {
     None,            ///< A plain group.
     FirstChildClips, ///< PowerClip: the first child is the container, the others show inside it.
 };
 
-/// Shapes moved and styled as one.
+/// Shapes moved and styled as one. With `symbol`, the group is an instance of that symbol:
+/// its children are a copy of the symbol's shapes, refreshed whenever the symbol changes.
 struct GroupGeometry {
     std::vector<Shape> children;
     ClipMode clip = ClipMode::None;
+    std::optional<SymbolId> symbol;
 
     friend bool operator==(const GroupGeometry& left, const GroupGeometry& right);
 };

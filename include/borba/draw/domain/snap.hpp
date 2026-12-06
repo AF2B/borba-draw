@@ -47,4 +47,20 @@ Point snap_point(Point point, const SnapField& field, double threshold);
 /// @param threshold largest correction, in millimetres
 Vector snap_offset(const Rect& box, Vector offset, const SnapField& field, double threshold);
 
+/// A dynamic guide: a line showing that two boxes line up, drawn across both of them.
+struct AlignmentLine {
+    Point from;
+    Point to;
+
+    friend constexpr bool operator==(const AlignmentLine&, const AlignmentLine&) = default;
+};
+
+/// The lines along which a box lines up with others: one wherever an edge or the centre of
+/// the box meets an edge or the centre of another box, on either axis.
+/// @param box the box being moved or drawn
+/// @param others the boxes it may line up with
+/// @param tolerance how close two coordinates must be to count as lined up
+std::vector<AlignmentLine>
+alignment_lines(const Rect& box, std::span<const Rect> others, double tolerance);
+
 } // namespace borba::draw::domain
