@@ -29,7 +29,9 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   (also SVG pasted from other programs); undo and redo of everything, each step named in the Edit menu.
 - **Arranging**: group and ungroup, PowerClip (place inside a frame), stacking order, align, distribute,
   grid arrays and arrays around a centre.
-- **Shaping**: weld (union), trim (back minus front), intersect, outline to object and contours.
+- **Shaping**: weld (union), trim (back minus front), intersect, outline to object and contours;
+  combine (`Ctrl+L`) and break apart (`Ctrl+Shift+K`, holes stay with their outline); join
+  curves that do not quite meet; reduce nodes; fillet, chamfer or scallop corners.
 - **Pages and styles**: several pages per document, saved styles, an eyedropper that copies paint,
   and the colours of the drawing next to the brand palette.
 - **Importing**: `File ▸ Import` (`Ctrl+I`) takes several pictures and drawings at once and places
@@ -50,11 +52,11 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   and CNC tables with kerf compensation, lead-ins, holes cut before the part around them and
   circular curves as G2/G3 arcs; nesting of parts on a sheet; bridges for stencils; a clean-up that
   turns flat curves into lines and merges straight runs; and a generator of stars, gears, spirals,
-  grilles, spear points and S scrolls.
+  grilles, spear points and S scrolls; engraving hatches that fill an area with laser passes.
 - **Measuring photos**: give a photographed piece its real size by clicking two points of something
   you know the length of, and straighten a photo taken at an angle by clicking four corners.
 - **Effects**: blends between two shapes and envelopes with eight handles.
-- **Bitmaps**: remove the background, crop to a shape, brightness and contrast, greyscale, black and
+- **Bitmaps**: remove the background, trim margins, crop to a shape, brightness and contrast, greyscale, black and
   white, negative, resample and compress (PNG or JPEG), and the size and resolution of each image.
 - **Precision**: millimetre rulers, guides dragged out of the rulers, an adjustable grid, and snapping
   to grid, guides, page and object edges and centres. Shift constrains angles to 15° steps.
@@ -66,7 +68,10 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   still open), export to SVG, PNG (any DPI, paper or
   transparent), PDF and DXF, print PDFs with bleed, crop marks and CMYK, export of the selection alone
   or of each layer, and a recovery copy every two minutes that is offered back after a crash.
-- **Comfort**: a command palette (`Ctrl+K`) over every menu command, dark and light themes.
+- **Comfort**: a command palette (`Ctrl+K`) over every menu command, a history panel that jumps
+  back or forward to any step, Select Same (fill, outline or kind), dark and light themes.
+- **Life-size printing**: a large drawing printed at 1:1 across A4, A3 or Letter sheets, with
+  overlap for gluing, frames, alignment crosses and each sheet's place (A1, A2, B1…).
 
 ## The interface
 
@@ -109,6 +114,7 @@ first run. `BorbaDraw-windows-x64.zip` is the same program without installing an
 | Freehand | `P` / `F5` | Drag; ending where you started closes the shape |
 | Text | `T` / `F8` | Click and type on the canvas; Ctrl+Enter or a click outside finishes |
 | Dimension | `D` | Drag between two points to measure them |
+| Measure | `M` | Drag to read length, Δx, Δy and angle |
 | Eyedropper | `I` | Click an object to copy its paint to the selection |
 | Magic wand | `W` | Click an area of an image to outline it; `[` and `]` change the tolerance |
 | Knife | `K` | Drag a line across shapes to cut them in two |

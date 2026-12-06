@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.2.0
+
+- Combine, break apart (keeping holes with their outline), join curves and reduce nodes.
+- Fillet, chamfer and scallop corners.
+- Measure tool (`M`): length, Δx, Δy and angle.
+- History panel: jump back or forward to any step.
+- Select Same: fill, outline or kind of object.
+- Life-size printing across A4, A3 or Letter sheets with overlap, frames and alignment crosses.
+- Engraving hatch for laser passes; trim the margins of images.
+- Robustness: damaged files, random input and every command and tool are exercised by the tests.
+
 ## v3.1.0
 
 - Production menu: production sheet (cut length, area, pierces, weight and cost by material),
