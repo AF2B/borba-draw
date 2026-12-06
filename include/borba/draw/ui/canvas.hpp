@@ -48,6 +48,10 @@ public:
     /// @param kind the tool that takes over
     void set_tool(ToolKind kind);
 
+    /// Hands the mouse to a placement of imported files until they are all placed.
+    /// @param pending the files to place
+    void begin_placement(std::vector<PendingPlacement> pending);
+
     [[nodiscard]] const CanvasSettings& settings() const {
         return settings_;
     }
@@ -157,6 +161,10 @@ private:
     ViewTransform view_;
     CanvasSettings settings_;
     std::array<std::unique_ptr<Tool>, ALL_TOOLS.size()> tools_;
+    /// A placement under way; it runs instead of the toolbox tool.
+    std::unique_ptr<Tool> placement_;
+    /// A finished placement, kept until the next one: it may still be on the call stack.
+    std::unique_ptr<Tool> retired_placement_;
     ToolKind active_ = ToolKind::Select;
     std::optional<domain::Document> preview_;
     std::optional<domain::Point> cursor_position_;

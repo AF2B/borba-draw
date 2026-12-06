@@ -69,6 +69,8 @@ QString describe_failure(application::EditFailure failure) {
         return QCoreApplication::translate("Messages", "The array would make no copies.");
     case application::EditFailure::NothingToCut:
         return QCoreApplication::translate("Messages", "The line does not cross the selection.");
+    case application::EditFailure::NotAnImage:
+        return QCoreApplication::translate("Messages", "Select an image.");
     }
     return {};
 }
@@ -170,6 +172,8 @@ QString describe(application::EditAction action) {
         return QCoreApplication::translate("Messages", "Trace");
     case application::EditAction::Pages:
         return QCoreApplication::translate("Messages", "Pages");
+    case application::EditAction::EditImage:
+        return QCoreApplication::translate("Messages", "Edit Image");
     }
     return {};
 }

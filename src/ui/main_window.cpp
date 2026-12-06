@@ -22,6 +22,7 @@
 
 #include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/exporter.hpp"
+#include "borba/draw/infra/images.hpp"
 #include "borba/draw/infra/svg_import.hpp"
 #include "borba/draw/ui/dialogs.hpp"
 #include "borba/draw/ui/messages.hpp"
@@ -91,6 +92,7 @@ constexpr std::array TOOL_ENTRIES{
     ToolEntry{ToolKind::Text, QT_TRANSLATE_NOOP("MainWindow", "Text"), {"T", "F8"}},
     ToolEntry{ToolKind::Dimension, QT_TRANSLATE_NOOP("MainWindow", "Dimension"), {"D", nullptr}},
     ToolEntry{ToolKind::Eyedropper, QT_TRANSLATE_NOOP("MainWindow", "Eyedropper"), {"I", nullptr}},
+    ToolEntry{ToolKind::MagicWand, QT_TRANSLATE_NOOP("MainWindow", "Magic Wand"), {"W", nullptr}},
     ToolEntry{ToolKind::Knife, QT_TRANSLATE_NOOP("MainWindow", "Knife"), {"K", nullptr}},
     ToolEntry{ToolKind::Eraser, QT_TRANSLATE_NOOP("MainWindow", "Eraser"), {"X", nullptr}},
     ToolEntry{ToolKind::Pan, QT_TRANSLATE_NOOP("MainWindow", "Pan"), {"H", nullptr}},
@@ -223,16 +225,40 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
-    if (event->mimeData()->hasUrls()) {
+    if (event->mimeData()->hasUrls() || event->mimeData()->hasImage()) {
         event->acceptProposedAction();
     }
 }
 
 void MainWindow::dropEvent(QDropEvent* event) {
-    for (const QUrl& url : event->mimeData()->urls()) {
-        if (url.isLocalFile()) {
-            open_path(url.toLocalFile());
+    const QMimeData* mime = event->mimeData();
+    const QPoint on_canvas = canvas_->mapFrom(this, event->position().toPoint());
+    const domain::Point at = canvas_->rect().contains(on_canvas)
+                                 ? canvas_->view().to_document(on_canvas)
+                                 : controller_.document().page().rect().center();
+    QStringList imports;
+    for (const QUrl& url : mime->urls()) {
+        if (!url.isLocalFile()) {
+            continue;
         }
+        const QString path = url.toLocalFile();
+        if (path.endsWith(
+                QStringLiteral(".") + QString::fromLatin1(infra::FILE_EXTENSION),
+                Qt::CaseInsensitive)) {
+            open_path(path);
+        } else {
+            imports << path;
+        }
+    }
+    std::vector<PendingPlacement> pending = read_imports(imports);
+    if (pending.empty() && mime->hasImage()) {
+        if (auto shape = infra::image_shape(qvariant_cast<QImage>(mime->imageData()))) {
+            pending.push_back({tr("Image"), {std::move(*shape)}});
+        }
+    }
+    if (!pending.empty()) {
+        place_imports(std::move(pending), at);
+        event->acceptProposedAction();
     }
 }
 
@@ -245,6 +271,7 @@ void MainWindow::build_menus() {
     build_object_menu();
     build_view_menu();
     build_page_menu();
+    build_bitmap_menu();
     build_settings_menu();
     build_help_menu();
 }
@@ -258,7 +285,6 @@ void MainWindow::build_file_menu() {
     file->addAction(tr("&Save"), QKeySequence::Save, this, [this] { save_document(); });
     file->addAction(tr("Save &As…"), QKeySequence::SaveAs, this, [this] { save_document_as(); });
     file->addSeparator();
-    file->addAction(tr("&Import SVG…"), QKeySequence{tr("Ctrl+I")}, this, &MainWindow::import_svg);
     QMenu* exports = file->addMenu(tr("&Export"));
     exports->addAction(tr("SVG…"), this, &MainWindow::export_svg);
     exports->addAction(tr("PNG…"), QKeySequence{tr("Ctrl+E")}, this, &MainWindow::export_png);
@@ -633,14 +659,6 @@ bool MainWindow::save_document_as() {
     return save_document();
 }
 
-void MainWindow::import_svg() {
-    const QString path = QFileDialog::getOpenFileName(
-        this, tr("Import SVG"), last_directory(), filter(tr("SVG drawing"), SVG_EXTENSION));
-    if (!path.isEmpty()) {
-        import_svg_from(path);
-    }
-}
-
 void MainWindow::import_svg_from(const QString& path) {
     auto shapes = infra::import_svg_file(path);
     if (!shapes) {
@@ -755,7 +773,26 @@ void MainWindow::paste() {
             controller_.apply(
                 controller_.editor().insert(std::move(*shapes), application::EditAction::Paste));
         }
+        return;
     }
+    // A picture copied from a browser or an image editor, or files copied in a file manager.
+    const domain::Point centre = controller_.document().page().rect().center();
+    if (mime->hasImage()) {
+        if (auto shape = infra::image_shape(qvariant_cast<QImage>(mime->imageData()))) {
+            const auto box = domain::bounds(*shape);
+            place_imports(
+                {{tr("Image"), {std::move(*shape)}}},
+                box ? centre - (box->center() - box->min) : centre);
+        }
+        return;
+    }
+    QStringList files;
+    for (const QUrl& url : mime->urls()) {
+        if (url.isLocalFile()) {
+            files << url.toLocalFile();
+        }
+    }
+    place_imports(read_imports(files), centre);
 }
 
 void MainWindow::flip(domain::Axis axis) {

@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include "borba/draw/domain/trace.hpp"
 #include "borba/draw/infra/dxf.hpp"
 #include "borba/draw/infra/exporter.hpp"
 #include "borba/draw/infra/images.hpp"
@@ -41,6 +42,36 @@ TEST_CASE("DXF circles, lines and arcs are read", "[dxf]") {
     REQUIRE(shapes->size() == 3);
     REQUIRE(domain::kind_of(shapes->front().geometry) == domain::ShapeKind::Ellipse);
     REQUIRE(infra::decode_dxf("garbage").error() == infra::FileError::Malformed);
+}
+
+TEST_CASE("DXF bulges, ellipses, splines, blocks and hatches are read", "[dxf]") {
+    const QByteArray dxf =
+        "0\nSECTION\n2\nBLOCKS\n"
+        "0\nBLOCK\n2\nBOLT\n10\n0\n20\n0\n"
+        "0\nCIRCLE\n10\n0\n20\n0\n40\n1\n"
+        "0\nENDBLK\n"
+        "0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        // A half-moon: a straight segment and a semicircle (bulge 1).
+        "0\nLWPOLYLINE\n90\n2\n70\n1\n10\n0\n20\n0\n42\n1\n10\n10\n20\n0\n"
+        "0\nELLIPSE\n10\n50\n20\n0\n11\n10\n21\n0\n40\n0.5\n41\n0\n42\n6.283185\n"
+        "0\nSPLINE\n71\n3\n40\n0\n40\n0\n40\n0\n40\n0\n40\n1\n40\n1\n40\n1\n40\n1\n"
+        "10\n0\n20\n20\n10\n10\n20\n30\n10\n20\n20\n30\n10\n30\n20\n20\n"
+        "0\nINSERT\n2\nBOLT\n10\n100\n20\n0\n41\n2\n42\n2\n"
+        "0\nHATCH\n91\n1\n92\n2\n72\n0\n73\n1\n93\n3\n10\n0\n20\n-10\n10\n10\n20\n-10\n"
+        "10\n5\n20\n-20\n97\n0\n"
+        "0\nENDSEC\n0\nEOF\n";
+    const auto shapes = infra::decode_dxf(dxf);
+    REQUIRE(shapes.has_value());
+    REQUIRE(shapes->size() == 5);
+    const auto moon = domain::bounds(shapes->at(0));
+    REQUIRE_THAT(moon->width(), WithinAbs(10, 1e-6));
+    REQUIRE_THAT(moon->height(), WithinAbs(5, 0.05));
+    REQUIRE_THAT(domain::bounds(shapes->at(1))->width(), WithinAbs(20, 0.05));
+    REQUIRE_THAT(domain::bounds(shapes->at(2))->height(), WithinAbs(7.5, 0.1));
+    REQUIRE(domain::kind_of(shapes->at(3).geometry) == domain::ShapeKind::Group);
+    REQUIRE_THAT(domain::bounds(shapes->at(3))->width(), WithinAbs(4, 1e-6));
+    REQUIRE(domain::solid_color(shapes->at(4).style.fill) == domain::brand::BLACK);
 }
 
 TEST_CASE("print PDFs have one page per sheet and room for bleed and marks", "[pdf]") {

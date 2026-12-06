@@ -1,7 +1,10 @@
 #include <QCoreApplication>
 #include <QLineF>
 #include <cmath>
+#include <ranges>
 
+#include "borba/draw/domain/trace.hpp"
+#include "borba/draw/infra/images.hpp"
 #include "borba/draw/ui/theme.hpp"
 #include "borba/draw/ui/tools/tools.hpp"
 
@@ -133,6 +136,119 @@ QString EyedropperTool::hint() const {
 
 Qt::CursorShape EyedropperTool::cursor() const {
     return Qt::PointingHandCursor;
+}
+
+// ------------------------------------------------------------------ MagicWandTool
+
+namespace {
+
+/// Areas picked by the wand ignore specks of fewer pixels.
+constexpr std::size_t WAND_SPECKLE = 16;
+constexpr int WAND_TOLERANCE_STEP = 5;
+constexpr int WAND_MIN_TOLERANCE = 1;
+
+/// The topmost selectable image whose pixels lie under a point, looking through the shapes
+/// above it (an outline traced earlier covers the same area).
+std::optional<domain::Shape> image_under(const domain::Document& document, domain::Point point) {
+    for (const domain::Layer& layer : std::views::reverse(document.layers())) {
+        if (layer.visibility != domain::Visibility::Visible ||
+            layer.lock != domain::Lock::Unlocked) {
+            continue;
+        }
+        for (const domain::Shape& shape : std::views::reverse(layer.shapes)) {
+            const auto* image = std::get_if<domain::ImageGeometry>(&shape.geometry);
+            if (image == nullptr || !image->data ||
+                shape.visibility != domain::Visibility::Visible ||
+                shape.lock != domain::Lock::Unlocked) {
+                continue;
+            }
+            const auto to_pixels = infra::pixels_to_parent(shape, *image).inverted();
+            if (!to_pixels) {
+                continue;
+            }
+            const domain::Point pixel = to_pixels->apply(point);
+            if (pixel.x >= 0.0 && pixel.y >= 0.0 && pixel.x < image->data->width &&
+                pixel.y < image->data->height) {
+                return shape;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+void MagicWandTool::press(const PointerEvent& event) {
+    if (event.button != Qt::LeftButton) {
+        return;
+    }
+    auto& controller = host().controller();
+    const auto picked = image_under(controller.document(), event.document);
+    if (!picked) {
+        controller.inform(QCoreApplication::translate("Tools", "Click inside an image."));
+        return;
+    }
+    const domain::Shape& shape = *picked;
+    const auto& image = std::get<domain::ImageGeometry>(shape.geometry);
+    const domain::Transform to_parent = infra::pixels_to_parent(shape, image);
+    const auto to_pixels = to_parent.inverted();
+    if (!to_pixels) {
+        return;
+    }
+    const domain::Point pixel = to_pixels->apply(event.document);
+    const domain::Raster raster = infra::raster_of(image.data);
+    const domain::Bitmap region = domain::despeckled(
+        domain::majority_smoothed(
+            domain::region_at(
+                raster,
+                static_cast<int>(std::floor(pixel.x)),
+                static_cast<int>(std::floor(pixel.y)),
+                tolerance_)),
+        WAND_SPECKLE);
+    const auto outline = domain::trace_outline(region, {}, {});
+    const auto colour = domain::mean_colour(raster, region);
+    if (!outline || outline->empty() || !colour) {
+        controller.inform(QCoreApplication::translate("Tools", "Nothing to outline there."));
+        return;
+    }
+    domain::Shape traced;
+    traced.geometry = domain::PathGeometry{*outline};
+    traced.transform = to_parent;
+    traced.style.fill = domain::Color::rgb(colour->red, colour->green, colour->blue);
+    traced.style.stroke.reset();
+    controller.apply(controller.editor().place_over(
+        shape.id,
+        {std::move(traced)},
+        application::EditAction::Trace,
+        application::AnchorFate::Keep));
+}
+
+bool MagicWandTool::key(const QKeyEvent& event) {
+    switch (event.key()) {
+    case Qt::Key_BracketLeft:
+        tolerance_ = std::max(WAND_MIN_TOLERANCE, tolerance_ - WAND_TOLERANCE_STEP);
+        break;
+    case Qt::Key_BracketRight:
+        tolerance_ = std::min(domain::MAX_TOLERANCE_PERCENT, tolerance_ + WAND_TOLERANCE_STEP);
+        break;
+    default:
+        return false;
+    }
+    host().controller().inform(
+        QCoreApplication::translate("Tools", "Magic wand tolerance: %1%").arg(tolerance_));
+    return true;
+}
+
+QString MagicWandTool::hint() const {
+    return QCoreApplication::translate(
+               "Tools",
+               "Magic wand: click an area of an image to outline it as a vector shape. "
+               "[ and ] change the tolerance (now %1%).")
+        .arg(tolerance_);
+}
+
+Qt::CursorShape MagicWandTool::cursor() const {
+    return Qt::CrossCursor;
 }
 
 // ------------------------------------------------------------------ KnifeTool

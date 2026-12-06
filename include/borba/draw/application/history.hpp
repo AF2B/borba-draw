@@ -43,6 +43,7 @@ enum class EditAction : std::uint8_t {
     Offset,
     Trace,
     Pages,
+    EditImage,
 };
 
 /// Linear undo and redo over whole document states.

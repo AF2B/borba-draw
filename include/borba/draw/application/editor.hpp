@@ -31,6 +31,13 @@ enum class EditFailure : std::uint8_t {
     InvalidGradient,
     InvalidArray,
     NothingToCut,
+    NotAnImage,
+};
+
+/// Whether the shape new shapes are placed over stays in the drawing.
+enum class AnchorFate : std::uint8_t {
+    Keep,
+    Remove,
 };
 
 /// Every reason a command can fail.
@@ -171,6 +178,23 @@ public:
     /// @param stroke the line the eraser followed, in page coordinates
     /// @param width the eraser width, in millimetres
     EditResult<> erase(const domain::Path& stroke, double width);
+
+    /// Puts shapes just above another one as one step and selects them; the other shape goes
+    /// away when `fate` says so (a traced image replaced by its tracing).
+    /// @param anchor the shape the new ones are stacked above
+    /// @param shapes the new shapes, bottom first
+    /// @param action what the step is called
+    /// @param fate whether the anchor stays
+    EditResult<> place_over(
+        domain::ShapeId anchor,
+        std::vector<domain::Shape> shapes,
+        EditAction action,
+        AnchorFate fate);
+
+    /// Replaces the pixels and the bounds of an image shape.
+    /// @param id an image shape
+    /// @param image its new pixels and bounds, in its own coordinates
+    EditResult<> set_image(domain::ShapeId id, domain::ImageGeometry image);
 
     /// Turns the outline of each selected shape into a filled shape of its own.
     EditResult<> outline_to_object();

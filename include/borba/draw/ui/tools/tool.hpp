@@ -29,6 +29,7 @@ enum class ToolKind : std::uint8_t {
     Text,
     Dimension,
     Eyedropper,
+    MagicWand,
     Knife,
     Eraser,
     Pan,
@@ -48,6 +49,7 @@ inline constexpr std::array ALL_TOOLS{
     ToolKind::Text,
     ToolKind::Dimension,
     ToolKind::Eyedropper,
+    ToolKind::MagicWand,
     ToolKind::Knife,
     ToolKind::Eraser,
     ToolKind::Pan,
@@ -67,6 +69,12 @@ struct PointerEvent {
 struct MenuEntry {
     QString text;
     std::function<void()> action;
+};
+
+/// The shapes of one imported file, waiting to be placed.
+struct PendingPlacement {
+    QString name;                      ///< The file name, shown in the hint.
+    std::vector<domain::Shape> shapes; ///< In page millimetres, anywhere.
 };
 
 /// What a text dialog returns.

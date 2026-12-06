@@ -232,6 +232,47 @@ public:
     [[nodiscard]] Qt::CursorShape cursor() const override;
 };
 
+/// Places imported files one after the other: each click puts the next file's top-left
+/// corner under the mouse; Enter centres it on the page; Escape drops what is left.
+class PlaceTool final : public Tool {
+public:
+    /// @param host the canvas
+    /// @param pending the files to place, first first; none is ignored
+    PlaceTool(ToolHost& host, std::vector<PendingPlacement> pending);
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    bool key(const QKeyEvent& event) override;
+    void paint(QPainter& painter) const override;
+    void cancel() override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+
+private:
+    void place(domain::Point top_left);
+
+    std::vector<PendingPlacement> pending_;
+    std::optional<domain::Point> cursor_;
+};
+
+/// Clicking an image outlines the connected area of similar colour under the mouse as a
+/// filled shape of its average colour; `[` and `]` change how similar.
+class MagicWandTool final : public Tool {
+public:
+    using Tool::Tool;
+
+    void press(const PointerEvent& event) override;
+    bool key(const QKeyEvent& event) override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+
+    /// Colour tolerance used first, in percent.
+    static constexpr int DEFAULT_TOLERANCE = 15;
+
+private:
+    int tolerance_ = DEFAULT_TOLERANCE;
+};
+
 /// Cuts shapes in two along a dragged line.
 class KnifeTool final : public Tool {
 public:

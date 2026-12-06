@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.0.0
+
+- Bitmap tracing rebuilt: Bézier outlines with corner detection, automatic threshold, backdrop
+  removal with holes kept, noise and speck removal, colour tracing without gaps, centreline tracing.
+- Trace dialog with a live preview computed in the background and six presets, among them a
+  cutting outline for photographed pieces.
+- Magic wand tool that outlines the clicked area of an image.
+- One Import command for several files at once, placed with a click; pictures dropped from a browser
+  and pasted from the clipboard become images.
+- Bitmaps menu: remove background, crop to a shape, brightness and contrast, greyscale, black and
+  white, negative, resample and compress, image information.
+- SVG import reads CSS classes, `use`, `symbol`, gradients, clip paths and `tspan` lines.
+- DXF import reads polyline arcs, ellipses, splines, blocks and solid hatches.
+- Every image format of the installed Qt image plugins can be imported (TIFF on both systems).
+
 ## v2.0.0
 
 - Linear and radial gradients, dashed outlines, arrow and dot ends.

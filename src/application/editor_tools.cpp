@@ -259,6 +259,49 @@ EditResult<> Editor::erase(const domain::Path& stroke, double width) {
     });
 }
 
+EditResult<>
+Editor::place_over(ShapeId anchor, std::vector<Shape> shapes, EditAction action, AnchorFate fate) {
+    if (shapes.empty()) {
+        return fail(EditFailure::EmptyResult);
+    }
+    std::vector<ShapeId> added;
+    auto outcome = commit(action, [&](Document& next) -> EditResult<> {
+        ShapeId below = anchor;
+        for (Shape& draft : shapes) {
+            Shape shape = next.with_fresh_ids(std::move(draft));
+            const ShapeId id = shape.id;
+            if (const auto inserted = next.insert_after(below, std::move(shape)); !inserted) {
+                return lift(inserted);
+            }
+            added.push_back(id);
+            below = id;
+        }
+        switch (fate) {
+        case AnchorFate::Keep:
+            return {};
+        case AnchorFate::Remove: {
+            const std::array removed{anchor};
+            return lift(next.remove(removed));
+        }
+        }
+        return {};
+    });
+    if (outcome) {
+        selection_.set(added);
+    }
+    return outcome;
+}
+
+EditResult<> Editor::set_image(ShapeId id, domain::ImageGeometry image) {
+    const auto found = document().find(id);
+    if (!found || domain::kind_of(found->get().geometry) != domain::ShapeKind::Image) {
+        return fail(EditFailure::NotAnImage);
+    }
+    return commit(EditAction::EditImage, [&](Document& next) {
+        return lift(next.update(id, [&image](Shape& shape) { shape.geometry = image; }));
+    });
+}
+
 EditResult<> Editor::outline_to_object() {
     const std::vector<ShapeId> ids = ids_of(selection_);
     if (ids.empty()) {

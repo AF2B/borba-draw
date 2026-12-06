@@ -1,0 +1,155 @@
+#include <QAction>
+#include <QApplication>
+#include <QClipboard>
+#include <QDialogButtonBox>
+#include <QPainter>
+#include <QPushButton>
+#include <QTest>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "borba/draw/infra/images.hpp"
+#include "borba/draw/ui/canvas.hpp"
+#include "borba/draw/ui/main_window.hpp"
+#include "borba/draw/ui/trace_dialog.hpp"
+
+using namespace borba::draw;
+
+namespace {
+
+constexpr int WINDOW_WIDTH = 1440;
+constexpr int WINDOW_HEIGHT = 900;
+constexpr int PICTURE_SIDE = 200;
+/// Tracing runs in the background; it gets this long to finish.
+constexpr int TRACE_WAIT_MS = 10'000;
+
+/// A dark star-like square on white: something worth tracing.
+QImage picture() {
+    QImage image{PICTURE_SIDE, PICTURE_SIDE, QImage::Format_RGB32};
+    image.fill(Qt::white);
+    QPainter painter{&image};
+    painter.fillRect(QRect{50, 50, 100, 100}, QColor{90, 95, 100});
+    return image;
+}
+
+ui::Canvas& canvas_of(ui::MainWindow& window) {
+    auto* canvas = window.findChild<ui::Canvas*>();
+    REQUIRE(canvas != nullptr);
+    return *canvas;
+}
+
+std::size_t shape_count(ui::Canvas& canvas) {
+    return canvas.controller().editor().document().layers().front().shapes.size();
+}
+
+/// The menu action with this English text, in whatever language the suite runs.
+QAction* action_named(ui::MainWindow& window, const char* english) {
+    const QString text = ui::MainWindow::tr(english);
+    for (QAction* action : window.findChildren<QAction*>()) {
+        if (action->text() == text) {
+            return action;
+        }
+    }
+    return nullptr;
+}
+
+/// Shows the window and puts the test picture on the page, selected.
+domain::ShapeId place_picture(ui::MainWindow& window) {
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    auto shape = infra::image_shape(picture());
+    REQUIRE(shape.has_value());
+    auto& editor = canvas.controller().editor();
+    REQUIRE(canvas.controller().apply(
+        editor.insert({std::move(*shape)}, application::EditAction::Import)));
+    return *editor.selection().ids().begin();
+}
+
+} // namespace
+
+TEST_CASE("the trace dialog traces in the background and can close while it runs", "[ui][trace]") {
+    const domain::Raster raster = infra::raster_of(infra::encoded(picture(), {}, 0));
+    {
+        ui::TraceDialog dialog{nullptr, raster};
+        auto* ok = dialog.findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Ok);
+        REQUIRE(QTest::qWaitFor([ok] { return ok->isEnabled(); }, TRACE_WAIT_MS));
+        const ui::TraceChoice choice = dialog.choice();
+        REQUIRE(choice.result.pieces.size() == 1);
+        REQUIRE(choice.result.nodes >= 4);
+    }
+    // Closing at once: the running trace is stopped and joined.
+    ui::TraceDialog closed_early{nullptr, raster};
+}
+
+TEST_CASE("the magic wand outlines the area clicked in an image", "[ui][trace]") {
+    ui::MainWindow window;
+    place_picture(window);
+    ui::Canvas& canvas = canvas_of(window);
+    const auto box = domain::bounds(canvas.controller().document().layers().front().shapes.front());
+    REQUIRE(box.has_value());
+    canvas.set_tool(ui::ToolKind::MagicWand);
+    QTest::mouseClick(
+        &canvas, Qt::LeftButton, Qt::NoModifier, canvas.view().to_screen(box->center()).toPoint());
+    REQUIRE(shape_count(canvas) == 2);
+    const domain::Shape outline = canvas.controller().document().layers().front().shapes.back();
+    REQUIRE(domain::kind_of(outline.geometry) == domain::ShapeKind::Path);
+    const auto traced = domain::bounds(outline);
+    REQUIRE(traced->width() < box->width() * 0.6);
+    REQUIRE(traced->width() > box->width() * 0.4);
+    // The outline now covers that area; the wand still reaches the image beneath it.
+    QTest::mouseClick(
+        &canvas, Qt::LeftButton, Qt::NoModifier, canvas.view().to_screen(box->center()).toPoint());
+    REQUIRE(shape_count(canvas) == 3);
+}
+
+TEST_CASE("imported files are placed where the user clicks", "[ui][import]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    auto shape = infra::image_shape(picture());
+    canvas.begin_placement({{QStringLiteral("picture.png"), {std::move(*shape)}}});
+    const QPoint click{400, 300};
+    QTest::mouseMove(&canvas, click);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, click);
+    REQUIRE(shape_count(canvas) == 1);
+    const auto box = domain::bounds(canvas.controller().document().layers().front().shapes.front());
+    const domain::Point expected = canvas.view().to_document(click);
+    REQUIRE(std::abs(box->min.x - expected.x) < 1.0);
+    REQUIRE(std::abs(box->min.y - expected.y) < 1.0);
+    REQUIRE(canvas.tool() == ui::ToolKind::Select);
+}
+
+TEST_CASE("a picture on the clipboard pastes as an image", "[ui][import]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    QApplication::clipboard()->setImage(picture());
+    QAction* paste = action_named(window, "&Paste");
+    REQUIRE(paste != nullptr);
+    paste->trigger();
+    ui::Canvas& canvas = canvas_of(window);
+    REQUIRE(shape_count(canvas) == 1);
+    REQUIRE(
+        domain::kind_of(canvas.controller().document().layers().front().shapes.front().geometry) ==
+        domain::ShapeKind::Image);
+}
+
+TEST_CASE("bitmap commands change the selected image and undo restores it", "[ui][bitmaps]") {
+    ui::MainWindow window;
+    const domain::ShapeId id = place_picture(window);
+    ui::Canvas& canvas = canvas_of(window);
+    QAction* negative = action_named(window, "&Negative");
+    REQUIRE(negative != nullptr);
+    negative->trigger();
+    const auto found = canvas.controller().document().find(id);
+    REQUIRE(found.has_value());
+    const auto& image = std::get<domain::ImageGeometry>(found->get().geometry);
+    const domain::Raster raster = infra::raster_of(image.data);
+    REQUIRE(raster.at(0, 0) == domain::Rgba{0, 0, 0, domain::Color::CHANNEL_MAX});
+    REQUIRE(canvas.controller().editor().undo() == application::EditAction::EditImage);
+}

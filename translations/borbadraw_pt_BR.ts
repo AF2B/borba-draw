@@ -1,4 +1,5 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
 <TS version="2.1" language="pt_BR">
 <context>
     <name>Canvas</name>
@@ -334,6 +335,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Conta-gotas</translation>
     </message>
     <message>
+        <source>Magic Wand</source>
+        <translation>Varinha mágica</translation>
+    </message>
+    <message>
         <source>Knife</source>
         <translation>Faca</translation>
     </message>
@@ -348,6 +353,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Imagem</translation>
     </message>
     <message>
         <source>&amp;File</source>
@@ -372,10 +381,6 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Save &amp;As…</source>
         <translation>Salvar &amp;como…</translation>
-    </message>
-    <message>
-        <source>&amp;Import SVG…</source>
-        <translation>&amp;Importar SVG…</translation>
     </message>
     <message>
         <source>Ctrl+I</source>
@@ -754,10 +759,6 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Salvar como</translation>
     </message>
     <message>
-        <source>Import SVG</source>
-        <translation>Importar SVG</translation>
-    </message>
-    <message>
         <source>Imported %1</source>
         <translation>%1 importado</translation>
     </message>
@@ -806,16 +807,8 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>desenho</translation>
     </message>
     <message>
-        <source>Import &amp;Image…</source>
-        <translation>Importar &amp;imagem…</translation>
-    </message>
-    <message>
-        <source>Ctrl+Shift+I</source>
-        <translation>Ctrl+Shift+I</translation>
-    </message>
-    <message>
-        <source>Import &amp;DXF…</source>
-        <translation>Importar &amp;DXF…</translation>
+        <source>&amp;Import…</source>
+        <translation>&amp;Importar…</translation>
     </message>
     <message>
         <source>Export &amp;More</source>
@@ -874,8 +867,8 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Con&amp;torno paralelo…</translation>
     </message>
     <message>
-        <source>Trace &amp;Bitmap…</source>
-        <translation>Vetorizar &amp;bitmap…</translation>
+        <source>Everything BorbaDraw imports</source>
+        <translation>Tudo o que o BorbaDraw importa</translation>
     </message>
     <message>
         <source>Te&amp;xt</source>
@@ -930,20 +923,16 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Ctrl+Alt+PgUp</translation>
     </message>
     <message>
-        <source>Import Image</source>
-        <translation>Importar imagem</translation>
-    </message>
-    <message>
         <source>Images</source>
         <translation>Imagens</translation>
     </message>
     <message>
-        <source>Import DXF</source>
-        <translation>Importar DXF</translation>
-    </message>
-    <message>
         <source>DXF drawing</source>
         <translation>Desenho DXF</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importar</translation>
     </message>
     <message>
         <source>Export DXF</source>
@@ -973,16 +962,124 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Selecione uma imagem para vetorizar.</translation>
     </message>
     <message>
-        <source>Trace Bitmap</source>
-        <translation>Vetorizar bitmap</translation>
+        <source>Brightness and Contrast</source>
+        <translation>Brilho e contraste</translation>
+    </message>
+    <message>
+        <source>Brightness</source>
+        <translation>Brilho</translation>
+    </message>
+    <message>
+        <source>Contrast</source>
+        <translation>Contraste</translation>
+    </message>
+    <message>
+        <source>Resample and Compress</source>
+        <translation>Reamostrar e comprimir</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source>PNG (lossless, transparency)</source>
+        <translation>PNG (sem perdas, com transparência)</translation>
+    </message>
+    <message>
+        <source>JPEG (small, for photos)</source>
+        <translation>JPEG (leve, para fotos)</translation>
+    </message>
+    <message>
+        <source>Longest side</source>
+        <translation>Lado maior</translation>
+    </message>
+    <message>
+        <source>Store as</source>
+        <translation>Guardar como</translation>
+    </message>
+    <message>
+        <source>JPEG quality</source>
+        <translation>Qualidade do JPEG</translation>
+    </message>
+    <message>
+        <source>&amp;Bitmaps</source>
+        <translation>&amp;Bitmaps</translation>
+    </message>
+    <message>
+        <source>&amp;Trace Bitmap…</source>
+        <translation>&amp;Vetorizar bitmap…</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+T</source>
+        <translation>Ctrl+Shift+T</translation>
+    </message>
+    <message>
+        <source>&amp;Remove Background…</source>
+        <translation>&amp;Remover fundo…</translation>
+    </message>
+    <message>
+        <source>Remove Background</source>
+        <translation>Remover fundo</translation>
+    </message>
+    <message>
+        <source>Background tolerance (%)</source>
+        <translation>Tolerância do fundo (%)</translation>
+    </message>
+    <message>
+        <source>&amp;Crop to the Frontmost Shape</source>
+        <translation>&amp;Recortar pelo objeto da frente</translation>
+    </message>
+    <message>
+        <source>&amp;Brightness and Contrast…</source>
+        <translation>&amp;Brilho e contraste…</translation>
+    </message>
+    <message>
+        <source>&amp;Greyscale</source>
+        <translation>&amp;Tons de cinza</translation>
+    </message>
+    <message>
+        <source>Black and &amp;White…</source>
+        <translation>Preto e &amp;branco…</translation>
+    </message>
+    <message>
+        <source>Black and White</source>
+        <translation>Preto e branco</translation>
     </message>
     <message>
         <source>Darkness threshold (0–255)</source>
         <translation>Limite de escuro (0–255)</translation>
     </message>
     <message>
-        <source>Nothing dark enough to trace.</source>
-        <translation>Nada escuro o bastante para vetorizar.</translation>
+        <source>&amp;Negative</source>
+        <translation>&amp;Negativo</translation>
+    </message>
+    <message>
+        <source>Re&amp;sample and Compress…</source>
+        <translation>Rea&amp;mostrar e comprimir…</translation>
+    </message>
+    <message>
+        <source>Image &amp;Information</source>
+        <translation>&amp;Informações da imagem</translation>
+    </message>
+    <message>
+        <source>Select an image.</source>
+        <translation>Selecione uma imagem.</translation>
+    </message>
+    <message>
+        <source>Select an image and the shape it is cropped to.</source>
+        <translation>Selecione uma imagem e o objeto que define o recorte.</translation>
+    </message>
+    <message>
+        <source>The shape does not cover the image.</source>
+        <translation>O objeto não cobre a imagem.</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px · %3 × %4 mm · %5 DPI · %6 in the file</source>
+        <translation>%1 × %2 px · %3 × %4 mm · %5 DPI · %6 no arquivo</translation>
+    </message>
+    <message>
+        <source>Image Information</source>
+        <translation>Informações da imagem</translation>
     </message>
     <message>
         <source>Contour</source>
@@ -1110,6 +1207,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>The line does not cross the selection.</source>
         <translation>A linha não cruza a seleção.</translation>
+    </message>
+    <message>
+        <source>Select an image.</source>
+        <translation>Selecione uma imagem.</translation>
     </message>
     <message>
         <source>The file could not be read.</source>
@@ -1266,6 +1367,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Pages</source>
         <translation>Páginas</translation>
+    </message>
+    <message>
+        <source>Edit Image</source>
+        <translation>Editar imagem</translation>
     </message>
     <message>
         <source>Midnight Blue</source>
@@ -1684,12 +1789,187 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Conta-gotas: clique num objeto para copiar preenchimento e contorno para a seleção (ou para novos objetos quando nada está selecionado).</translation>
     </message>
     <message>
+        <source>Click inside an image.</source>
+        <translation>Clique dentro de uma imagem.</translation>
+    </message>
+    <message>
+        <source>Nothing to outline there.</source>
+        <translation>Nada para contornar aí.</translation>
+    </message>
+    <message>
+        <source>Magic wand tolerance: %1%</source>
+        <translation>Tolerância da varinha mágica: %1%</translation>
+    </message>
+    <message>
+        <source>Magic wand: click an area of an image to outline it as a vector shape. [ and ] change the tolerance (now %1%).</source>
+        <translation>Varinha mágica: clique numa área de uma imagem para contorná-la como objeto vetorial. [ e ] mudam a tolerância (agora %1%).</translation>
+    </message>
+    <message>
         <source>Knife: drag a line across shapes to cut them in two. Shift keeps 15° steps.</source>
         <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Shift mantém passos de 15°.</translation>
     </message>
     <message>
         <source>Eraser: drag over shapes to rub out what the pen covers.</source>
         <translation>Borracha: arraste sobre as formas para apagar o que a ponta cobre.</translation>
+    </message>
+    <message>
+        <source>Click to place %1 (%2 left). Enter puts it in the middle of the page; Escape cancels the rest.</source>
+        <translation>Clique para posicionar %1 (faltam %2). Enter coloca no meio da página; Esc cancela o restante.</translation>
+    </message>
+</context>
+<context>
+    <name>TraceDialog</name>
+    <message>
+        <source>Cutting outline (photo of a piece)</source>
+        <translation>Contorno para corte (foto de peça)</translation>
+    </message>
+    <message>
+        <source>Logo</source>
+        <translation>Logotipo</translation>
+    </message>
+    <message>
+        <source>Clipart</source>
+        <translation>Clipart</translation>
+    </message>
+    <message>
+        <source>Line art</source>
+        <translation>Desenho a traço</translation>
+    </message>
+    <message>
+        <source>Sketch and signature (centreline)</source>
+        <translation>Esboço e assinatura (linha central)</translation>
+    </message>
+    <message>
+        <source>Photo (many colours)</source>
+        <translation>Foto (muitas cores)</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Contorno</translation>
+    </message>
+    <message>
+        <source>Colours</source>
+        <translation>Cores</translation>
+    </message>
+    <message>
+        <source>Centreline</source>
+        <translation>Linha central</translation>
+    </message>
+    <message>
+        <source>Remove the background</source>
+        <translation>Remover o fundo</translation>
+    </message>
+    <message>
+        <source>Dark ink on light paper</source>
+        <translation>Tinta escura em papel claro</translation>
+    </message>
+    <message>
+        <source>Light ink on dark paper</source>
+        <translation>Tinta clara em papel escuro</translation>
+    </message>
+    <message>
+        <source>Trace Bitmap</source>
+        <translation>Vetorizar bitmap</translation>
+    </message>
+    <message>
+        <source>Automatic</source>
+        <translation>Automático</translation>
+    </message>
+    <message>
+        <source>Leave the background out</source>
+        <translation>Deixar o fundo de fora</translation>
+    </message>
+    <message>
+        <source> px</source>
+        <translation> px</translation>
+    </message>
+    <message>
+        <source> px²</source>
+        <translation> px²</translation>
+    </message>
+    <message>
+        <source>Fill holes (outer outline only)</source>
+        <translation>Preencher furos (só o contorno externo)</translation>
+    </message>
+    <message>
+        <source>Original size</source>
+        <translation>Tamanho original</translation>
+    </message>
+    <message>
+        <source>%1 px</source>
+        <translation>%1 px</translation>
+    </message>
+    <message>
+        <source>Show the image under the tracing</source>
+        <translation>Mostrar a imagem sob o traçado</translation>
+    </message>
+    <message>
+        <source>Delete the original image</source>
+        <translation>Excluir a imagem original</translation>
+    </message>
+    <message>
+        <source>Group the result</source>
+        <translation>Agrupar o resultado</translation>
+    </message>
+    <message>
+        <source>Preset</source>
+        <translation>Predefinição</translation>
+    </message>
+    <message>
+        <source>Trace as</source>
+        <translation>Vetorizar como</translation>
+    </message>
+    <message>
+        <source>Subject</source>
+        <translation>Objeto</translation>
+    </message>
+    <message>
+        <source>Darkness threshold</source>
+        <translation>Limiar de escuridão</translation>
+    </message>
+    <message>
+        <source>Background tolerance</source>
+        <translation>Tolerância do fundo</translation>
+    </message>
+    <message>
+        <source>Merge similar colours</source>
+        <translation>Unir cores parecidas</translation>
+    </message>
+    <message>
+        <source>Remove noise</source>
+        <translation>Remover ruído</translation>
+    </message>
+    <message>
+        <source>Ignore specks under</source>
+        <translation>Ignorar manchas menores que</translation>
+    </message>
+    <message>
+        <source>Smoothing</source>
+        <translation>Suavização</translation>
+    </message>
+    <message>
+        <source>Corners (sharper than)</source>
+        <translation>Cantos (mais agudos que)</translation>
+    </message>
+    <message>
+        <source>Fewer nodes</source>
+        <translation>Menos nós</translation>
+    </message>
+    <message>
+        <source>Detail</source>
+        <translation>Detalhe</translation>
+    </message>
+    <message>
+        <source>Tracing…</source>
+        <translation>Vetorizando…</translation>
+    </message>
+    <message>
+        <source>%1 nodes · %2 objects · %3 ms</source>
+        <translation>%1 nós · %2 objetos · %3 ms</translation>
+    </message>
+    <message>
+        <source>Nothing to trace with these settings.</source>
+        <translation>Nada para vetorizar com estes ajustes.</translation>
     </message>
 </context>
 <context>
@@ -1764,12 +2044,12 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Salvar &amp;como…</translation>
     </message>
     <message>
-        <source>&amp;Import SVG…</source>
-        <translation>&amp;Importar SVG…</translation>
-    </message>
-    <message>
         <source>Ctrl+I</source>
         <translation>Ctrl+I</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>Imagem</translation>
     </message>
     <message>
         <source>&amp;Export</source>
@@ -2144,10 +2424,6 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Salvar como</translation>
     </message>
     <message>
-        <source>Import SVG</source>
-        <translation>Importar SVG</translation>
-    </message>
-    <message>
         <source>Imported %1</source>
         <translation>%1 importado</translation>
     </message>
@@ -2196,16 +2472,8 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>desenho</translation>
     </message>
     <message>
-        <source>Import &amp;Image…</source>
-        <translation>Importar &amp;imagem…</translation>
-    </message>
-    <message>
-        <source>Ctrl+Shift+I</source>
-        <translation>Ctrl+Shift+I</translation>
-    </message>
-    <message>
-        <source>Import &amp;DXF…</source>
-        <translation>Importar &amp;DXF…</translation>
+        <source>&amp;Import…</source>
+        <translation>&amp;Importar…</translation>
     </message>
     <message>
         <source>Export &amp;More</source>
@@ -2264,8 +2532,8 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Con&amp;torno paralelo…</translation>
     </message>
     <message>
-        <source>Trace &amp;Bitmap…</source>
-        <translation>Vetorizar &amp;bitmap…</translation>
+        <source>Everything BorbaDraw imports</source>
+        <translation>Tudo o que o BorbaDraw importa</translation>
     </message>
     <message>
         <source>Te&amp;xt</source>
@@ -2320,20 +2588,16 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Ctrl+Alt+PgUp</translation>
     </message>
     <message>
-        <source>Import Image</source>
-        <translation>Importar imagem</translation>
-    </message>
-    <message>
         <source>Images</source>
         <translation>Imagens</translation>
     </message>
     <message>
-        <source>Import DXF</source>
-        <translation>Importar DXF</translation>
-    </message>
-    <message>
         <source>DXF drawing</source>
         <translation>Desenho DXF</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importar</translation>
     </message>
     <message>
         <source>Export DXF</source>
@@ -2363,16 +2627,84 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Selecione uma imagem para vetorizar.</translation>
     </message>
     <message>
-        <source>Trace Bitmap</source>
-        <translation>Vetorizar bitmap</translation>
+        <source>&amp;Bitmaps</source>
+        <translation>&amp;Bitmaps</translation>
+    </message>
+    <message>
+        <source>&amp;Trace Bitmap…</source>
+        <translation>&amp;Vetorizar bitmap…</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+T</source>
+        <translation>Ctrl+Shift+T</translation>
+    </message>
+    <message>
+        <source>&amp;Remove Background…</source>
+        <translation>&amp;Remover fundo…</translation>
+    </message>
+    <message>
+        <source>Remove Background</source>
+        <translation>Remover fundo</translation>
+    </message>
+    <message>
+        <source>Background tolerance (%)</source>
+        <translation>Tolerância do fundo (%)</translation>
+    </message>
+    <message>
+        <source>&amp;Crop to the Frontmost Shape</source>
+        <translation>&amp;Recortar pelo objeto da frente</translation>
+    </message>
+    <message>
+        <source>&amp;Brightness and Contrast…</source>
+        <translation>&amp;Brilho e contraste…</translation>
+    </message>
+    <message>
+        <source>&amp;Greyscale</source>
+        <translation>&amp;Tons de cinza</translation>
+    </message>
+    <message>
+        <source>Black and &amp;White…</source>
+        <translation>Preto e &amp;branco…</translation>
+    </message>
+    <message>
+        <source>Black and White</source>
+        <translation>Preto e branco</translation>
     </message>
     <message>
         <source>Darkness threshold (0–255)</source>
         <translation>Limite de escuro (0–255)</translation>
     </message>
     <message>
-        <source>Nothing dark enough to trace.</source>
-        <translation>Nada escuro o bastante para vetorizar.</translation>
+        <source>&amp;Negative</source>
+        <translation>&amp;Negativo</translation>
+    </message>
+    <message>
+        <source>Re&amp;sample and Compress…</source>
+        <translation>Rea&amp;mostrar e comprimir…</translation>
+    </message>
+    <message>
+        <source>Image &amp;Information</source>
+        <translation>&amp;Informações da imagem</translation>
+    </message>
+    <message>
+        <source>Select an image.</source>
+        <translation>Selecione uma imagem.</translation>
+    </message>
+    <message>
+        <source>Select an image and the shape it is cropped to.</source>
+        <translation>Selecione uma imagem e o objeto que define o recorte.</translation>
+    </message>
+    <message>
+        <source>The shape does not cover the image.</source>
+        <translation>O objeto não cobre a imagem.</translation>
+    </message>
+    <message>
+        <source>%1 × %2 px · %3 × %4 mm · %5 DPI · %6 in the file</source>
+        <translation>%1 × %2 px · %3 × %4 mm · %5 DPI · %6 no arquivo</translation>
+    </message>
+    <message>
+        <source>Image Information</source>
+        <translation>Informações da imagem</translation>
     </message>
     <message>
         <source>Contour</source>

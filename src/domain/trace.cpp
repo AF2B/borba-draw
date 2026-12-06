@@ -4,6 +4,8 @@
 #include <optional>
 #include <unordered_map>
 
+#include "pixel_loops.hpp"
+
 namespace borba::draw::domain {
 
 namespace {
@@ -136,29 +138,45 @@ std::vector<Point> simplified_loop(const std::vector<Point>& loop, double tolera
 
 } // namespace
 
-bool Bitmap::inked(int x, int y) const {
-    if (x < 0 || y < 0 || x >= width || y >= height) {
-        return false;
-    }
-    const auto index = (static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) +
-                       static_cast<std::size_t>(x);
-    return index < ink.size() && ink[index] != 0;
-}
-
-Path trace(const Bitmap& bitmap, double pixel_size, double tolerance_px) {
+std::optional<std::vector<std::vector<Point>>>
+pixel_loops(const Bitmap& bitmap, const std::stop_token& stop) {
     std::vector<Edge> edges = boundary_edges(bitmap);
     std::unordered_multimap<std::int64_t, std::size_t> starts;
     starts.reserve(edges.size());
     for (std::size_t index = 0; index < edges.size(); ++index) {
         starts.emplace(key_of(edges[index].from, bitmap.width), index);
     }
-    Path path;
+    std::vector<std::vector<Point>> loops;
     for (std::size_t index = 0; index < edges.size(); ++index) {
         if (edges[index].used) {
             continue;
         }
-        const std::vector<Point> loop =
-            simplified_loop(walk(edges, starts, index, bitmap.width), tolerance_px);
+        if (stop.stop_requested()) {
+            return std::nullopt;
+        }
+        std::vector<Point> loop = walk(edges, starts, index, bitmap.width);
+        if (loop.size() >= MIN_LOOP_CORNERS) {
+            loops.push_back(std::move(loop));
+        }
+    }
+    return loops;
+}
+
+double signed_area(const std::vector<Point>& loop) {
+    double twice = 0.0;
+    for (std::size_t index = 0; index < loop.size(); ++index) {
+        const Point here = loop[index];
+        const Point next = loop[(index + 1) % loop.size()];
+        twice += (here.x * next.y) - (next.x * here.y);
+    }
+    return twice * HALFWAY;
+}
+
+Path trace(const Bitmap& bitmap, double pixel_size, double tolerance_px) {
+    Path path;
+    for (const std::vector<Point>& corners :
+         pixel_loops(bitmap, {}).value_or(std::vector<std::vector<Point>>{})) {
+        const std::vector<Point> loop = simplified_loop(corners, tolerance_px);
         if (loop.size() < MIN_LOOP_CORNERS) {
             continue;
         }
@@ -169,6 +187,14 @@ Path trace(const Bitmap& bitmap, double pixel_size, double tolerance_px) {
         path.subpaths.push_back(std::move(subpath));
     }
     return path;
+}
+
+std::size_t node_count(const Path& path) {
+    std::size_t count = 0;
+    for (const SubPath& subpath : path.subpaths) {
+        count += 1 + subpath.segments.size();
+    }
+    return count;
 }
 
 } // namespace borba::draw::domain
