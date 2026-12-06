@@ -18,6 +18,7 @@
 
 #include "borba/draw/domain/fabrication.hpp"
 #include "borba/draw/domain/parts.hpp"
+#include "borba/draw/domain/qr.hpp"
 #include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/domain/trace.hpp"
 #include "borba/draw/domain/warp.hpp"
@@ -108,6 +109,7 @@ void MainWindow::build_production_menu() {
         tr("Engraving &Hatch…"), this, &MainWindow::hatch_selection);
     production->addSeparator();
     production->addAction(tr("Generate &Part…"), this, &MainWindow::generate_part);
+    production->addAction(tr("&QR Code…"), this, &MainWindow::insert_qr_code);
     production->addSeparator();
     selection_actions_ << production->addAction(tr("B&lend…"), this, &MainWindow::blend_selection);
     selection_actions_ << production->addAction(
@@ -395,6 +397,28 @@ void MainWindow::generate_part() {
             domain::LineCap::Round};
         break;
     }
+    controller_.apply(
+        controller_.editor().insert({std::move(shape)}, application::EditAction::Draw));
+}
+
+void MainWindow::insert_qr_code() {
+    const auto choice = QrDialog::ask(this);
+    if (!choice) {
+        return;
+    }
+    const auto code = domain::qr_encode(choice->text, choice->correction);
+    if (!code) {
+        show_failure(tr("Too long for a QR code."));
+        return;
+    }
+    const double module = choice->size / code->size;
+    const domain::Point centre = controller_.document().page().rect().center();
+    const domain::Point corner{centre.x - (choice->size / 2.0), centre.y - (choice->size / 2.0)};
+    domain::Shape shape;
+    shape.name = tr("QR code").toStdString();
+    shape.geometry = domain::PathGeometry{domain::qr_outline(*code, module, corner)};
+    shape.style.fill = domain::Paint{domain::brand::BLACK};
+    shape.style.stroke.reset();
     controller_.apply(
         controller_.editor().insert({std::move(shape)}, application::EditAction::Draw));
 }

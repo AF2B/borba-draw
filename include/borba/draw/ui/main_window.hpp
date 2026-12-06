@@ -99,6 +99,7 @@ private:
     void add_bridges();
     void clean_up_for_cutting();
     void generate_part();
+    void insert_qr_code();
     void blend_selection();
     void export_selection();
     void export_layers();
