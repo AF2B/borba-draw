@@ -1,7 +1,15 @@
 #include "borba/draw/infra/images.hpp"
 
+#include <QBuffer>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
+#include <QImageReader>
+#include <QImageWriter>
+#include <QPainter>
+#include <algorithm>
+#include <array>
+#include <cstring>
 
 #include "borba/draw/infra/renderer.hpp"
 
@@ -14,6 +22,13 @@ constexpr double INCHES_PER_METRE = 39.3700787;
 constexpr double FALLBACK_DPI = 96.0;
 /// Alpha below which a pixel is paper, out of 255.
 constexpr int OPAQUE_ENOUGH = 128;
+
+constexpr auto PNG_FORMAT = "png";
+constexpr auto JPEG_FORMAT = "jpg";
+constexpr int MIN_QUALITY = 1;
+constexpr int MAX_QUALITY = 100;
+/// Formats Qt can read but that are not pictures a user imports.
+constexpr std::array NOT_IMPORTED{"svg", "svgz", "pdf", "ico", "icns", "cur", "xbm", "xpm"};
 
 double millimetres_per_pixel(const QImage& image) {
     const double dpi =
@@ -45,6 +60,117 @@ std::expected<domain::Shape, FileError> load_image(const QString& path) {
         std::move(data)};
     shape.style.stroke.reset();
     return shape;
+}
+
+std::optional<domain::Shape> image_shape(const QImage& image) {
+    if (image.isNull()) {
+        return std::nullopt;
+    }
+    QImage plain = image;
+    plain.setDotsPerMeterX(0);
+    auto data = encoded(plain, ImageEncoding::Png, MAX_QUALITY);
+    const double scale = millimetres_per_pixel(plain);
+    domain::Shape shape;
+    shape.geometry = domain::ImageGeometry{
+        {{},
+         {static_cast<double>(image.width()) * scale, static_cast<double>(image.height()) * scale}},
+        std::move(data)};
+    shape.style.stroke.reset();
+    return shape;
+}
+
+QStringList readable_image_patterns() {
+    QStringList patterns;
+    for (const QByteArray& format : QImageReader::supportedImageFormats()) {
+        const auto excluded = std::ranges::any_of(
+            NOT_IMPORTED, [&](const char* name) { return format == QByteArrayView{name}; });
+        if (!excluded) {
+            patterns << QStringLiteral("*.") + QString::fromLatin1(format);
+        }
+    }
+    return patterns;
+}
+
+bool is_readable_image(const QString& path) {
+    const QString suffix = QFileInfo{path}.suffix().toLower();
+    return !suffix.isEmpty() && readable_image_patterns().contains(QStringLiteral("*.") + suffix);
+}
+
+domain::Raster raster_of(const std::shared_ptr<const domain::ImageData>& data) {
+    const QImage image = decoded(data).convertToFormat(QImage::Format_RGBA8888);
+    domain::Raster raster{image.width(), image.height(), {}};
+    raster.pixels.resize(
+        static_cast<std::size_t>(image.width()) * static_cast<std::size_t>(image.height()));
+    for (int y = 0; y < image.height(); ++y) {
+        std::memcpy(
+            &raster.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width())],
+            image.constScanLine(y),
+            static_cast<std::size_t>(image.width()) * sizeof(domain::Rgba));
+    }
+    return raster;
+}
+
+QImage image_of(const domain::Raster& raster) {
+    QImage image{raster.width, raster.height, QImage::Format_RGBA8888};
+    for (int y = 0; y < raster.height; ++y) {
+        std::memcpy(
+            image.scanLine(y),
+            &raster.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(raster.width)],
+            static_cast<std::size_t>(raster.width) * sizeof(domain::Rgba));
+    }
+    return image;
+}
+
+std::shared_ptr<const domain::ImageData>
+encoded(const QImage& image, ImageEncoding encoding, int quality) {
+    QByteArray bytes;
+    QBuffer buffer{&bytes};
+    buffer.open(QIODevice::WriteOnly);
+    switch (encoding) {
+    case ImageEncoding::Png:
+        image.save(&buffer, PNG_FORMAT);
+        break;
+    case ImageEncoding::Jpeg: {
+        // JPEG has no transparency: transparent pixels are laid on white.
+        QImage flat{image.size(), QImage::Format_RGB32};
+        flat.fill(Qt::white);
+        QPainter painter{&flat};
+        painter.drawImage(0, 0, image);
+        painter.end();
+        flat.save(&buffer, JPEG_FORMAT, std::clamp(quality, MIN_QUALITY, MAX_QUALITY));
+        break;
+    }
+    }
+    auto data = std::make_shared<domain::ImageData>();
+    data->encoded.assign(bytes.begin(), bytes.end());
+    data->width = image.width();
+    data->height = image.height();
+    return data;
+}
+
+std::shared_ptr<const domain::ImageData> encoded(const domain::Raster& raster) {
+    return encoded(image_of(raster), ImageEncoding::Png, MAX_QUALITY);
+}
+
+std::shared_ptr<const domain::ImageData> recompressed(
+    const std::shared_ptr<const domain::ImageData>& data,
+    ImageEncoding encoding,
+    int quality,
+    int max_side) {
+    QImage image = decoded(data);
+    if (max_side > 0 && std::max(image.width(), image.height()) > max_side) {
+        image = image.scaled(max_side, max_side, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    return encoded(image, encoding, quality);
+}
+
+domain::Transform pixels_to_parent(const domain::Shape& shape, const domain::ImageGeometry& image) {
+    const double columns = image.data ? std::max(image.data->width, 1) : 1;
+    const double rows = image.data ? std::max(image.data->height, 1) : 1;
+    return domain::Transform::scaling(
+               {image.bounds.width() / columns, image.bounds.height() / rows}, {})
+        .then(domain::Transform::translation(image.bounds.min - domain::Point{}))
+        .then(shape.transform);
 }
 
 domain::Bitmap bitmap_of(const std::shared_ptr<const domain::ImageData>& data, int threshold) {
