@@ -115,3 +115,75 @@ TEST_CASE("kerf leaves open lines as drawn", "[fabrication]") {
     REQUIRE(outlines.size() == 1);
     REQUIRE(outlines.front().subpaths.front().closure == domain::Closure::Open);
 }
+
+TEST_CASE("combine joins outlines and break apart splits them back", "[shaping]") {
+    Fixture fixture;
+    const domain::ShapeId first = fixture.draw({0, 0}, {10, 10});
+    const domain::ShapeId second = fixture.draw({20, 0}, {30, 10});
+    fixture.editor.select({first, second});
+    REQUIRE(fixture.editor.merge_selection());
+    REQUIRE(fixture.editor.document().layers().front().shapes.size() == 1);
+    REQUIRE(
+        std::get<domain::PathGeometry>(fixture.shape(first).geometry).path.subpaths.size() == 2);
+    REQUIRE(fixture.editor.break_apart_selection());
+    REQUIRE(fixture.editor.document().layers().front().shapes.size() == 2);
+    REQUIRE(fixture.editor.selection().size() == 2);
+}
+
+TEST_CASE("join curves closes a broken outline", "[shaping]") {
+    Fixture fixture;
+    domain::Shape top;
+    top.geometry = domain::PathGeometry{domain::Path{{domain::SubPath{
+        {0, 0},
+        {domain::LineSegment{{10, 0}}, domain::LineSegment{{10, 10}}},
+        domain::Closure::Open}}}};
+    domain::Shape bottom;
+    bottom.geometry = domain::PathGeometry{domain::Path{{domain::SubPath{
+        {10.1, 10},
+        {domain::LineSegment{{0, 10}}, domain::LineSegment{{0, 0.1}}},
+        domain::Closure::Open}}}};
+    const auto first = fixture.editor.add(top);
+    const auto second = fixture.editor.add(bottom);
+    fixture.editor.select({*first, *second});
+    REQUIRE(fixture.editor.join_curves(0.5));
+    const auto& path = std::get<domain::PathGeometry>(fixture.shape(*first).geometry).path;
+    REQUIRE(path.subpaths.size() == 1);
+    REQUIRE(path.subpaths.front().closure == domain::Closure::Closed);
+}
+
+TEST_CASE("select same finds shapes with the same fill or kind", "[shaping]") {
+    Fixture fixture;
+    const domain::ShapeId first = fixture.draw({0, 0}, {10, 10});
+    fixture.draw({20, 0}, {30, 10});
+    domain::Shape other = testing::rectangle({40, 0}, {50, 10});
+    other.style.fill = domain::brand::DESTRUCTIVE;
+    REQUIRE(fixture.editor.add(other));
+    fixture.editor.select({first});
+    REQUIRE(fixture.editor.select_same(application::SameAs::Fill));
+    REQUIRE(fixture.editor.selection().size() == 2);
+    fixture.editor.select({first});
+    REQUIRE(fixture.editor.select_same(application::SameAs::Kind));
+    REQUIRE(fixture.editor.selection().size() == 3);
+}
+
+TEST_CASE("an engraving hatch is added above each outline", "[shaping]") {
+    Fixture fixture;
+    const domain::ShapeId box = fixture.draw({0, 0}, {20, 20});
+    fixture.editor.select({box});
+    REQUIRE(fixture.editor.hatch_selection(2.0, 0.0));
+    const auto shapes = fixture.editor.document().layers().front().shapes;
+    REQUIRE(shapes.size() == 2);
+    const auto& lines = std::get<domain::PathGeometry>(shapes.back().geometry).path;
+    REQUIRE(lines.subpaths.size() == 10);
+    REQUIRE_FALSE(shapes.back().style.fill.has_value());
+}
+
+TEST_CASE("the history lists done and undone steps", "[shaping]") {
+    Fixture fixture;
+    fixture.draw({0, 0}, {10, 10});
+    fixture.draw({20, 0}, {30, 10});
+    REQUIRE(fixture.editor.done_steps().size() == 2);
+    REQUIRE(fixture.editor.undo());
+    REQUIRE(fixture.editor.done_steps().size() == 1);
+    REQUIRE(fixture.editor.undone_steps().size() == 1);
+}

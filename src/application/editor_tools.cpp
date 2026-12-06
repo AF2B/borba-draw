@@ -7,6 +7,7 @@
 
 #include "borba/draw/application/editor.hpp"
 #include "borba/draw/domain/fabrication.hpp"
+#include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/domain/warp.hpp"
 
 namespace borba::draw::application {
@@ -18,7 +19,9 @@ using domain::DocumentError;
 using domain::Shape;
 using domain::ShapeId;
 
-/// A blend runs between exactly two shapes.
+/// Engraving lines are drawn this thin.
+constexpr double HATCH_LINE_MM = 0.1;
+/// A blend runs between exactly two shapes; combining needs at least two.
 constexpr std::size_t MIN_BLENDED = 2;
 /// Fewest shapes a PowerClip needs: a container and something inside it.
 constexpr std::size_t MIN_POWERCLIP = 2;
@@ -721,6 +724,168 @@ std::vector<domain::Path> Editor::cutting_outlines(double kerf) const {
         outlines.push_back(domain::concatenated(std::move(compensated), open));
     }
     return outlines;
+}
+
+namespace {
+
+/// One path made of the outlines of every shape, in page coordinates.
+domain::Path joined_outlines(const std::vector<std::pair<ShapeId, domain::Path>>& outlines) {
+    domain::Path all;
+    for (const auto& [id, outline] : outlines) {
+        all = domain::concatenated(std::move(all), outline);
+    }
+    return all;
+}
+
+} // namespace
+
+EditResult<> Editor::merge_selection() {
+    return join_curves(-1.0);
+}
+
+EditResult<> Editor::join_curves(double tolerance) {
+    const auto outlines = selected_outlines();
+    if (outlines.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    const bool joining = tolerance >= 0.0;
+    if (!joining && outlines.size() < MIN_BLENDED) {
+        return fail(EditFailure::NeedsTwoShapes);
+    }
+    domain::Path merged = joined_outlines(outlines);
+    if (joining) {
+        merged = domain::joined(merged, tolerance);
+    }
+    const ShapeId keep = outlines.front().first;
+    std::vector<ShapeId> gone;
+    for (std::size_t index = 1; index < outlines.size(); ++index) {
+        gone.push_back(outlines[index].first);
+    }
+    auto outcome = commit(
+        joining ? EditAction::JoinCurves : EditAction::Merge, [&](Document& next) -> EditResult<> {
+            const auto found = next.find(keep);
+            if (!found) {
+                return fail(EditFailure::NothingSelected);
+            }
+            const Shape replacement = path_shape(merged, found->get());
+            if (const auto changed = next.update(
+                    keep,
+                    [&replacement](Shape& shape) {
+                        shape.geometry = replacement.geometry;
+                        shape.transform = {};
+                        shape.style = replacement.style;
+                    });
+                !changed) {
+                return lift(changed);
+            }
+            return gone.empty() ? EditResult<>{} : lift(next.remove(gone));
+        });
+    if (outcome) {
+        const std::array kept{keep};
+        selection_.set(kept);
+    }
+    return outcome;
+}
+
+EditResult<> Editor::break_apart_selection() {
+    const auto outlines = selected_outlines();
+    if (outlines.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    std::vector<ShapeId> created;
+    auto outcome = commit(EditAction::BreakApart, [&](Document& next) -> EditResult<> {
+        for (const auto& [id, outline] : outlines) {
+            const std::vector<domain::Path> pieces = domain::pieces_of(outline);
+            const auto found = next.find(id);
+            if (pieces.size() < 2 || !found) {
+                continue;
+            }
+            const Shape source = found->get();
+            ShapeId below = id;
+            for (const domain::Path& piece : pieces) {
+                Shape shape = next.with_fresh_ids(path_shape(piece, source));
+                const ShapeId added = shape.id;
+                if (const auto inserted = next.insert_after(below, std::move(shape)); !inserted) {
+                    return lift(inserted);
+                }
+                created.push_back(added);
+                below = added;
+            }
+            const std::array removed{id};
+            if (const auto gone = next.remove(removed); !gone) {
+                return lift(gone);
+            }
+        }
+        return created.empty() ? fail(EditFailure::EmptyResult) : EditResult<>{};
+    });
+    if (outcome) {
+        selection_.set(created);
+    }
+    return outcome;
+}
+
+EditResult<> Editor::select_same(SameAs match) {
+    const std::vector<Shape> selected = selected_shapes();
+    if (selected.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    const Shape& model = selected.front();
+    const auto same = [&](const Shape& shape) {
+        switch (match) {
+        case SameAs::Fill:
+            return shape.style.fill == model.style.fill;
+        case SameAs::Outline:
+            return shape.style.stroke == model.style.stroke;
+        case SameAs::Kind:
+            return domain::kind_of(shape.geometry) == domain::kind_of(model.geometry);
+        }
+        return false;
+    };
+    std::vector<ShapeId> found;
+    for (const domain::Layer& layer : document().layers()) {
+        if (layer.visibility != domain::Visibility::Visible ||
+            layer.lock != domain::Lock::Unlocked) {
+            continue;
+        }
+        for (const Shape& shape : layer.shapes) {
+            if (shape.visibility == domain::Visibility::Visible &&
+                shape.lock == domain::Lock::Unlocked && same(shape)) {
+                found.push_back(shape.id);
+            }
+        }
+    }
+    selection_.set(found);
+    return {};
+}
+
+EditResult<> Editor::hatch_selection(double spacing, double angle_degrees) {
+    const auto outlines = selected_outlines();
+    if (outlines.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    std::vector<ShapeId> created;
+    auto outcome = commit(EditAction::Hatch, [&](Document& next) -> EditResult<> {
+        for (const auto& [id, outline] : outlines) {
+            const domain::Path lines = domain::hatch(outline, spacing, angle_degrees);
+            if (lines.empty()) {
+                continue;
+            }
+            Shape shape;
+            shape.geometry = domain::PathGeometry{lines};
+            shape.style.fill.reset();
+            shape.style.stroke = round_pen(HATCH_LINE_MM);
+            shape = next.with_fresh_ids(std::move(shape));
+            created.push_back(shape.id);
+            if (const auto inserted = next.insert_after(id, std::move(shape)); !inserted) {
+                return lift(inserted);
+            }
+        }
+        return created.empty() ? fail(EditFailure::EmptyResult) : EditResult<>{};
+    });
+    if (outcome) {
+        selection_.set(created);
+    }
+    return outcome;
 }
 
 } // namespace borba::draw::application

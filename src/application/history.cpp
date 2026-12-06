@@ -1,5 +1,6 @@
 #include "borba/draw/application/history.hpp"
 
+#include <ranges>
 #include <utility>
 
 namespace borba::draw::application {
@@ -50,6 +51,34 @@ std::optional<EditAction> History::next_undo() const {
 
 std::optional<EditAction> History::next_redo() const {
     return future_.empty() ? std::nullopt : future_.back().action;
+}
+
+std::vector<EditAction> History::done() const {
+    std::vector<EditAction> actions;
+    if (past_.empty()) {
+        return actions;
+    }
+    // The first past state is where nothing can be undone past; every later state, the
+    // present included, records the step that made it.
+    for (const Revision& revision : std::views::drop(past_, 1)) {
+        if (const std::optional<EditAction>& action = revision.action) {
+            actions.push_back(*action);
+        }
+    }
+    if (present_.action) {
+        actions.push_back(*present_.action);
+    }
+    return actions;
+}
+
+std::vector<EditAction> History::undone() const {
+    std::vector<EditAction> actions;
+    for (const Revision& revision : std::views::reverse(future_)) {
+        if (const std::optional<EditAction>& action = revision.action) {
+            actions.push_back(*action);
+        }
+    }
+    return actions;
 }
 
 void History::reset(domain::Document initial) {

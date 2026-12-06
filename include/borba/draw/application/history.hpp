@@ -49,6 +49,12 @@ enum class EditAction : std::uint8_t {
     CleanUp,
     Blend,
     Envelope,
+    Merge,
+    BreakApart,
+    JoinCurves,
+    ReduceNodes,
+    Corners,
+    Hatch,
 };
 
 /// Linear undo and redo over whole document states.
@@ -88,6 +94,12 @@ public:
     [[nodiscard]] std::optional<EditAction> next_undo() const;
 
     [[nodiscard]] std::optional<EditAction> next_redo() const;
+
+    /// The steps that can be undone, oldest first: the last one is the current state.
+    [[nodiscard]] std::vector<EditAction> done() const;
+
+    /// The steps that can be redone, the next one first.
+    [[nodiscard]] std::vector<EditAction> undone() const;
 
     /// Forgets every step and starts again from `initial`.
     /// @param initial the new base state
