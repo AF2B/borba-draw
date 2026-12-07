@@ -1,5 +1,6 @@
 #include <QTest>
 #include <array>
+#include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -107,4 +108,35 @@ TEST_CASE(
     const QImage settled = scene.painted();
     REQUIRE_FALSE(testing::alike(scaled, settled));
     REQUIRE(testing::alike(settled, scene.painted_afresh()));
+}
+
+TEST_CASE("snapping follows the drawing as it changes during a session", "[ui][canvas]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    auto& editor = canvas.controller().editor();
+    const auto moving = editor.add(testing::rectangle({10, 10}, {20, 20}));
+    const auto target = editor.add(testing::rectangle({50, 10}, {60, 20}));
+    REQUIRE(moving);
+    REQUIRE(target);
+    canvas.controller().touch();
+    const domain::Rect box{{10, 10}, {20, 20}};
+    const std::array ignored{*moving};
+    const double near = canvas.view().to_document_length(2.0);
+
+    // The right edge dragged just short of the target's left edge lands on it.
+    const domain::Vector onto_target =
+        canvas.snapped_offset(box, domain::Vector{30.0 - near, 0.0}, ignored);
+    REQUIRE(std::abs(onto_target.dx - 30.0) < 1e-9);
+
+    // The target moves; the next drag snaps to where it is now, not where it was.
+    editor.select({*target});
+    REQUIRE(editor.transform_selection(
+        domain::Transform::translation({15, 0}), application::EditAction::Move));
+    canvas.controller().touch();
+    const domain::Vector onto_moved =
+        canvas.snapped_offset(box, domain::Vector{45.0 - near, 0.0}, ignored);
+    REQUIRE(std::abs(onto_moved.dx - 45.0) < 1e-9);
 }

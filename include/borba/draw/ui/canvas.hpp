@@ -33,6 +33,8 @@ struct CanvasSettings {
     /// Shows outlines only: no fills, strokes or pictures.
     bool wireframe = false;
     double grid_spacing = DEFAULT_GRID_MM;
+
+    friend bool operator==(const CanvasSettings&, const CanvasSettings&) = default;
 };
 
 /// The drawing area: paints the page and the document, routes input to the active tool.
@@ -161,10 +163,19 @@ protected:
 private:
     [[nodiscard]] PointerEvent pointer(const QMouseEvent& event) const;
     [[nodiscard]] Tool& active_tool() const;
-    [[nodiscard]] domain::SnapField snap_field(std::span<const domain::ShapeId> ignored) const;
+    /// What a drag snaps to, worked out once per drawing state and set of moving shapes.
+    struct SnapTargets {
+        std::uint64_t generation = 0;
+        std::vector<std::uint64_t> ignored; ///< Sorted ids of the moving shapes.
+        CanvasSettings settings;
+        domain::SnapField field;
+        std::vector<domain::Rect> boxes; ///< Every other shape's bounds, for smart guides.
+    };
+    /// The snap targets of a drag; worked out again only when the drawing, the moving shapes or
+    /// the settings change, not on every mouse move.
+    /// @param ignored the shapes moving
+    [[nodiscard]] const SnapTargets& snap_targets(std::span<const domain::ShapeId> ignored) const;
     [[nodiscard]] double snap_threshold() const;
-    [[nodiscard]] std::vector<domain::Rect>
-    object_boxes(std::span<const domain::ShapeId> ignored) const;
     /// Works out the dynamic guides of a box that just snapped.
     /// @param box where the box ends up
     /// @param ignored the shapes moving with it
@@ -254,6 +265,8 @@ private:
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;
+    /// The snap targets of the drag under way; a cache, hence mutable.
+    mutable std::optional<SnapTargets> snap_targets_;
     /// Dynamic guides of the last snap; worked out while snapping, which is a query.
     mutable std::vector<domain::AlignmentLine> alignment_;
     QPlainTextEdit* text_editor_ = nullptr;

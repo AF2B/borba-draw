@@ -257,7 +257,8 @@ void Canvas::refresh() {
 }
 
 domain::Point Canvas::snapped(domain::Point point, std::span<const domain::ShapeId> ignored) const {
-    const domain::Point result = domain::snap_point(point, snap_field(ignored), snap_threshold());
+    const domain::Point result =
+        domain::snap_point(point, snap_targets(ignored).field, snap_threshold());
     track_alignment(domain::Rect{result, result}, ignored);
     return result;
 }
@@ -267,7 +268,7 @@ domain::Vector Canvas::snapped_offset(
     domain::Vector offset,
     std::span<const domain::ShapeId> ignored) const {
     const domain::Vector result =
-        domain::snap_offset(box, offset, snap_field(ignored), snap_threshold());
+        domain::snap_offset(box, offset, snap_targets(ignored).field, snap_threshold());
     track_alignment(domain::Rect{box.min + result, box.max + result}, ignored);
     return result;
 }
@@ -277,7 +278,7 @@ void Canvas::track_alignment(
     alignment_.clear();
     if (settings_.smart_guides) {
         alignment_ = domain::alignment_lines(
-            box, object_boxes(ignored), view_.to_document_length(ALIGNED_PX));
+            box, snap_targets(ignored).boxes, view_.to_document_length(ALIGNED_PX));
     }
 }
 
@@ -606,9 +607,29 @@ Tool& Canvas::active_tool() const {
     return *tools_.at(index_of(active_));
 }
 
-domain::SnapField Canvas::snap_field(std::span<const domain::ShapeId> ignored) const {
-    domain::SnapField field;
+const Canvas::SnapTargets& Canvas::snap_targets(std::span<const domain::ShapeId> ignored) const {
+    std::vector<std::uint64_t> moving;
+    moving.reserve(ignored.size());
+    for (const domain::ShapeId id : ignored) {
+        moving.push_back(id.value);
+    }
+    std::ranges::sort(moving);
+    const std::uint64_t generation = controller_.editor().generation();
+    if (snap_targets_ && snap_targets_->generation == generation &&
+        snap_targets_->ignored == moving && snap_targets_->settings == settings_) {
+        return *snap_targets_;
+    }
+
+    SnapTargets targets{generation, std::move(moving), settings_, {}, {}};
     const domain::Document& document = controller_.document();
+    const auto entries = controller_.editor().index().entries();
+    targets.boxes.reserve(entries.size());
+    for (const application::ShapeIndex::Entry& entry : entries) {
+        if (!std::ranges::binary_search(targets.ignored, entry.id.value)) {
+            targets.boxes.push_back(entry.bounds);
+        }
+    }
+    domain::SnapField& field = targets.field;
     if (settings_.snap_to_grid) {
         field.grid_spacing = settings_.grid_spacing;
     }
@@ -621,29 +642,12 @@ domain::SnapField Canvas::snap_field(std::span<const domain::ShapeId> ignored) c
     }
     if (settings_.snap_to_objects || settings_.smart_guides) {
         add_box_lines(field, document.page().rect());
-        for (const domain::Rect& box : object_boxes(ignored)) {
+        for (const domain::Rect& box : targets.boxes) {
             add_box_lines(field, box);
         }
     }
-    return field;
-}
-
-std::vector<domain::Rect> Canvas::object_boxes(std::span<const domain::ShapeId> ignored) const {
-    std::vector<std::uint64_t> moving;
-    moving.reserve(ignored.size());
-    for (const domain::ShapeId id : ignored) {
-        moving.push_back(id.value);
-    }
-    std::ranges::sort(moving);
-    std::vector<domain::Rect> boxes;
-    const auto entries = controller_.editor().index().entries();
-    boxes.reserve(entries.size());
-    for (const application::ShapeIndex::Entry& entry : entries) {
-        if (!std::ranges::binary_search(moving, entry.id.value)) {
-            boxes.push_back(entry.bounds);
-        }
-    }
-    return boxes;
+    snap_targets_ = std::move(targets);
+    return *snap_targets_;
 }
 
 void Canvas::paint_scene(QPainter& painter) {
