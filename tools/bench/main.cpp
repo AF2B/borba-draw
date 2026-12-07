@@ -8,15 +8,19 @@
 #include <QPainter>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <functional>
 #include <numbers>
+#include <optional>
 #include <random>
 #include <string>
 
 #include "borba/draw/application/editor.hpp"
 #include "borba/draw/application/shape_index.hpp"
+#include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/qt_engines.hpp"
+#include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/infra/renderer.hpp"
 
 using namespace borba::draw;
@@ -34,6 +38,9 @@ constexpr double ZOOMED_SCALE = 40.0;
 constexpr int CLICKS = 200;
 constexpr std::uint32_t SEED = 42;
 constexpr double PICK_TOLERANCE_MM = 0.5;
+constexpr double BEND_REACH_MM = 20.0;
+constexpr int HISTORY_ROUNDS = 40;
+constexpr domain::Vector BEND_PULL{5.0, 3.0};
 
 /// A wobbly closed outline of `segments` curves around `centre`.
 domain::Path blob(domain::Point centre, double radius, int segments, std::mt19937& random) {
@@ -74,6 +81,19 @@ domain::Document ornament(int scale) {
     return document;
 }
 
+/// Resident memory of this process in megabytes, where the system tells it (Linux).
+std::optional<double> resident_mb() {
+    std::ifstream statm{"/proc/self/statm"};
+    long pages = 0;
+    long resident = 0;
+    if (!(statm >> pages >> resident)) {
+        return std::nullopt;
+    }
+    constexpr double PAGE_BYTES = 4096.0;
+    constexpr double MEGABYTE = 1024.0 * 1024.0;
+    return static_cast<double>(resident) * PAGE_BYTES / MEGABYTE;
+}
+
 void report(const char* what, int repeats, const std::function<void()>& work) {
     QElapsedTimer timer;
     timer.start();
@@ -106,6 +126,23 @@ int main(int argc, char** argv) {
         painter.setRenderHint(QPainter::Antialiasing);
         painter.scale(fit, fit);
         infra::paint_layers(painter, document);
+    });
+    std::vector<QPainterPath> converted;
+    report("paths converted for Qt (part of each paint)", 3, [&] {
+        converted.clear();
+        for (const domain::Shape& shape : document.layers().front().shapes) {
+            converted.push_back(infra::to_qt(std::get<domain::PathGeometry>(shape.geometry).path));
+        }
+    });
+    report("fill of converted paths (the rest of a paint)", 3, [&] {
+        QPainter painter{&screen};
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(fit, fit);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(Qt::black);
+        for (const QPainterPath& path : converted) {
+            painter.drawPath(path);
+        }
     });
     report("paint, zoomed in on a corner", 3, [&] {
         QPainter painter{&screen};
@@ -158,6 +195,47 @@ int main(int argc, char** argv) {
             domain::Transform::translation({1, 0}), application::EditAction::Move);
     });
     report("undo", 10, [&] { (void)editor.undo(); });
+
+    // A traced ornament lands as one group: bending it reshapes the group on every mouse move.
+    application::Editor traced{algebra, text, document};
+    traced.select_all();
+    (void)traced.group_selection();
+    const domain::Point grab{PAGE_MM / 2.0, PAGE_MM / 2.0};
+    const auto bend = [grab](const domain::Path& path) {
+        return domain::bent(path, grab, BEND_PULL, BEND_REACH_MM);
+    };
+    application::LocalReshape bending;
+    report("bend press on a traced group (prepare)", 3, [&] {
+        bending = traced.prepare_local_reshape(grab, BEND_REACH_MM);
+    });
+    std::vector<domain::Shape> bent_preview;
+    report("bend preview of a traced group (one move)", 3, [&] {
+        bent_preview = application::Editor::reshaped_leaves(bending, bend);
+    });
+    report("paint the bent preview, whole page in view", 3, [&] {
+        QPainter painter{&screen};
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(fit, fit);
+        for (const domain::Shape& shape : bent_preview) {
+            infra::paint_shape(painter, shape);
+        }
+    });
+    report("bend a traced group (release + history)", 3, [&] {
+        (void)traced.apply_local_reshape(bending, bend, application::EditAction::Bend);
+        (void)traced.undo();
+    });
+    if (const auto before = resident_mb()) {
+        for (int round = 0; round < HISTORY_ROUNDS; ++round) {
+            (void)traced.apply_local_reshape(
+                traced.prepare_local_reshape(grab, BEND_REACH_MM),
+                bend,
+                application::EditAction::Bend);
+        }
+        std::printf(
+            "%-44s %9.2f MB\n",
+            "memory per undo step (traced group bent)",
+            (resident_mb().value_or(*before) - *before) / HISTORY_ROUNDS);
+    }
     QByteArray bytes;
     report("save (.bdraw)", 1, [&] { bytes = infra::encode(document); });
     report("open (.bdraw)", 1, [&] { (void)infra::decode(bytes); });

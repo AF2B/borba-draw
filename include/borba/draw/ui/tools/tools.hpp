@@ -295,7 +295,7 @@ public:
     [[nodiscard]] Qt::CursorShape cursor() const override;
 
 private:
-    [[nodiscard]] std::function<domain::Path(const domain::Path&)> bend_to(domain::Point to) const;
+    [[nodiscard]] application::Reshape bend_to(domain::Point to) const;
 
     /// Reach of a new bend tool, in millimetres.
     static constexpr double DEFAULT_REACH_MM = 20.0;
@@ -303,6 +303,8 @@ private:
     std::optional<domain::Point> grab_;
     std::optional<domain::Point> cursor_;
     double reach_mm_ = DEFAULT_REACH_MM; ///< How far a bend spreads.
+    /// The pieces within reach of the grab, prepared on press: only they move while dragging.
+    application::LocalReshape bending_;
 };
 
 /// Picks a few points with clicks (for real-size and perspective commands), then hands

@@ -272,27 +272,31 @@ void paint_dimension(
     painter.drawPath(placement.map(text));
 }
 
-void paint_group(QPainter& painter, const domain::GroupGeometry& group) {
+void paint_filtered(QPainter& painter, const domain::Shape& shape, const ShapeFilter& include);
+
+void paint_group(
+    QPainter& painter, const domain::GroupGeometry& group, const ShapeFilter& include) {
     if (group.clip == domain::ClipMode::None || group.children.empty()) {
         for (const domain::Shape& child : group.children) {
-            paint_shape(painter, child);
+            paint_filtered(painter, child, include);
         }
         return;
     }
+    // A container left out still clips its contents: only its own paint is skipped.
     const domain::Shape& container = group.children.front();
-    paint_shape(painter, container);
+    paint_filtered(painter, container, include);
     painter.save();
     painter.setClipPath(shape_outline(container), Qt::IntersectClip);
     for (std::size_t index = 1; index < group.children.size(); ++index) {
-        paint_shape(painter, group.children[index]);
+        paint_filtered(painter, group.children[index], include);
     }
     painter.restore();
 }
 
-void paint_geometry(QPainter& painter, const domain::Shape& shape) {
+void paint_geometry(QPainter& painter, const domain::Shape& shape, const ShapeFilter& include) {
     std::visit(
         domain::Overloaded{
-            [&](const domain::GroupGeometry& group) { paint_group(painter, group); },
+            [&](const domain::GroupGeometry& group) { paint_group(painter, group, include); },
             [&](const domain::ImageGeometry& image) {
                 if (image.data) {
                     painter.drawImage(infra::to_qt(image.bounds), decoded(image.data));
@@ -311,17 +315,25 @@ void paint_geometry(QPainter& painter, const domain::Shape& shape) {
         shape.geometry);
 }
 
-} // namespace
-
-void paint_shape(QPainter& painter, const domain::Shape& shape) {
-    if (shape.visibility == domain::Visibility::Hidden) {
+void paint_filtered(QPainter& painter, const domain::Shape& shape, const ShapeFilter& include) {
+    if (shape.visibility == domain::Visibility::Hidden || !include(shape)) {
         return;
     }
     painter.save();
     painter.setTransform(infra::to_qt(shape.transform), true);
     painter.setOpacity(painter.opacity() * shape.style.opacity.value());
-    paint_geometry(painter, shape);
+    paint_geometry(painter, shape, include);
     painter.restore();
+}
+
+bool every_shape(const domain::Shape& /*shape*/) {
+    return true;
+}
+
+} // namespace
+
+void paint_shape(QPainter& painter, const domain::Shape& shape) {
+    paint_filtered(painter, shape, every_shape);
 }
 
 void paint_sheet(QPainter& painter, const domain::Sheet& sheet) {
@@ -345,23 +357,46 @@ void paint_layers(QPainter& painter, const domain::Document& document, const Sha
             continue;
         }
         for (const domain::Shape& shape : layer.shapes) {
-            if (include(shape)) {
-                paint_shape(painter, shape);
-            }
+            paint_filtered(painter, shape, include);
         }
     }
 }
 
-void paint_wireframe_shape(QPainter& painter, const domain::Shape& shape) {
-    if (shape.visibility == domain::Visibility::Hidden) {
+namespace {
+
+void paint_wireframe_filtered(
+    QPainter& painter,
+    const domain::Shape& shape,
+    const QTransform& parent_to_painter,
+    const ShapeFilter& include) {
+    if (shape.visibility == domain::Visibility::Hidden || !include(shape)) {
         return;
     }
+    if (const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+        const QTransform own = infra::to_qt(shape.transform) * parent_to_painter;
+        for (const domain::Shape& child : group->children) {
+            paint_wireframe_filtered(painter, child, own, include);
+        }
+        return;
+    }
+    painter.setTransform(parent_to_painter);
+    painter.drawPath(shape_outline(shape));
+}
+
+} // namespace
+
+void paint_wireframe_shape(QPainter& painter, const domain::Shape& shape) {
+    paint_wireframe_shape(painter, shape, every_shape);
+}
+
+void paint_wireframe_shape(
+    QPainter& painter, const domain::Shape& shape, const ShapeFilter& include) {
     painter.save();
     QPen hairline{infra::to_qt(domain::brand::BLACK)};
     hairline.setCosmetic(true);
     painter.setPen(hairline);
     painter.setBrush(Qt::NoBrush);
-    painter.drawPath(shape_outline(shape));
+    paint_wireframe_filtered(painter, shape, painter.transform(), include);
     painter.restore();
 }
 
@@ -372,9 +407,7 @@ void paint_wireframe(
             continue;
         }
         for (const domain::Shape& shape : layer.shapes) {
-            if (include(shape)) {
-                paint_wireframe_shape(painter, shape);
-            }
+            paint_wireframe_shape(painter, shape, include);
         }
     }
 }

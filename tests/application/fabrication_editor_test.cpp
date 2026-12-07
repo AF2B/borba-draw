@@ -2,6 +2,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "borba/draw/application/editor.hpp"
+#include "borba/draw/domain/reshape.hpp"
 
 #include "support/fake_engines.hpp"
 #include "support/shapes.hpp"
@@ -201,4 +202,58 @@ TEST_CASE("outline commands leave images alone", "[shaping]") {
         [](const domain::Path& outline) { return outline; }, EditAction::Corners));
     REQUIRE(domain::kind_of(fixture.shape(*image).geometry) == domain::ShapeKind::Image);
     REQUIRE(fixture.editor.selected_outlines().size() == 1);
+}
+
+TEST_CASE("a local bend reworks only the pieces of a group within reach", "[bend]") {
+    Fixture fixture;
+    const domain::ShapeId near = fixture.draw({0, 0}, {10, 10});
+    const domain::ShapeId far = fixture.draw({100, 100}, {110, 110});
+    fixture.editor.select({near, far});
+    REQUIRE(fixture.editor.group_selection());
+    const domain::Shape group = fixture.editor.selected_shapes().front();
+    const domain::Point grab{10, 5};
+    constexpr double REACH = 8.0;
+    const application::Reshape bend = [grab](const domain::Path& path) {
+        return domain::bent(path, grab, {4, 0}, REACH);
+    };
+
+    const application::LocalReshape local = fixture.editor.prepare_local_reshape(grab, REACH);
+    REQUIRE(local.leaves.size() == 1);
+    REQUIRE(local.leaves.front().shape.id == near);
+    REQUIRE(local.leaves.front().top == group.id);
+    const auto preview = Editor::reshaped_leaves(local, bend);
+    REQUIRE(preview.size() == 1);
+    REQUIRE(preview.front().id == near);
+
+    // Same document as reshaping the whole selection, minus the untouched piece's rework.
+    Fixture whole;
+    const domain::ShapeId whole_near = whole.draw({0, 0}, {10, 10});
+    const domain::ShapeId whole_far = whole.draw({100, 100}, {110, 110});
+    whole.editor.select({whole_near, whole_far});
+    REQUIRE(whole.editor.group_selection());
+    REQUIRE(whole.editor.reshape_selection(bend, EditAction::Bend));
+
+    REQUIRE(fixture.editor.apply_local_reshape(local, bend, EditAction::Bend));
+    const auto& children =
+        std::get<domain::GroupGeometry>(fixture.shape(group.id).geometry).children;
+    const domain::Shape whole_group = whole.editor.selected_shapes().front();
+    const auto& expected = std::get<domain::GroupGeometry>(whole_group.geometry).children;
+    REQUIRE(children.size() == 2);
+    REQUIRE(children.front().geometry == expected.front().geometry);
+    // The far piece was not rebuilt: it keeps its rectangle geometry and transform.
+    const auto& before = std::get<domain::GroupGeometry>(group.geometry).children;
+    REQUIRE(children.back() == before.back());
+    REQUIRE(fixture.editor.undo() == EditAction::Bend);
+    REQUIRE(fixture.shape(group.id) == group);
+}
+
+TEST_CASE("a local bend out of reach of everything does nothing", "[bend]") {
+    Fixture fixture;
+    const domain::ShapeId box = fixture.draw({0, 0}, {10, 10});
+    fixture.editor.select({box});
+    const auto local = fixture.editor.prepare_local_reshape({100, 100}, 5);
+    REQUIRE(local.leaves.empty());
+    REQUIRE_FALSE(fixture.editor.apply_local_reshape(
+        local, [](const domain::Path& path) { return path; }, EditAction::Bend));
+    REQUIRE(fixture.editor.done_steps().size() == 1);
 }

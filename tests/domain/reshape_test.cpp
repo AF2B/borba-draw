@@ -136,3 +136,12 @@ TEST_CASE("pulling an end bends only near it; out of reach nothing moves", "[ben
     REQUIRE_THAT(end_of(shaped.segments.back()).y, WithinAbs(30, 1e-9));
     REQUIRE(bent(bar, {100, 0}, {0, 30}, 0.0) == bar);
 }
+
+TEST_CASE("only paths that come within reach of the grab are touched by a bend", "[bend]") {
+    const Path bar{{SubPath{{0, 0}, {LineSegment{{100, 0}}}, Closure::Open}}};
+    REQUIRE(within_bend(bar, {50, 10}, 20));
+    REQUIRE_FALSE(within_bend(bar, {50, 30}, 20));
+    REQUIRE_FALSE(within_bend(bar, {50, 0}, 0.0));
+    // A path within_bend rules out is exactly what bent leaves it as.
+    REQUIRE(bent(bar, {50, 30}, {0, 5}, 20) == bar);
+}

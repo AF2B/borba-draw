@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bending a traced ornament stays smooth: only the pieces within reach of the grab are reworked
+  and repainted on each move (8 400 pieces: 90 ms to 0.5 ms per move).
 ## v3.4.0
 
 - Bend tool (`G`): drag a line and it follows like hot iron; from an end it bends the end, from
