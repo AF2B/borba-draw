@@ -175,6 +175,9 @@ private:
     void paint_scene(QPainter& painter);
     /// Paints the scene afresh.
     void render_scene(const std::vector<std::uint64_t>& excluded);
+    /// Follows a pan by sliding the painted scene and painting only the strip it uncovers, when
+    /// nothing but the scroll position changed by whole pixels; false otherwise.
+    bool scroll_scene(const SceneKey& key);
     /// Brings the scene up to date by repainting only what changed since it was painted, when
     /// the view is the same; false when the whole scene has to be painted again instead.
     bool patch_scene(const SceneKey& key);

@@ -34,6 +34,8 @@ constexpr double SCENE_PIXEL_MARGIN = 2.0;
 constexpr std::size_t MAX_PATCHED_AREAS = 512;
 /// A patch covering more than this share of the view is painted afresh instead.
 constexpr double MAX_PATCHED_SHARE = 0.5;
+/// A pan this close to whole device pixels slides the painted scene instead of repainting it.
+constexpr double WHOLE_PIXEL_SLACK = 1e-6;
 /// Coordinates closer than this many pixels count as lined up for the dynamic guides.
 constexpr double ALIGNED_PX = 0.5;
 /// A guide this close to the mouse, in pixels, can be grabbed.
@@ -649,7 +651,7 @@ void Canvas::paint_scene(QPainter& painter) {
         settings_.wireframe,
         std::move(excluded)};
     if (!scene_key_ || *scene_key_ != key) {
-        if (!patch_scene(key)) {
+        if (!scroll_scene(key) && !patch_scene(key)) {
             render_scene(key.excluded);
         }
         scene_key_ = std::move(key);
@@ -683,6 +685,43 @@ void Canvas::render_scene(const std::vector<std::uint64_t>& excluded) {
     infra::paint_in_strips(scene_, threads, [&](QPainter& painter, const QRegion& strip) {
         paint_scene_shapes(painter, index, excluded, strip);
     });
+}
+
+bool Canvas::scroll_scene(const SceneKey& key) {
+    if (!scene_key_ || scene_key_->generation != key.generation || scene_key_->size != key.size ||
+        scene_key_->ratio != key.ratio || scene_key_->wireframe != key.wireframe ||
+        scene_key_->excluded != key.excluded) {
+        return false;
+    }
+    const QTransform& before = scene_key_->view;
+    const QTransform& after = key.view;
+    if (before.m11() != after.m11() || before.m12() != after.m12() || before.m21() != after.m21() ||
+        before.m22() != after.m22()) {
+        return false;
+    }
+    // Whole device pixels only: sliding by a fraction would resample, and blur, the picture.
+    const QPointF shift{
+        (after.dx() - before.dx()) * key.ratio, (after.dy() - before.dy()) * key.ratio};
+    const QPoint pixels = shift.toPoint();
+    if (std::abs(shift.x() - pixels.x()) > WHOLE_PIXEL_SLACK ||
+        std::abs(shift.y() - pixels.y()) > WHOLE_PIXEL_SLACK ||
+        std::abs(pixels.x()) >= scene_.width() || std::abs(pixels.y()) >= scene_.height()) {
+        return false;
+    }
+    const QImage previous = std::exchange(scene_, QImage{scene_.size(), scene_.format()});
+    scene_.setDevicePixelRatio(key.ratio);
+    scene_.fill(Qt::transparent);
+    QPainter scene{&scene_};
+    scene.setCompositionMode(QPainter::CompositionMode_Source);
+    const QPointF slide = QPointF{pixels} / key.ratio;
+    scene.drawImage(slide, previous);
+    scene.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    const QRegion uncovered = QRegion{rect()} - QRegion{rect().translated(slide.toPoint())};
+    if (!uncovered.isEmpty()) {
+        scene.setClipRegion(uncovered);
+        paint_scene_shapes(scene, controller_.editor().index(), key.excluded, uncovered);
+    }
+    return true;
 }
 
 bool Canvas::patch_scene(const SceneKey& key) {
