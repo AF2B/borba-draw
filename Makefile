@@ -90,10 +90,10 @@ package-windows: ## Windows (MSVC + Qt): build, test and gather the app with its
 
 .PHONY: installer-windows
 installer-windows: package-windows ## Windows: the .msi installer (WiX 5) in the BORBA look, and a .zip holding it
-	QT_QPA_PLATFORM=offscreen ./build/windows/tools/borbadraw_installer_art resources/fonts dist/art $(VERSION)
+	cmake --build --preset windows --target installer_art
 	wix build packaging/windows/borbadraw.wxs -arch x64 -culture pt-BR \
 		-ext WixToolset.UI.wixext -ext WixToolset.Util.wixext \
-		-d Version=$(VERSION) -d ResourcesDir=resources/windows -d ArtDir=dist/art \
+		-d Version=$(VERSION) -d ResourcesDir=resources/windows -d ArtDir=build/windows/installer_art \
 		-bindpath app=dist/BorbaDraw -o dist/BorbaDraw-$(VERSION)-x64.msi
 	cd dist && cmake -E tar cf BorbaDraw-v$(MAJOR)-windows-x64.zip --format=zip BorbaDraw-$(VERSION)-x64.msi
 
