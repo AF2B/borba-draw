@@ -122,15 +122,16 @@ jobs:
         with:
           path: assets
           merge-multiple: true
-      # The notes are the CHANGELOG section of the tag, under a first line naming it.
+      # The notes are the CHANGELOG section of the tag, from its first line: the release is
+      # already named after the tag.
       - name: Release notes
         run: |
           tag="${GITHUB_REF_NAME}"
-          {
-            echo "${tag}"
-            echo
-            awk -v heading="## ${tag}" '$0 == heading {found = 1; next} /^## / && found {exit} found' CHANGELOG.md
-          } > notes.md
+          awk -v heading="## ${tag}" '
+            $0 == heading {found = 1; next}
+            /^## / && found {exit}
+            found && (NF || started) {started = 1; print}
+          ' CHANGELOG.md > notes.md
           grep -q '^- ' notes.md || { echo "CHANGELOG.md has no section ## ${tag}"; exit 1; }
       - uses: softprops/action-gh-release@v2
         with:
