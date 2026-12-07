@@ -94,24 +94,31 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
 
 ### Arch Linux
 
-```bash
-make install-deps
-```
+Every release carries the pacman package: download `borba-draw-<version>-1-x86_64.pkg.tar.zst` from
+the [latest release](https://github.com/AF2B/borba-draw/releases/latest) and install it.
 
 ```bash
-make install
+sudo pacman -U borba-draw-*-x86_64.pkg.tar.zst
 ```
 
-`make install` puts `borbadraw`, its menu entry and its icon under `~/.local`. A `PKGBUILD` for a
-system package lives in `packaging/arch/`; `make aur` refreshes its `.SRCINFO` for publishing to the
-AUR.
+To build it yourself, `make package-arch` makes the same package from the checkout (into
+`dist/arch`); `make install-deps` and `make install` put `borbadraw`, its menu entry and its icon
+under `~/.local` instead. `make aur` refreshes `packaging/arch/.SRCINFO` for publishing to the AUR.
 
 ### Windows
 
-Download `BorbaDraw-<version>-setup.exe` from the latest release (or from the artifacts of the CI run)
-and run it: it installs BorbaDraw for you or for everyone, adds it to the Start menu and opens `.bdraw`
-files with it. The installer is not signed yet, so Windows SmartScreen asks for confirmation on the
-first run. `BorbaDraw-windows-x64.zip` is the same program without installing anything.
+Download `BorbaDraw-v<N>-windows-x64.zip` from the
+[latest release](https://github.com/AF2B/borba-draw/releases/latest), extract it and open the `.msi`
+inside: the installer, in the BORBA look, puts BorbaDraw in the Start menu and on the desktop and
+opens `.bdraw` files with it. A newer installer replaces the older version. The installer is not
+signed yet, so Windows SmartScreen asks for confirmation on the first run.
+
+### Releases
+
+Releases are tagged `v<N>` (`v4`, `v5`...), one major version each. Pushing the tag runs the whole CI;
+once format, static analysis, tests on Arch and Windows and both packages pass, the release is
+published with the `.msi`, the `.zip` holding it, the Arch package and the CHANGELOG section of
+the tag as notes.
 
 ## Use
 
@@ -151,8 +158,9 @@ Everything goes through the `Makefile`; `make` lists the targets.
 | `make check` | Lint and tests |
 | `make translations` | Refresh `translations/*.ts` from the sources |
 | `make showcase` | Redraw the poster above with the engine (`docs/examples/showcase.bdraw` and its PNG) |
-| `make package-windows` | On Windows with MSVC and Qt: build, test and zip the app into `dist/` |
-| `make installer-windows` | On Windows: the zip plus the Inno Setup installer with `.bdraw` association |
+| `make package-windows` | On Windows with MSVC and Qt: build, test and gather the app into `dist/BorbaDraw` |
+| `make installer-windows` | On Windows: the `.msi` installer (WiX 5) with `.bdraw` association, and a `.zip` holding it |
+| `make package-arch` | On Arch: the pacman package of the checkout, into `dist/arch` |
 | `make aur` | Refresh `packaging/arch/.SRCINFO` (needs `makepkg`) |
 
 Requirements: CMake 3.28, Ninja, a C++23 compiler (GCC 14+, Clang 18+ or MSVC 2022) and Qt 6.8 or

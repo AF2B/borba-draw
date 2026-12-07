@@ -9,6 +9,8 @@ TIDY_SOURCES := $(filter src/%.cpp,$(SOURCES))
 JOBS ?= $(shell cores=$$(nproc 2>/dev/null || echo 2); echo $$(( cores > 1 ? cores / 2 : 1 )))
 EXECUTABLE := ./build/$(PRESET)/src/app/borbadraw
 VERSION := $(shell sed -n 's/^ *VERSION \([0-9.]*\).*$$/\1/p' CMakeLists.txt)
+# Releases are tagged with the major version alone: v4, v5...
+MAJOR := $(firstword $(subst ., ,$(VERSION)))
 
 .DEFAULT_GOAL := help
 
@@ -77,7 +79,7 @@ install: build ## Install `borbadraw`, its menu entry and icon under PREFIX (def
 	cmake --install build/$(PRESET) --prefix $(PREFIX)
 
 .PHONY: package-windows
-package-windows: ## Windows (MSVC + Qt): build, test and zip the app with its Qt runtime into dist/
+package-windows: ## Windows (MSVC + Qt): build, test and gather the app with its Qt runtime in dist/BorbaDraw
 	cmake --preset windows
 	cmake --build --preset windows
 	ctest --preset windows
@@ -85,13 +87,22 @@ package-windows: ## Windows (MSVC + Qt): build, test and zip the app with its Qt
 	cmake --install build/windows --prefix dist/stage
 	cp dist/stage/bin/borbadraw.exe dist/BorbaDraw/
 	windeployqt --release --compiler-runtime dist/BorbaDraw/borbadraw.exe
-	cd dist && cmake -E tar cf BorbaDraw-windows-x64.zip --format=zip BorbaDraw
 
 .PHONY: installer-windows
-# The version reaches Inno Setup through the environment: slash options do not survive every shell.
-installer-windows: export BORBADRAW_VERSION = $(VERSION)
-installer-windows: package-windows ## Windows: build the setup.exe (Inno Setup) with .bdraw file association
-	iscc packaging/windows/borbadraw.iss
+installer-windows: package-windows ## Windows: the .msi installer (WiX 5) in the BORBA look, and a .zip holding it
+	QT_QPA_PLATFORM=offscreen ./build/windows/tools/borbadraw_installer_art resources/fonts dist/art $(VERSION)
+	wix build packaging/windows/borbadraw.wxs -arch x64 -culture pt-BR \
+		-ext WixToolset.UI.wixext -ext WixToolset.Util.wixext \
+		-d Version=$(VERSION) -d ResourcesDir=resources/windows -d ArtDir=dist/art \
+		-bindpath app=dist/BorbaDraw -o dist/BorbaDraw-$(VERSION)-x64.msi
+	cd dist && cmake -E tar cf BorbaDraw-v$(MAJOR)-windows-x64.zip --format=zip BorbaDraw-$(VERSION)-x64.msi
+
+.PHONY: package-arch
+package-arch: ## Arch: the pacman package of this checkout (HEAD), built by makepkg into dist/arch
+	rm -rf dist/arch && mkdir -p dist/arch
+	git archive --format=tar.gz --prefix=borba-draw/ -o dist/arch/borba-draw.tar.gz HEAD
+	cp packaging/arch/PKGBUILD dist/arch/
+	cd dist/arch && BORBADRAW_SOURCE=borba-draw.tar.gz makepkg --force --nodeps --cleanbuild
 
 .PHONY: aur
 aur: ## Refresh packaging/arch/.SRCINFO for the AUR (needs makepkg); you push it to the AUR

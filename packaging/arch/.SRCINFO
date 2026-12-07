@@ -14,7 +14,8 @@ pkgbase = borba-draw
 	optdepends = qt6-translations: Qt dialogs in Brazilian Portuguese
 	optdepends = qt6-imageformats: TIFF, WebP and other image formats
 	optdepends = inkscape: import of CorelDRAW, EPS and old Illustrator files
-	source = git+https://github.com/AF2B/borba-draw.git#tag=v3.5.0
+	options = !debug
+	source = git+https://github.com/AF2B/borba-draw.git#tag=v3
 	sha256sums = SKIP
 
 pkgname = borba-draw

@@ -61,8 +61,12 @@ jobs:
           # TIFF, WebP and the other image formats BorbaDraw imports.
           modules: 'qtimageformats'
           cache: true
-      - name: Install make and Inno Setup
-        run: choco install make innosetup --no-progress -y
+      - name: Install make and WiX
+        shell: bash
+        run: |
+          choco install make --no-progress -y
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2
       - name: Build, test, package and make the installer
         shell: bash
         run: make installer-windows
@@ -73,29 +77,66 @@ jobs:
           $pfx = Join-Path $env:RUNNER_TEMP 'certificate.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -like '*x64*' } | Select-Object -Last 1
-          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 (Get-ChildItem dist\*-setup.exe).FullName
+          & $signtool.FullName sign /f $pfx /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 (Get-ChildItem dist\*.msi).FullName
           Remove-Item $pfx
-      - name: Upload the Windows build
+      - name: Upload the Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: BorbaDraw-windows-x64
           path: |
-            dist/BorbaDraw-windows-x64.zip
-            dist/*-setup.exe
+            dist/*.msi
+            dist/*-windows-x64.zip
+          if-no-files-found: error
+
+  arch-package:
+    name: pacman package on Arch Linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install toolchain
+        run: pacman -Syu --noconfirm $ARCH_PACKAGES
+      - uses: actions/checkout@v4
+      # makepkg refuses to run as root.
+      - name: Build the package
+        run: |
+          useradd --create-home builder
+          chown -R builder .
+          su builder -c 'git config --global --add safe.directory "$PWD" && make package-arch'
+      - name: Upload the Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: BorbaDraw-arch-x86_64
+          path: dist/arch/*.pkg.tar.zst
+          if-no-files-found: error
 
   release:
     name: publish the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, arch, windows]
+    needs: [lint, arch, windows, arch-package]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: BorbaDraw-windows-x64
+          path: assets
+          merge-multiple: true
+      # The notes are the CHANGELOG section of the tag, under a first line naming it.
+      - name: Release notes
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          {
+            echo "${tag}"
+            echo
+            awk -v heading="## ${tag}" '$0 == heading {found = 1; next} /^## / && found {exit} found' CHANGELOG.md
+          } > notes.md
+          grep -q '^- ' notes.md || { echo "CHANGELOG.md has no section ## ${tag}"; exit 1; }
       - uses: softprops/action-gh-release@v2
         with:
+          name: ${{ github.ref_name }}
+          body_path: notes.md
           files: |
-            BorbaDraw-windows-x64.zip
-            *-setup.exe
+            assets/*.msi
+            assets/*-windows-x64.zip
+            assets/*.pkg.tar.zst
