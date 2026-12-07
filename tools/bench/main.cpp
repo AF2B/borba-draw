@@ -306,5 +306,8 @@ int main(int argc, char** argv) {
     QByteArray bytes;
     report("save (.bdraw)", 1, [&] { bytes = infra::encode(document); });
     report("open (.bdraw)", 1, [&] { (void)infra::decode(bytes); });
+    constexpr double MEGABYTE = 1024.0 * 1024.0;
+    std::printf(
+        "%-44s %9.2f MB\n", "file size (.bdraw)", static_cast<double>(bytes.size()) / MEGABYTE);
     return 0;
 }

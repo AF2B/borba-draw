@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v3.5.0
 
 - Bending a traced ornament stays smooth: only the pieces within reach of the grab are reworked
   and repainted on each move (8 400 pieces: 90 ms to 0.5 ms per move).
@@ -11,6 +11,10 @@
   only the changed shapes again (releasing a bend on 8 400 pieces: 95 ms to 3 ms).
 - Zooming, panning and opening paint the drawing in strips on half the cores (8 400 pieces in
   view: 79 ms to 18 ms on 6 threads); pages with text stay on one thread.
+- Drawings save and open twice as fast in files five times smaller: outlines are written as
+  compact text (8 400 pieces: save 218 ms to 107 ms, open 171 ms to 59 ms, 60 MB to 12 MB);
+  older files still open. The recovery copy is written in the background.
+
 ## v3.4.0
 
 - Bend tool (`G`): drag a line and it follows like hot iron; from an end it bends the end, from

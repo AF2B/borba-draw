@@ -49,6 +49,9 @@ theme::Mode saved_theme();
 class SymbolsPanel;
 
 /// An image before and after a picture edit.
+/// Object name of the timer that writes the recovery copy, for tests.
+inline constexpr auto AUTOSAVE_TIMER_NAME = "autosave";
+
 struct PictureEdit {
     std::shared_ptr<const domain::ImageData> before;
     domain::ImageGeometry after;
@@ -127,6 +130,11 @@ private:
     void contour();
     void fit_text_to_path();
     void autosave();
+    /// Finishes a recovery copy written in the background.
+    /// @param written whether the copy reached the disk
+    void land_recovery_copy(bool written);
+    /// Waits for the recovery copy being written, if any.
+    void finish_recovery_copy();
     void offer_recovery();
     void forget_recovery();
     void set_theme(theme::Mode mode);
@@ -185,6 +193,9 @@ private:
     std::optional<std::jthread> picture_job_;
     /// The recent files the Open Recent menu lists.
     QStringList shown_recent_;
+    /// The recovery copy being written, if any. Declared last so it is waited for first when
+    /// the window goes away.
+    std::optional<std::jthread> recovery_job_;
 };
 
 } // namespace borba::draw::ui

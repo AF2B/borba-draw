@@ -516,7 +516,8 @@ void MainWindow::command_palette() {
 }
 
 void MainWindow::autosave() {
-    if (!controller_.editor().modified()) {
+    // A copy still being written: the next tick catches up.
+    if (!controller_.editor().modified() || recovery_job_) {
         return;
     }
     if (recovery_file_.isEmpty()) {
@@ -529,8 +530,26 @@ void MainWindow::autosave() {
             std::make_unique<QLockFile>(recovery_file_ + QString::fromLatin1(LOCK_SUFFIX));
         static_cast<void>(recovery_lock_->tryLock(0));
     }
-    if (!infra::save_document(controller_.document(), recovery_file_)) {
+    // The copy shares every shape, so taking it is instant; encoding and writing a large
+    // drawing happen off the interface thread, which used to freeze every two minutes.
+    recovery_job_.emplace([this, document = controller_.document(), path = recovery_file_] {
+        const bool written = infra::save_document(document, path).has_value();
+        QMetaObject::invokeMethod(
+            this, [this, written] { land_recovery_copy(written); }, Qt::QueuedConnection);
+    });
+}
+
+void MainWindow::land_recovery_copy(bool written) {
+    finish_recovery_copy();
+    if (!written) {
         controller_.inform(tr("The recovery copy could not be written."));
+    }
+}
+
+void MainWindow::finish_recovery_copy() {
+    if (recovery_job_) {
+        recovery_job_->join();
+        recovery_job_.reset();
     }
 }
 
@@ -574,6 +593,7 @@ void MainWindow::offer_recovery() {
 }
 
 void MainWindow::forget_recovery() {
+    finish_recovery_copy(); // Else it could write the copy again right after it is removed.
     if (!recovery_file_.isEmpty()) {
         QFile::remove(recovery_file_);
     }

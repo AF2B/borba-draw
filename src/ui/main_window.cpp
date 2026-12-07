@@ -191,6 +191,7 @@ MainWindow::MainWindow(QWidget* parent)
     restoreState(settings.value(QString::fromLatin1(STATE_KEY)).toByteArray());
     refresh();
     canvas_->setFocus();
+    autosave_timer_->setObjectName(QString::fromLatin1(AUTOSAVE_TIMER_NAME));
     connect(autosave_timer_, &QTimer::timeout, this, &MainWindow::autosave);
     autosave_timer_->start(AUTOSAVE_INTERVAL_MS);
     QTimer::singleShot(0, this, &MainWindow::offer_recovery);
