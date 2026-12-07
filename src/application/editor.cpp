@@ -109,6 +109,14 @@ void Editor::mark_saved() {
     saved_revision_ = history_.revision();
 }
 
+std::uint64_t Editor::revision() const {
+    return history_.revision();
+}
+
+void Editor::mark_saved_at(std::uint64_t revision) {
+    saved_revision_ = revision;
+}
+
 void Editor::mark_unsaved() {
     saved_revision_ = NEVER_SAVED;
 }

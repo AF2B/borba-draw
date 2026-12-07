@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "borba/draw/domain/raster.hpp"
+#include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/qt_engines.hpp"
 #include "borba/draw/ui/canvas.hpp"
 #include "borba/draw/ui/document_controller.hpp"
@@ -176,8 +177,28 @@ private:
     bool confirm_discard();
     void new_document();
     void open_document();
+    /// Saves now and waits for the disk: for the questions that need to know it worked
+    /// (closing, opening another drawing).
     bool save_document();
     bool save_document_as();
+    /// Saves without holding up the window: the drawing is encoded and written on another
+    /// thread, and editing goes on meanwhile (Ctrl+S).
+    void save_in_background();
+    /// Asks for a file name, then saves in the background.
+    void save_as_in_background();
+    /// Writes a copy of the drawing as it is now to `path` on another thread.
+    /// @param path the file written
+    void start_save(const QString& path);
+    /// Finishes a save that ran in the background.
+    /// @param path the file written
+    /// @param revision the state of the drawing that was written
+    /// @param failure why it was not written, if it was not
+    void
+    land_save(const QString& path, std::uint64_t revision, std::optional<infra::FileError> failure);
+    /// Waits for the save running in the background, if any.
+    void finish_save();
+    /// Waits for the save running in the background, if any, and lands it at once.
+    void settle_save();
     void import_svg_from(const QString& path);
     void export_svg();
     void export_png();
@@ -226,6 +247,8 @@ private:
     bool update_requested_ = false;
     /// Closing for an update: the drawing is kept, no question is asked.
     bool updating_ = false;
+    /// The save being written in the background, if any.
+    std::optional<std::jthread> save_job_;
     /// The recovery copy being written, if any. Declared last so it is waited for first when
     /// the window goes away.
     std::optional<std::jthread> recovery_job_;

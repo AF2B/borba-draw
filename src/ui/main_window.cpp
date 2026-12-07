@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -293,8 +294,9 @@ void MainWindow::build_file_menu() {
     file->addAction(tr("&Open…"), QKeySequence::Open, this, &MainWindow::open_document);
     recent_menu_ = file->addMenu(tr("Open &Recent"));
     file->addSeparator();
-    file->addAction(tr("&Save"), QKeySequence::Save, this, [this] { save_document(); });
-    file->addAction(tr("Save &As…"), QKeySequence::SaveAs, this, [this] { save_document_as(); });
+    file->addAction(tr("&Save"), QKeySequence::Save, this, &MainWindow::save_in_background);
+    file->addAction(
+        tr("Save &As…"), QKeySequence::SaveAs, this, &MainWindow::save_as_in_background);
     file->addSeparator();
     QMenu* exports = file->addMenu(tr("&Export"));
     exports->addAction(tr("SVG…"), this, &MainWindow::export_svg);
@@ -640,6 +642,8 @@ void MainWindow::remember_recent(const QString& path) {
 }
 
 bool MainWindow::confirm_discard() {
+    // A save still being written lands first: it may leave nothing to ask about.
+    settle_save();
     if (!controller_.editor().modified()) {
         return true;
     }
@@ -679,6 +683,7 @@ bool MainWindow::save_document() {
     if (controller_.file_path().isEmpty()) {
         return save_document_as();
     }
+    finish_save();
     const auto saved = infra::save_document(controller_.document(), controller_.file_path());
     if (!saved) {
         show_failure(messages::describe(saved.error()));
@@ -689,6 +694,83 @@ bool MainWindow::save_document() {
     controller_.inform(tr("Saved %1").arg(controller_.file_path()));
     controller_.touch();
     return true;
+}
+
+void MainWindow::save_in_background() {
+    if (controller_.file_path().isEmpty()) {
+        save_as_in_background();
+        return;
+    }
+    start_save(controller_.file_path());
+}
+
+void MainWindow::save_as_in_background() {
+    const QString path = with_extension(
+        QFileDialog::getSaveFileName(
+            this,
+            tr("Save As"),
+            suggested_path(QString::fromLatin1(infra::FILE_EXTENSION)),
+            filter(tr("BorbaDraw drawing"), infra::FILE_EXTENSION)),
+        infra::FILE_EXTENSION);
+    if (path.isEmpty()) {
+        return;
+    }
+    controller_.set_file_path(path);
+    remember_recent(path);
+    remember_directory(path);
+    start_save(path);
+}
+
+void MainWindow::start_save(const QString& path) {
+    finish_save(); // One save at a time: a second Ctrl+S waits for the first.
+    const std::uint64_t revision = controller_.editor().revision();
+    // The copy shares every shape, so taking it is instant; encoding and writing happen off
+    // the interface thread.
+    save_job_.emplace([this, document = controller_.document(), path, revision] {
+        const auto saved = infra::save_document(document, path);
+        const std::optional<infra::FileError> failure =
+            saved ? std::nullopt : std::optional{saved.error()};
+        QMetaObject::invokeMethod(
+            this,
+            [this, path, revision, failure] { land_save(path, revision, failure); },
+            Qt::QueuedConnection);
+    });
+    controller_.inform(tr("Saving %1...").arg(path));
+}
+
+void MainWindow::land_save(
+    const QString& path, std::uint64_t revision, std::optional<infra::FileError> failure) {
+    finish_save();
+    if (failure) {
+        show_failure(messages::describe(*failure));
+        return;
+    }
+    if (controller_.file_path() == path) {
+        controller_.editor().mark_saved_at(revision);
+        if (!controller_.editor().modified()) {
+            forget_recovery();
+        }
+    }
+    controller_.inform(tr("Saved %1").arg(path));
+    controller_.touch();
+}
+
+void MainWindow::finish_save() {
+    if (save_job_) {
+        if (save_job_->joinable()) {
+            save_job_->join();
+        }
+        save_job_.reset();
+    }
+}
+
+void MainWindow::settle_save() {
+    if (save_job_) {
+        if (save_job_->joinable()) {
+            save_job_->join();
+        }
+        QCoreApplication::sendPostedEvents(this, QEvent::MetaCall);
+    }
 }
 
 bool MainWindow::save_document_as() {
