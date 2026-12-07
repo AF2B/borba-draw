@@ -89,3 +89,22 @@ TEST_CASE("a pan by part of a pixel paints the scene afresh", "[ui][canvas]") {
     const QImage panned = scene.painted();
     REQUIRE(testing::alike(panned, scene.painted_afresh()));
 }
+
+TEST_CASE(
+    "a zoom shows the scaled scene at once and paints it sharp once it settles", "[ui][canvas]") {
+    const Scene scene;
+    const QImage before = scene.painted();
+    constexpr double ZOOM_STEP = 1.2;
+    constexpr int SETTLE_WAIT_MS = 400;
+    const QPointF anchor{300.0, 200.0};
+    scene.canvas->set_view(scene.canvas->view().zoomed(anchor, ZOOM_STEP));
+    scene.canvas->set_view(scene.canvas->view().zoomed(anchor, ZOOM_STEP));
+    // Right after the wheel: the picture already painted, scaled, not a blank canvas.
+    const QImage scaled = scene.painted();
+    REQUIRE(scaled != before);
+    // Settled: sharp, exactly as painted from nothing at that zoom, with no other repaint asked.
+    QTest::qWait(SETTLE_WAIT_MS);
+    const QImage settled = scene.painted();
+    REQUIRE_FALSE(testing::alike(scaled, settled));
+    REQUIRE(testing::alike(settled, scene.painted_afresh()));
+}
