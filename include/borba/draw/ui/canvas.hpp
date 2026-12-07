@@ -2,6 +2,7 @@
 
 #include <QImage>
 #include <QPlainTextEdit>
+#include <QRegion>
 #include <QTransform>
 #include <QWidget>
 #include <array>
@@ -163,8 +164,16 @@ private:
     void paint_alignment(QPainter& painter) const;
     /// Paints the drawing from the scene cache, redrawing the cache first when the document,
     /// the view or the shapes being dragged changed; dragged shapes are painted on top.
+    struct SceneKey;
     void paint_scene(QPainter& painter);
+    /// Paints the scene afresh.
     void render_scene(const std::vector<std::uint64_t>& excluded);
+    /// Brings the scene up to date by repainting only what changed since it was painted, when
+    /// the view is the same; false when the whole scene has to be painted again instead.
+    bool patch_scene(const SceneKey& key);
+    /// Paints, into the scene, the shapes landing on `areas` (logical pixels).
+    void paint_scene_shapes(
+        QPainter& scene, const std::vector<std::uint64_t>& excluded, const QRegion& areas) const;
     [[nodiscard]] const domain::Document& shown() const;
     void paint_grid(QPainter& painter) const;
     void paint_guides(QPainter& painter) const;
@@ -214,6 +223,9 @@ private:
     /// The drawing painted once at the current view, transparent around the shapes.
     QImage scene_;
     std::optional<SceneKey> scene_key_;
+    /// The drawing the scene shows (a shared, cheap copy): what the next edit changed is told
+    /// by comparing against it.
+    std::optional<domain::Document> scene_document_;
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;

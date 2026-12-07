@@ -316,7 +316,7 @@ void paint_geometry(QPainter& painter, const domain::Shape& shape, const ShapeFi
 }
 
 void paint_filtered(QPainter& painter, const domain::Shape& shape, const ShapeFilter& include) {
-    if (shape.visibility == domain::Visibility::Hidden || !include(shape)) {
+    if (shape.visibility == domain::Visibility::Hidden || !include(shape, painter.transform())) {
         return;
     }
     painter.save();
@@ -326,7 +326,7 @@ void paint_filtered(QPainter& painter, const domain::Shape& shape, const ShapeFi
     painter.restore();
 }
 
-bool every_shape(const domain::Shape& /*shape*/) {
+bool every_shape(const domain::Shape& /*shape*/, const QTransform& /*parent_to_device*/) {
     return true;
 }
 
@@ -369,7 +369,7 @@ void paint_wireframe_filtered(
     const domain::Shape& shape,
     const QTransform& parent_to_painter,
     const ShapeFilter& include) {
-    if (shape.visibility == domain::Visibility::Hidden || !include(shape)) {
+    if (shape.visibility == domain::Visibility::Hidden || !include(shape, parent_to_painter)) {
         return;
     }
     if (const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
@@ -413,7 +413,7 @@ void paint_wireframe(
 }
 
 void paint_wireframe(QPainter& painter, const domain::Document& document) {
-    paint_wireframe(painter, document, [](const domain::Shape&) { return true; });
+    paint_wireframe(painter, document, every_shape);
 }
 
 void paint_paper(QPainter& painter, domain::PageSize page) {
