@@ -62,6 +62,31 @@ void add_box_lines(domain::SnapField& field, const domain::Rect& box) {
     field.ys.insert(field.ys.end(), {box.min.y, box.center().y, box.max.y});
 }
 
+/// Whether the page shows any lettering (texts, dimension labels): fonts are not safe to use
+/// on several threads at once, so such a page is painted on one.
+bool has_lettering(const domain::Document& document) {
+    const auto lettered = [](this const auto& self, const domain::Shape& shape) -> bool {
+        switch (domain::kind_of(shape.geometry)) {
+        case domain::ShapeKind::Text:
+        case domain::ShapeKind::Dimension:
+            return true;
+        case domain::ShapeKind::Group:
+            return std::ranges::any_of(
+                std::get<domain::GroupGeometry>(shape.geometry).children, self);
+        case domain::ShapeKind::Rectangle:
+        case domain::ShapeKind::Ellipse:
+        case domain::ShapeKind::Polygon:
+        case domain::ShapeKind::Path:
+        case domain::ShapeKind::Image:
+            return false;
+        }
+        return false;
+    };
+    return std::ranges::any_of(document.layers(), [&lettered](const domain::Layer& layer) {
+        return std::ranges::any_of(layer.shapes, lettered);
+    });
+}
+
 } // namespace
 
 Canvas::Canvas(DocumentController& controller, QWidget* parent)
@@ -647,8 +672,12 @@ void Canvas::render_scene(const std::vector<std::uint64_t>& excluded) {
     scene_ = QImage{(QSizeF{size()} * ratio).toSize(), QImage::Format_ARGB32_Premultiplied};
     scene_.setDevicePixelRatio(ratio);
     scene_.fill(Qt::transparent);
-    QPainter scene{&scene_};
-    paint_scene_shapes(scene, excluded, QRegion{rect()});
+    // Built here, on this thread: the painting threads only read it.
+    const application::ShapeIndex& index = controller_.editor().index();
+    const int threads = has_lettering(controller_.document()) ? 1 : infra::painting_threads();
+    infra::paint_in_strips(scene_, threads, [&](QPainter& painter, const QRegion& strip) {
+        paint_scene_shapes(painter, index, excluded, strip);
+    });
 }
 
 bool Canvas::patch_scene(const SceneKey& key) {
@@ -683,13 +712,15 @@ bool Canvas::patch_scene(const SceneKey& key) {
     scene.setCompositionMode(QPainter::CompositionMode_Source);
     scene.fillRect(box, Qt::transparent);
     scene.setCompositionMode(QPainter::CompositionMode_SourceOver);
-    paint_scene_shapes(scene, key.excluded, damaged);
+    paint_scene_shapes(scene, controller_.editor().index(), key.excluded, damaged);
     return true;
 }
 
 void Canvas::paint_scene_shapes(
-    QPainter& scene, const std::vector<std::uint64_t>& excluded, const QRegion& areas) const {
-    const application::ShapeIndex& index = controller_.editor().index();
+    QPainter& scene,
+    const application::ShapeIndex& index,
+    const std::vector<std::uint64_t>& excluded,
+    const QRegion& areas) const {
     // Dragged (shown by the preview) or landing outside `areas`: not painted. Markers and
     // outlines stick out of the bounds, hence the generous margin.
     const auto include = [&](const domain::Shape& shape, const QTransform& to_device) {
@@ -708,7 +739,7 @@ void Canvas::paint_scene_shapes(
         return areas.intersects(box.toAlignedRect());
     };
     scene.setRenderHint(QPainter::Antialiasing);
-    scene.setTransform(view_.qt());
+    scene.setTransform(view_.qt(), true);
     if (settings_.wireframe) {
         infra::paint_wireframe(scene, controller_.document(), include);
     } else {

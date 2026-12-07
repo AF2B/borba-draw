@@ -9,6 +9,8 @@
   the whole drawing).
 - After an edit the canvas repaints only where the drawing changed, and the shape index measures
   only the changed shapes again (releasing a bend on 8 400 pieces: 95 ms to 3 ms).
+- Zooming, panning and opening paint the drawing in strips on half the cores (8 400 pieces in
+  view: 79 ms to 18 ms on 6 threads); pages with text stay on one thread.
 ## v3.4.0
 
 - Bend tool (`G`): drag a line and it follows like hot iron; from an end it bends the end, from

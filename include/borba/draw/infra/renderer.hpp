@@ -3,6 +3,7 @@
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
+#include <QRegion>
 #include <functional>
 #include <memory>
 
@@ -65,6 +66,22 @@ void paint_sheet(QPainter& painter, const domain::Sheet& sheet);
 /// @param painter the painter, in page millimetres
 /// @param document the document painted
 void paint_wireframe(QPainter& painter, const domain::Document& document);
+
+/// How many threads painting may use: half the cores, so the rest of the machine stays
+/// responsive, and at least one.
+int painting_threads();
+
+/// Paints an image in horizontal strips, several at once, each on its own thread and straight
+/// into the image's memory. The painting must be safe to run on several threads (no text: the
+/// font machinery is not), and must only read shared data.
+/// @param image the image painted; it must not be shared with another `QImage` while painting
+/// @param threads how many strips are painted at once; 1 paints everything on this thread
+/// @param paint paints one strip: gets a painter whose user space is the image's (logical
+///        pixels) and the strip, in the painter's device coordinates
+void paint_in_strips(
+    QImage& image,
+    int threads,
+    const std::function<void(QPainter& painter, const QRegion& strip)>& paint);
 
 /// Paints the page as a sheet of paper.
 /// @param painter the painter, in page millimetres

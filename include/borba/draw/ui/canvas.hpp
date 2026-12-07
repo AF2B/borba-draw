@@ -171,9 +171,13 @@ private:
     /// Brings the scene up to date by repainting only what changed since it was painted, when
     /// the view is the same; false when the whole scene has to be painted again instead.
     bool patch_scene(const SceneKey& key);
-    /// Paints, into the scene, the shapes landing on `areas` (logical pixels).
+    /// Paints, into the scene, the shapes landing on `areas` (the painter's device pixels);
+    /// safe to run on several threads at once.
     void paint_scene_shapes(
-        QPainter& scene, const std::vector<std::uint64_t>& excluded, const QRegion& areas) const;
+        QPainter& scene,
+        const application::ShapeIndex& index,
+        const std::vector<std::uint64_t>& excluded,
+        const QRegion& areas) const;
     [[nodiscard]] const domain::Document& shown() const;
     void paint_grid(QPainter& painter) const;
     void paint_guides(QPainter& painter) const;

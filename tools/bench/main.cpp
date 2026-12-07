@@ -129,6 +129,30 @@ int main(int argc, char** argv) {
         painter.scale(fit, fit);
         infra::paint_layers(painter, document);
     });
+    const int threads = infra::painting_threads();
+    const std::string strips_label =
+        "paint, whole page, strips on " + std::to_string(threads) + " threads";
+    const application::ShapeIndex strip_index{document};
+    report(strips_label.c_str(), 3, [&] {
+        infra::paint_in_strips(screen, threads, [&](QPainter& painter, const QRegion& strip) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.scale(fit, fit);
+            infra::paint_layers(
+                painter, document, [&](const domain::Shape& shape, const QTransform& to_device) {
+                    const auto* measure = strip_index.measure_of(shape);
+                    return measure == nullptr ||
+                           strip.intersects(
+                               to_device.mapRect(infra::to_qt(measure->bounds)).toAlignedRect());
+                });
+        });
+    });
+    constexpr double FAR_SCALE = 0.25;
+    report("paint, zoomed far out (shapes under a pixel)", 3, [&] {
+        QPainter painter{&screen};
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.scale(FAR_SCALE, FAR_SCALE);
+        infra::paint_layers(painter, document);
+    });
     std::vector<QPainterPath> converted;
     report("paths converted for Qt (part of each paint)", 3, [&] {
         converted.clear();

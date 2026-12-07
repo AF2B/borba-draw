@@ -14,6 +14,7 @@
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/trace_dialog.hpp"
 
+#include "support/pictures.hpp"
 #include "support/shapes.hpp"
 
 using namespace borba::draw;
@@ -331,12 +332,12 @@ TEST_CASE("a scene patched after an edit matches one painted afresh", "[ui][canv
     QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, pulled);
     REQUIRE(editor.next_undo() == application::EditAction::Bend);
     const QImage bent = painted();
-    REQUIRE(bent == painted_afresh());
+    REQUIRE(testing::alike(bent, painted_afresh()));
 
     REQUIRE(editor.undo());
     canvas.controller().touch();
     const QImage undone = painted();
-    REQUIRE(undone == painted_afresh());
-    REQUIRE(undone != bent);
-    REQUIRE(dragging != undone);
+    REQUIRE(testing::alike(undone, painted_afresh()));
+    REQUIRE_FALSE(testing::alike(undone, bent));
+    REQUIRE_FALSE(testing::alike(dragging, undone));
 }
