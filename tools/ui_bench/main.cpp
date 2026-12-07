@@ -5,14 +5,18 @@
 // Usage: borbadraw_ui_bench [scale]   (scale 1 is about 9 000 shapes and 300 000 nodes)
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QLinearGradient>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QSettings>
 #include <QTest>
 #include <QWheelEvent>
 #include <cstdio>
 #include <functional>
+#include <random>
 #include <string>
 
+#include "borba/draw/infra/images.hpp"
 #include "borba/draw/ui/canvas.hpp"
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/theme.hpp"
@@ -30,6 +34,11 @@ constexpr double PAN_STEP_PX = 20.0;
 constexpr double DRAG_STEP_PX = 3.0;
 constexpr int WHEEL_NOTCH = 120;
 constexpr double GUIDE_MM = 300.0;
+constexpr int PHOTO_WIDTH = 4000;
+constexpr int PHOTO_HEIGHT = 3000;
+constexpr double HALF_PIXEL = 0.5;
+constexpr int LEAF_NODES = 20000;
+constexpr double LEAF_RADIUS_MM = 250.0;
 
 void report(const char* what, int repeats, const std::function<void()>& work) {
     QElapsedTimer timer;
@@ -119,6 +128,11 @@ int main(int argc, char** argv) {
         send_mouse(*canvas, QEvent::MouseMove, mouse, Qt::LeftButton);
         canvas->repaint();
     });
+    report("  of which the move, snapping included", FRAMES, [&] {
+        mouse += QPointF{DRAG_STEP_PX, DRAG_STEP_PX};
+        send_mouse(*canvas, QEvent::MouseMove, mouse, Qt::LeftButton);
+    });
+    report("  of which the canvas paint", FRAMES, [&] { canvas->repaint(); });
     send_mouse(*canvas, QEvent::MouseButtonRelease, mouse, Qt::NoButton);
     (void)controller.editor().undo();
     controller.touch();
@@ -136,6 +150,52 @@ int main(int argc, char** argv) {
         canvas->repaint();
     });
     send_mouse(*canvas, QEvent::MouseButtonRelease, on_guide, Qt::NoButton);
+
+    // A 12-megapixel photograph on the page, as a piece is photographed before tracing.
+    QImage photo{PHOTO_WIDTH, PHOTO_HEIGHT, QImage::Format_RGB32};
+    QPainter{&photo}.fillRect(photo.rect(), QLinearGradient{0, 0, PHOTO_WIDTH, PHOTO_HEIGHT});
+    if (auto shape = infra::image_shape(photo)) {
+        (void)controller.apply(
+            controller.editor().insert({std::move(*shape)}, application::EditAction::Import));
+    }
+    controller.editor().select({});
+    canvas->fit_page();
+    canvas->repaint();
+    // A pan by half a pixel cannot slide the scene: it is painted from nothing.
+    double half_pixel = HALF_PIXEL;
+    report("paint everything afresh, with a 12 MP photo", FRAMES / 4, [&] {
+        canvas->set_view(canvas->view().panned({half_pixel, 0.0}));
+        half_pixel = -half_pixel;
+        canvas->repaint();
+    });
+
+    // The shape tool on one traced leaf of thousands of nodes.
+    std::mt19937 random{bench::SEED};
+    domain::Shape leaf;
+    leaf.geometry = domain::PathGeometry{bench::blob(
+        {bench::PAGE_MM / 2.0, bench::PAGE_MM / 2.0}, LEAF_RADIUS_MM, LEAF_NODES, random)};
+    leaf.style.fill = domain::Paint{domain::brand::BLACK};
+    const auto leaf_id = controller.editor().add(leaf);
+    controller.touch();
+    if (!leaf_id) {
+        return 1;
+    }
+    controller.editor().select({*leaf_id});
+    canvas->set_tool(ui::ToolKind::Node);
+    canvas->fit_page();
+    canvas->repaint();
+    report("shape tool on a 20 000-node leaf, one paint", FRAMES / 4, [&] { canvas->repaint(); });
+    const auto& leaf_path =
+        std::get<domain::PathGeometry>(controller.document().find(*leaf_id)->get().geometry).path;
+    QPointF node = canvas->view().to_screen(leaf_path.subpaths.front().start);
+    send_mouse(*canvas, QEvent::MouseButtonPress, node, Qt::LeftButton);
+    report("drag one of its nodes (one move)", FRAMES / 4, [&] {
+        node += QPointF{DRAG_STEP_PX, 0.0};
+        send_mouse(*canvas, QEvent::MouseMove, node, Qt::LeftButton);
+        canvas->repaint();
+    });
+    send_mouse(*canvas, QEvent::MouseButtonRelease, node, Qt::NoButton);
+    canvas->set_tool(ui::ToolKind::Select);
 
     // The mouse moving over a selection of everything.
     controller.editor().select_all();
