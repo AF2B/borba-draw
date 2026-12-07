@@ -6,7 +6,8 @@
     Version       the product version, x.y.z
     ResourcesDir  resources\windows (the icon)
     ArtDir        the banner and side picture drawn by borbadraw_installer_art
-  Bind path "app": the folder with borbadraw.exe and its Qt runtime.
+  Bind path "app": the folder with borbadraw.exe and its Qt and Visual C++ runtime, as an
+  absolute path: <Files> resolves a relative one against this file's folder, not the current one.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
