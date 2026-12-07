@@ -1,5 +1,9 @@
 #include <QCoreApplication>
+#include <QList>
+#include <QPainter>
+#include <QPixmap>
 #include <algorithm>
+#include <utility>
 
 #include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/ui/theme.hpp"
@@ -162,37 +166,71 @@ void NodeTool::paint(QPainter& painter) const {
     }
     const domain::Shape& shape = current->shape.get();
     const domain::Path& path = edited_ ? *edited_ : current->path.get();
-    const ViewTransform& view = host().view();
-    const auto on_screen = [&](domain::Point local_point) {
-        return view.to_screen(shape.transform.apply(local_point));
-    };
+    const QTransform to_screen = infra::to_qt(shape.transform) * host().view().qt();
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(overlay::accent_pen());
     painter.setBrush(Qt::NoBrush);
-    painter.drawPath((infra::to_qt(shape.transform) * view.qt()).map(infra::to_qt(path)));
+    painter.drawPath(to_screen.map(infra::to_qt(path)));
+
+    // A traced outline has tens of thousands of nodes: the handle arms are drawn in one call,
+    // every marker is a stamp of a picture drawn once, and those off the canvas are left out.
+    const QRectF shown = QRectF{painter.window()}.adjusted(
+        -overlay::NODE_SIZE_PX,
+        -overlay::NODE_SIZE_PX,
+        overlay::NODE_SIZE_PX,
+        overlay::NODE_SIZE_PX);
+    std::vector<domain::NodeRef> chosen = selected_;
+    const auto place = [](domain::NodeRef node) {
+        return std::pair{node.subpath, node.node};
+    };
+    std::ranges::sort(chosen, {}, place);
+    const auto is_chosen = [&chosen, &place](domain::NodeRef node) {
+        return std::ranges::binary_search(chosen, place(node), {}, place);
+    };
+    const qreal ratio = painter.device()->devicePixelRatioF();
+    const QPixmap handle_mark =
+        overlay::diamond_stamp(overlay::CONTROL_SIZE_PX, theme::qt(domain::brand::MIDNIGHT), ratio);
+    const QPixmap plain_mark =
+        overlay::square_stamp(overlay::NODE_SIZE_PX, theme::qt(domain::brand::WHITE), ratio);
+    const QPixmap chosen_mark = overlay::square_stamp(
+        overlay::NODE_SIZE_PX, theme::qt(domain::brand::ELECTRIC_BLUE), ratio);
+    const QPointF handle_corner = overlay::stamp_offset(handle_mark);
+    const QPointF node_corner = overlay::stamp_offset(plain_mark);
+    QList<QLineF> arms;
+    QList<QPointF> tips;
     for (const domain::NodeRef node : domain::nodes(path)) {
         const auto anchor = domain::node_position(path, node);
         if (!anchor) {
             continue;
         }
+        const QPointF at = to_screen.map(infra::to_qt(*anchor));
         for (const domain::HandleSide side : HANDLE_SIDES) {
-            if (const auto handle = domain::handle_position(path, {node, side})) {
-                painter.setPen(overlay::accent_pen());
-                painter.drawLine(on_screen(*anchor), on_screen(*handle));
-                overlay::diamond(
-                    painter,
-                    on_screen(*handle),
-                    overlay::CONTROL_SIZE_PX,
-                    theme::qt(domain::brand::MIDNIGHT));
+            const auto handle = domain::handle_position(path, {node, side});
+            if (!handle) {
+                continue;
+            }
+            const QPointF tip = to_screen.map(infra::to_qt(*handle));
+            if (shown.contains(at) || shown.contains(tip)) {
+                arms.append(QLineF{at, tip});
+                tips.append(tip);
             }
         }
-        const bool chosen = contains(selected_, node);
-        overlay::square(
-            painter,
-            on_screen(*anchor),
-            overlay::NODE_SIZE_PX,
-            theme::qt(chosen ? domain::brand::ELECTRIC_BLUE : domain::brand::WHITE));
+    }
+    painter.setPen(overlay::accent_pen());
+    painter.drawLines(arms);
+    for (const QPointF tip : tips) {
+        painter.drawPixmap(tip - handle_corner, handle_mark);
+    }
+    for (const domain::NodeRef node : domain::nodes(path)) {
+        const auto anchor = domain::node_position(path, node);
+        if (!anchor) {
+            continue;
+        }
+        const QPointF at = to_screen.map(infra::to_qt(*anchor));
+        if (shown.contains(at)) {
+            painter.drawPixmap(at - node_corner, is_chosen(node) ? chosen_mark : plain_mark);
+        }
     }
     painter.restore();
 }

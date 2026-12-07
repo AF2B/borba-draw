@@ -1,7 +1,10 @@
 #include "tools/overlay.hpp"
 
 #include <QLineF>
+#include <QPainter>
+#include <QPixmap>
 #include <cmath>
+#include <numbers>
 
 #include "borba/draw/infra/renderer.hpp"
 #include "borba/draw/ui/theme.hpp"
@@ -13,6 +16,8 @@ namespace {
 constexpr qreal DASH_PX = 4.0;
 constexpr qreal GAP_PX = 3.0;
 constexpr double EIGHTH_TURN_DEGREES = 45.0;
+/// Room around a stamped marker for its one-pixel outline and antialiasing.
+constexpr double STAMP_MARGIN_PX = 4.0;
 
 } // namespace
 
@@ -44,6 +49,39 @@ void diamond(QPainter& painter, QPointF center, double size, const QColor& fill)
     painter.rotate(EIGHTH_TURN_DEGREES);
     square(painter, {}, size, fill);
     painter.restore();
+}
+
+namespace {
+
+/// A transparent picture big enough for a marker of `size` turned any way, with its pen.
+QPixmap blank_stamp(double size, qreal ratio) {
+    const int side = static_cast<int>(std::ceil((size * std::numbers::sqrt2) + STAMP_MARGIN_PX));
+    QPixmap stamp{QSize{side, side} * ratio};
+    stamp.setDevicePixelRatio(ratio);
+    stamp.fill(Qt::transparent);
+    return stamp;
+}
+
+} // namespace
+
+QPixmap square_stamp(double size, const QColor& fill, qreal ratio) {
+    QPixmap stamp = blank_stamp(size, ratio);
+    QPainter painter{&stamp};
+    square(painter, stamp_offset(stamp), size, fill);
+    return stamp;
+}
+
+QPixmap diamond_stamp(double size, const QColor& fill, qreal ratio) {
+    QPixmap stamp = blank_stamp(size, ratio);
+    QPainter painter{&stamp};
+    painter.setRenderHint(QPainter::Antialiasing);
+    diamond(painter, stamp_offset(stamp), size, fill);
+    return stamp;
+}
+
+QPointF stamp_offset(const QPixmap& stamp) {
+    return QPointF{stamp.deviceIndependentSize().width(), stamp.deviceIndependentSize().height()} *
+           domain::HALFWAY;
 }
 
 QRectF on_screen(const ViewTransform& view, const domain::Rect& rect) {
