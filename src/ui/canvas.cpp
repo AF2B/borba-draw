@@ -353,12 +353,10 @@ void Canvas::edit_text(std::optional<domain::ShapeId> existing, domain::Point or
         session.font = text->font;
         session.layout = text->layout;
         content = QString::fromStdString(text->content);
-        domain::Document preview = controller_.document();
-        const auto hidden = preview.update(
-            *existing, [](domain::Shape& shape) { shape.visibility = domain::Visibility::Hidden; });
-        if (hidden) {
-            show_preview(std::move(preview));
-        }
+        // The text being typed is left out of the painted drawing, which is otherwise reused:
+        // every key and every blink of the caret repaints under the editor.
+        typing_over_ = *existing;
+        update();
     }
     QFont font{QString::fromStdString(session.font.family)};
     font.setPixelSize(
@@ -391,6 +389,7 @@ void Canvas::finish_text(TextOutcome outcome) {
     text_session_.reset();
     const QString content = text_editor_->toPlainText();
     text_editor_->hide();
+    typing_over_.reset();
     clear_preview();
     setFocus();
     switch (outcome) {
@@ -658,9 +657,12 @@ const Canvas::SnapTargets& Canvas::snap_targets(std::span<const domain::ShapeId>
 
 void Canvas::paint_scene(QPainter& painter) {
     std::vector<std::uint64_t> excluded;
-    excluded.reserve(shapes_preview_.size());
+    excluded.reserve(shapes_preview_.size() + 1);
     for (const domain::Shape& shape : shapes_preview_) {
         excluded.push_back(shape.id.value);
+    }
+    if (typing_over_) {
+        excluded.push_back(typing_over_->value);
     }
     std::ranges::sort(excluded);
     SceneKey key{
