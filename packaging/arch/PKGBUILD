@@ -11,7 +11,10 @@ makedepends=('git' 'cmake' 'ninja' 'qt6-tools')
 optdepends=('qt6-translations: Qt dialogs in Brazilian Portuguese'
             'qt6-imageformats: TIFF, WebP and other image formats'
             'inkscape: import of CorelDRAW, EPS and old Illustrator files')
-source=("git+${url}.git#tag=v${pkgver}")
+options=('!debug')
+# Releases are tagged with the major version alone (v4, v5...). `make package-arch` points
+# BORBADRAW_SOURCE at an archive of the checkout instead, to package what was just built.
+source=("${BORBADRAW_SOURCE:-git+${url}.git#tag=v${pkgver%%.*}}")
 sha256sums=('SKIP')
 
 build() {

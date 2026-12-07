@@ -1,0 +1,88 @@
+<!--
+  BorbaDraw installer for Windows (WiX Toolset 5). Built by `make installer-windows` after
+  `make package-windows` has filled dist\BorbaDraw with the program and its Qt runtime.
+
+  Variables passed by the Makefile:
+    Version       the product version, x.y.z
+    ResourcesDir  resources\windows (the icon)
+    ArtDir        the banner and side picture drawn by borbadraw_installer_art
+  Bind path "app": the folder with borbadraw.exe and its Qt runtime.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="BorbaDraw"
+           Manufacturer="BORBA"
+           Version="$(var.Version)"
+           UpgradeCode="2CD8966F-2977-4D5E-A651-8E7161C2AA1A"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <!-- Installing a newer version replaces the older one: what the in-app update relies on. -->
+    <MajorUpgrade DowngradeErrorMessage="Uma vers&#227;o mais nova do BorbaDraw j&#225; est&#225; instalada." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="BorbaDrawIcon" SourceFile="$(var.ResourcesDir)\borbadraw.ico" />
+    <Property Id="ARPPRODUCTICON" Value="BorbaDrawIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/AF2B/borba-draw" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/AF2B/borba-draw" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="BorbaDraw" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="BorbaDraw" Level="1">
+      <ComponentRef Id="Program" />
+      <Files Directory="INSTALLFOLDER" Include="!(bindpath.app)\**">
+        <Exclude Files="!(bindpath.app)\borbadraw.exe" />
+      </Files>
+    </Feature>
+
+    <!-- The program, its menu and desktop shortcuts, and .bdraw files opening in it. -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="Program">
+        <File Id="BorbaDrawExe" Source="!(bindpath.app)\borbadraw.exe" KeyPath="yes">
+          <Shortcut Id="MenuShortcut"
+                    Directory="ProgramMenuFolder"
+                    Name="BorbaDraw"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Icon="BorbaDrawIcon"
+                    Advertise="yes" />
+          <Shortcut Id="DesktopShortcut"
+                    Directory="DesktopFolder"
+                    Name="BorbaDraw"
+                    WorkingDirectory="INSTALLFOLDER"
+                    Icon="BorbaDrawIcon"
+                    Advertise="yes" />
+        </File>
+        <ProgId Id="BorbaDraw.Drawing" Description="BorbaDraw drawing" Icon="BorbaDrawExe" IconIndex="0">
+          <Extension Id="bdraw" ContentType="application/x-borbadraw">
+            <Verb Id="open" TargetFile="BorbaDrawExe" Argument="&quot;%1&quot;" />
+          </Extension>
+        </ProgId>
+      </Component>
+    </DirectoryRef>
+
+    <!-- Pages: welcome, folder, install, finish (no licence page), in the BORBA look. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.ArtDir)\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.ArtDir)\dialog.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir o BorbaDraw" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#BorbaDrawExe]" />
+    <CustomAction Id="LaunchBorbaDraw"
+                  BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchBorbaDraw"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+  </Package>
+</Wix>
