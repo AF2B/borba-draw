@@ -67,6 +67,13 @@ public:
     /// @param picked what happens with the points
     void begin_points(std::size_t count, QString prompt, PointsPicked picked);
 
+    /// Hands the mouse to the dragging of an area; `picked` gets its outline, in page
+    /// coordinates, once the mouse is let go.
+    /// @param shape rectangle or lasso
+    /// @param prompt what the status bar asks for
+    /// @param picked what happens with the outline
+    void begin_area(AreaShape shape, QString prompt, PointsPicked picked);
+
     /// Hands the mouse to an envelope around the selection.
     void begin_envelope();
 

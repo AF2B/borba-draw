@@ -114,6 +114,13 @@ void MainWindow::build_bitmap_menu() {
     QMenu* bitmaps = menuBar()->addMenu(tr("&Bitmaps"));
     selection_actions_ << bitmaps->addAction(
         tr("&Trace Bitmap…"), QKeySequence{tr("Ctrl+Shift+T")}, this, &MainWindow::trace_image);
+    // An area of a picture on its own: any picture under it, selected or not.
+    bitmaps->addAction(tr("Trace an &Area"), QKeySequence{tr("Ctrl+Alt+T")}, this, [this] {
+        trace_area(AreaShape::Rectangle);
+    });
+    bitmaps->addAction(tr("Trace a &Free Area"), QKeySequence{tr("Ctrl+Alt+L")}, this, [this] {
+        trace_area(AreaShape::Lasso);
+    });
     bitmaps->addSeparator();
     selection_actions_ << bitmaps->addAction(tr("&Remove Background…"), this, [this] {
         bool accepted = false;

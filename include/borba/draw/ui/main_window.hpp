@@ -129,6 +129,12 @@ private:
     void export_layers();
     void print_pdf();
     void trace_image();
+    /// Lets the person drag an area over a picture, then traces only what it holds.
+    /// @param shape rectangle or free lasso
+    void trace_area(AreaShape shape);
+    /// Traces the part of the picture under an outline, placed exactly over it.
+    /// @param outline the area, in page coordinates
+    void trace_outline(const std::vector<domain::Point>& outline);
     void grid_array();
     void circular_array();
     void contour();

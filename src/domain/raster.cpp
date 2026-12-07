@@ -38,6 +38,8 @@ constexpr double SHARP_RIM_SHARE = 0.5;
 /// A contrast change of ±100 percent is held just short of a flat or infinite slope.
 constexpr int CONTRAST_LIMIT = 99;
 constexpr double PERCENT = 100.0;
+/// Pixels are sampled at their centre: half a pixel in from their top-left corner.
+constexpr double PIXEL_CENTRE = 0.5;
 
 std::size_t index_of(int width, int x, int y) {
     return (static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) +
@@ -553,6 +555,39 @@ Raster cropped(const Raster& raster, PixelRect area) {
     for (int y = top; y < bottom; ++y) {
         for (int x = left; x < right; ++x) {
             result.pixels[index_of(result.width, x - left, y - top)] = raster.at(x, y);
+        }
+    }
+    return result;
+}
+
+Raster cleared_outside(const Raster& raster, std::span<const Point> outline) {
+    Raster result = raster;
+    std::vector<double> crossings;
+    for (int y = 0; y < raster.height; ++y) {
+        // Where the outline crosses the line through the pixel centres of this row.
+        const double row = y + PIXEL_CENTRE;
+        crossings.clear();
+        for (std::size_t index = 0; index < outline.size(); ++index) {
+            const Point from = outline[index];
+            const Point to = outline[(index + 1) % outline.size()];
+            if ((from.y <= row) != (to.y <= row)) {
+                crossings.push_back(from.x + ((row - from.y) * (to.x - from.x) / (to.y - from.y)));
+            }
+        }
+        std::ranges::sort(crossings);
+        // Even-odd: a pixel is inside between the first and second crossing, the third and
+        // fourth... Everything else is cleared.
+        std::size_t next = 0;
+        bool inside = false;
+        for (int x = 0; x < raster.width; ++x) {
+            const double column = x + PIXEL_CENTRE;
+            while (next < crossings.size() && crossings[next] <= column) {
+                inside = !inside;
+                ++next;
+            }
+            if (!inside) {
+                result.pixels[index_of(raster.width, x, y)] = Rgba{};
+            }
         }
     }
     return result;

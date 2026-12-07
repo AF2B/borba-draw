@@ -84,6 +84,12 @@ struct PendingPlacement {
 /// What is done with points picked on the canvas, in page coordinates.
 using PointsPicked = std::function<void(std::vector<domain::Point>)>;
 
+/// How an area is dragged on the canvas.
+enum class AreaShape : std::uint8_t {
+    Rectangle, ///< From one corner to the opposite one.
+    Lasso,     ///< A free outline, closed when the mouse is let go.
+};
+
 /// What a text dialog returns.
 struct TextEntry {
     QString content;

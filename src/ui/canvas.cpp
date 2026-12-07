@@ -146,6 +146,11 @@ void Canvas::begin_points(std::size_t count, QString prompt, PointsPicked picked
         std::make_unique<PickPointsTool>(*this, count, std::move(prompt), std::move(picked)));
 }
 
+void Canvas::begin_area(AreaShape shape, QString prompt, PointsPicked picked) {
+    begin_override(
+        std::make_unique<PickAreaTool>(*this, shape, std::move(prompt), std::move(picked)));
+}
+
 void Canvas::begin_envelope() {
     begin_override(std::make_unique<EnvelopeTool>(*this));
 }

@@ -2,7 +2,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
+
+#include "borba/draw/domain/geometry.hpp"
 
 /// Pixels of raster images and the masks drawn from them, kept free of any image library so
 /// that tracing and the bitmap commands are plain, testable functions.
@@ -171,6 +174,13 @@ Raster downscaled(const Raster& raster, int max_side);
 /// @param raster the picture
 /// @param area the rectangle kept
 Raster cropped(const Raster& raster, PixelRect area);
+
+/// The picture with every pixel outside an outline made transparent, so tracing sees only
+/// what the outline holds (transparent pixels are backdrop to every tracing mode).
+/// @param raster the picture
+/// @param outline a closed outline in pixel coordinates (0,0 is the top-left corner of the
+///                first pixel), even-odd rule; fewer than three points clear everything
+Raster cleared_outside(const Raster& raster, std::span<const Point> outline);
 
 /// Brightness and contrast changes, each from -100 to 100; 0 changes nothing.
 struct ToneAdjustment {

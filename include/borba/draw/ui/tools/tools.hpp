@@ -332,6 +332,36 @@ private:
     std::optional<domain::Point> cursor_;
 };
 
+/// Drags an area (a rectangle or a free lasso), hands its outline over in page coordinates
+/// and gives the mouse back to the pick tool; Escape cancels.
+class PickAreaTool final : public Tool {
+public:
+    /// @param host the canvas
+    /// @param shape rectangle or lasso
+    /// @param prompt the status text
+    /// @param picked what happens with the outline
+    PickAreaTool(ToolHost& host, AreaShape shape, QString prompt, PointsPicked picked);
+
+    void press(const PointerEvent& event) override;
+    void move(const PointerEvent& event) override;
+    void release(const PointerEvent& event) override;
+    bool key(const QKeyEvent& event) override;
+    void paint(QPainter& painter) const override;
+    [[nodiscard]] QString hint() const override;
+    [[nodiscard]] Qt::CursorShape cursor() const override;
+
+private:
+    /// The outline dragged so far, in page coordinates.
+    [[nodiscard]] std::vector<domain::Point> outline() const;
+
+    AreaShape shape_;
+    QString prompt_;
+    PointsPicked picked_;
+    /// Lasso: every point kept. Rectangle: the corner pressed and the one under the mouse.
+    std::vector<domain::Point> points_;
+    QPointF last_screen_;
+};
+
 /// Bends the selected shapes with a frame of eight handles (corners and middles of the
 /// sides); Enter applies, Escape cancels.
 class EnvelopeTool final : public Tool {
