@@ -3,6 +3,7 @@
 #include <QImage>
 #include <QPlainTextEdit>
 #include <QRegion>
+#include <QTimer>
 #include <QTransform>
 #include <QWidget>
 #include <array>
@@ -173,8 +174,14 @@ private:
     /// the view or the shapes being dragged changed; dragged shapes are painted on top.
     struct SceneKey;
     void paint_scene(QPainter& painter);
+    /// Paints the shapes being dragged over the scene.
+    void paint_dragged(QPainter& painter) const;
     /// Paints the scene afresh.
     void render_scene(const std::vector<std::uint64_t>& excluded);
+    /// While the zoom keeps changing (the wheel turning), shows the scene already painted,
+    /// scaled to the new view, and asks for a sharp one once the zoom settles; false when the
+    /// view changed some other way or the zoom has settled.
+    bool preview_zoom(QPainter& painter, const SceneKey& key);
     /// Follows a pan by sliding the painted scene and painting only the strip it uncovers, when
     /// nothing but the scroll position changed by whole pixels; false otherwise.
     bool scroll_scene(const SceneKey& key);
@@ -240,6 +247,10 @@ private:
     /// The drawing the scene shows (a shared, cheap copy): what the next edit changed is told
     /// by comparing against it.
     std::optional<domain::Document> scene_document_;
+    /// Fires once the zoom has stopped changing for a moment: the scene is then painted sharp.
+    QTimer* zoom_settled_ = nullptr;
+    /// The zoom settled: the next paint draws the scene afresh instead of scaling it.
+    bool sharpen_ = false;
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;

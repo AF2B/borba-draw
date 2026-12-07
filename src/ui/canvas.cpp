@@ -34,6 +34,9 @@ constexpr double SCENE_PIXEL_MARGIN = 2.0;
 constexpr std::size_t MAX_PATCHED_AREAS = 512;
 /// A patch covering more than this share of the view is painted afresh instead.
 constexpr double MAX_PATCHED_SHARE = 0.5;
+/// The zoom counts as settled once it has not changed for this long; the scene is then painted
+/// sharp. Until then each wheel notch only scales the picture already painted.
+constexpr int ZOOM_SETTLE_MS = 150;
 /// A pan this close to whole device pixels slides the painted scene instead of repainting it.
 constexpr double WHOLE_PIXEL_SLACK = 1e-6;
 /// Coordinates closer than this many pixels count as lined up for the dynamic guides.
@@ -94,6 +97,7 @@ bool has_lettering(const domain::Document& document) {
 Canvas::Canvas(DocumentController& controller, QWidget* parent)
     : QWidget(parent)
     , controller_(controller)
+    , zoom_settled_(new QTimer{this})
     , text_editor_(new QPlainTextEdit{this}) {
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -104,6 +108,12 @@ Canvas::Canvas(DocumentController& controller, QWidget* parent)
     }
     setCursor(active_tool().cursor());
     connect(&controller_, &DocumentController::changed, this, [this] { update(); });
+    zoom_settled_->setSingleShot(true);
+    zoom_settled_->setInterval(ZOOM_SETTLE_MS);
+    connect(zoom_settled_, &QTimer::timeout, this, [this] {
+        sharpen_ = true;
+        update();
+    });
     text_editor_->hide();
     text_editor_->setFrameShape(QFrame::NoFrame);
     text_editor_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -651,6 +661,11 @@ void Canvas::paint_scene(QPainter& painter) {
         settings_.wireframe,
         std::move(excluded)};
     if (!scene_key_ || *scene_key_ != key) {
+        if (preview_zoom(painter, key)) {
+            paint_dragged(painter);
+            return;
+        }
+        sharpen_ = false;
         if (!scroll_scene(key) && !patch_scene(key)) {
             render_scene(key.excluded);
         }
@@ -658,6 +673,10 @@ void Canvas::paint_scene(QPainter& painter) {
         scene_document_ = controller_.document();
     }
     painter.drawImage(QPointF{}, scene_);
+    paint_dragged(painter);
+}
+
+void Canvas::paint_dragged(QPainter& painter) const {
     if (shapes_preview_.empty()) {
         return;
     }
@@ -685,6 +704,27 @@ void Canvas::render_scene(const std::vector<std::uint64_t>& excluded) {
     infra::paint_in_strips(scene_, threads, [&](QPainter& painter, const QRegion& strip) {
         paint_scene_shapes(painter, index, excluded, strip);
     });
+}
+
+bool Canvas::preview_zoom(QPainter& painter, const SceneKey& key) {
+    if (sharpen_ || !scene_key_ || scene_key_->generation != key.generation ||
+        scene_key_->size != key.size || scene_key_->ratio != key.ratio ||
+        scene_key_->wireframe != key.wireframe || scene_key_->excluded != key.excluded ||
+        (scene_key_->view.m11() == key.view.m11() && scene_key_->view.m22() == key.view.m22())) {
+        return false;
+    }
+    bool invertible = false;
+    const QTransform painted_to_page = scene_key_->view.inverted(&invertible);
+    if (!invertible) {
+        return false;
+    }
+    // The scene stays as painted (its key too): every further notch scales the same picture.
+    painter.save();
+    painter.setTransform(painted_to_page * key.view);
+    painter.drawImage(QPointF{}, scene_);
+    painter.restore();
+    zoom_settled_->start();
+    return true;
 }
 
 bool Canvas::scroll_scene(const SceneKey& key) {
