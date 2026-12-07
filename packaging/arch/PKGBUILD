@@ -1,6 +1,6 @@
 # Maintainer: André Borba
 pkgname=borba-draw
-pkgver=4.0.0
+pkgver=5.0.0
 pkgrel=1
 pkgdesc='BorbaDraw: vector illustration with the BORBA look (Qt 6, C++23)'
 arch=('x86_64')

@@ -1,5 +1,12 @@
 # Changelog
 
+## v5
+
+- The Windows installer keeps its text clear of the BORBA banner: the dark block starts past the
+  description of the inner pages, and the folder page says in one line where BorbaDraw goes
+  instead of a sentence cut in half.
+- Release notes start with the changes, without the version repeated above them.
+
 ## v4
 
 - Releases: every `vN` tag that passes the whole CI publishes a Windows installer (`.msi` in the
