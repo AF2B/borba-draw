@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 project(borba-draw
-    VERSION 5.0.0
+    VERSION 6.0.0
     DESCRIPTION "BorbaDraw: vector illustration for Arch Linux and Windows"
     LANGUAGES CXX)
 
