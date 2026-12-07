@@ -3,6 +3,7 @@
 #include <QColor>
 #include <QPainter>
 #include <QPen>
+#include <QPixmap>
 
 #include "borba/draw/domain/shape.hpp"
 #include "borba/draw/ui/view.hpp"
@@ -27,6 +28,23 @@ inline constexpr double ANGLE_STEP_DEGREES = 15.0;
 
 /// One-pixel Electric Blue pen.
 QPen accent_pen();
+
+/// A node marker drawn once, to be stamped wherever a node is: far faster than drawing each
+/// of the tens of thousands of nodes of a traced outline.
+/// @param size side of the square, in pixels
+/// @param fill its inside
+/// @param ratio device pixels per pixel of the canvas
+QPixmap square_stamp(double size, const QColor& fill, qreal ratio);
+
+/// A handle marker (a square turned an eighth) drawn once, to be stamped.
+/// @param size side of the square, in pixels
+/// @param fill its inside
+/// @param ratio device pixels per pixel of the canvas
+QPixmap diamond_stamp(double size, const QColor& fill, qreal ratio);
+
+/// Where a stamp goes relative to the point it marks: its centre lands on the point.
+/// @param stamp a stamp from `square_stamp` or `diamond_stamp`
+QPointF stamp_offset(const QPixmap& stamp);
 
 /// One-pixel dashed Electric Blue pen.
 QPen dashed_pen();
