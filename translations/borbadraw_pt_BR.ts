@@ -722,6 +722,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>&amp;Atalhos de teclado</translation>
     </message>
     <message>
+        <source>Check for &amp;Updates</source>
+        <translation>Procurar &amp;atualizações</translation>
+    </message>
+    <message>
+        <source>Checking for updates...</source>
+        <translation>Procurando atualizações…</translation>
+    </message>
+    <message>
+        <source>Look for Updates &amp;Automatically</source>
+        <translation>Procurar atualizações &amp;automaticamente</translation>
+    </message>
+    <message>
         <source>&amp;About BorbaDraw</source>
         <translation>&amp;Sobre o BorbaDraw</translation>
     </message>
@@ -1467,6 +1479,42 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>%1 sheets written to %2 — print at 100%, without fitting to the page.</source>
         <translation>%1 folhas gravadas em %2 — imprima em 100%, sem ajustar à página.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw is up to date.</source>
+        <translation>O BorbaDraw está atualizado.</translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation>Atualizar para %1</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is out. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
+        <translation>O BorbaDraw %1 saiu. Clique para instalar: seu desenho é guardado e o BorbaDraw abre de novo.</translation>
+    </message>
+    <message>
+        <source>Downloading %1...</source>
+        <translation>Baixando %1…</translation>
+    </message>
+    <message>
+        <source>Installing %1...</source>
+        <translation>Instalando %1…</translation>
+    </message>
+    <message>
+        <source>The update was not installed.</source>
+        <translation>A atualização não foi instalada.</translation>
+    </message>
+    <message>
+        <source>The installer could not be started.</source>
+        <translation>Não foi possível abrir o instalador.</translation>
+    </message>
+    <message>
+        <source>The drawing could not be kept for the update; save it and try again.</source>
+        <translation>Não foi possível guardar o desenho para a atualização; salve-o e tente de novo.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is installed; your drawing is back as you left it.</source>
+        <translation>BorbaDraw %1 instalado; seu desenho voltou como você deixou.</translation>
     </message>
 </context>
 <context>
@@ -2878,6 +2926,33 @@ Total: %8</translation>
     </message>
 </context>
 <context>
+    <name>UpdateChecker</name>
+    <message>
+        <source>Could not reach the update server.</source>
+        <translation>Não foi possível falar com o servidor de atualizações.</translation>
+    </message>
+    <message>
+        <source>The update server gave an unexpected answer.</source>
+        <translation>O servidor de atualizações deu uma resposta inesperada.</translation>
+    </message>
+    <message>
+        <source>This release has no installer for this computer.</source>
+        <translation>Esta versão não tem instalador para este computador.</translation>
+    </message>
+    <message>
+        <source>The update could not be downloaded.</source>
+        <translation>Não foi possível baixar a atualização.</translation>
+    </message>
+    <message>
+        <source>The downloaded update is damaged; try again later.</source>
+        <translation>A atualização baixada veio danificada; tente de novo mais tarde.</translation>
+    </message>
+    <message>
+        <source>The update could not be saved.</source>
+        <translation>Não foi possível gravar a atualização.</translation>
+    </message>
+</context>
+<context>
     <name>Wordmark</name>
     <message>
         <source>About BorbaDraw</source>
@@ -3282,6 +3357,18 @@ Total: %8</translation>
     <message>
         <source>&amp;Keyboard Shortcuts</source>
         <translation>&amp;Atalhos de teclado</translation>
+    </message>
+    <message>
+        <source>Check for &amp;Updates</source>
+        <translation>Procurar &amp;atualizações</translation>
+    </message>
+    <message>
+        <source>Checking for updates...</source>
+        <translation>Procurando atualizações…</translation>
+    </message>
+    <message>
+        <source>Look for Updates &amp;Automatically</source>
+        <translation>Procurar atualizações &amp;automaticamente</translation>
     </message>
     <message>
         <source>&amp;About BorbaDraw</source>
@@ -3990,6 +4077,42 @@ Total: %8</translation>
         <source>%1 sheets written to %2 — print at 100%, without fitting to the page.</source>
         <translation>%1 folhas gravadas em %2 — imprima em 100%, sem ajustar à página.</translation>
     </message>
+    <message>
+        <source>BorbaDraw is up to date.</source>
+        <translation>O BorbaDraw está atualizado.</translation>
+    </message>
+    <message>
+        <source>Update to %1</source>
+        <translation>Atualizar para %1</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is out. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
+        <translation>O BorbaDraw %1 saiu. Clique para instalar: seu desenho é guardado e o BorbaDraw abre de novo.</translation>
+    </message>
+    <message>
+        <source>Downloading %1...</source>
+        <translation>Baixando %1…</translation>
+    </message>
+    <message>
+        <source>Installing %1...</source>
+        <translation>Instalando %1…</translation>
+    </message>
+    <message>
+        <source>The update was not installed.</source>
+        <translation>A atualização não foi instalada.</translation>
+    </message>
+    <message>
+        <source>The installer could not be started.</source>
+        <translation>Não foi possível abrir o instalador.</translation>
+    </message>
+    <message>
+        <source>The drawing could not be kept for the update; save it and try again.</source>
+        <translation>Não foi possível guardar o desenho para a atualização; salve-o e tente de novo.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is installed; your drawing is back as you left it.</source>
+        <translation>BorbaDraw %1 instalado; seu desenho voltou como você deixou.</translation>
+    </message>
 </context>
 <context>
     <name>borba::draw::ui::PagesBar</name>
@@ -4358,6 +4481,33 @@ Total: %8</translation>
     <message>
         <source>That would squash the selection flat.</source>
         <translation>Isso achataria a seleção por completo.</translation>
+    </message>
+</context>
+<context>
+    <name>borba::draw::ui::UpdateChecker</name>
+    <message>
+        <source>Could not reach the update server.</source>
+        <translation>Não foi possível falar com o servidor de atualizações.</translation>
+    </message>
+    <message>
+        <source>The update server gave an unexpected answer.</source>
+        <translation>O servidor de atualizações deu uma resposta inesperada.</translation>
+    </message>
+    <message>
+        <source>This release has no installer for this computer.</source>
+        <translation>Esta versão não tem instalador para este computador.</translation>
+    </message>
+    <message>
+        <source>The update could not be downloaded.</source>
+        <translation>Não foi possível baixar a atualização.</translation>
+    </message>
+    <message>
+        <source>The downloaded update is damaged; try again later.</source>
+        <translation>A atualização baixada veio danificada; tente de novo mais tarde.</translation>
+    </message>
+    <message>
+        <source>The update could not be saved.</source>
+        <translation>Não foi possível gravar a atualização.</translation>
     </message>
 </context>
 <context>

@@ -31,6 +31,7 @@
 #include "borba/draw/ui/symbols_panel.hpp"
 #include "borba/draw/ui/theme.hpp"
 #include "borba/draw/ui/transform_panel.hpp"
+#include "borba/draw/ui/update_checker.hpp"
 #include "borba/draw/ui/wordmark.hpp"
 
 #include "file_paths.hpp"
@@ -164,6 +165,7 @@ MainWindow::MainWindow(QWidget* parent)
     build_tools();
     build_docks();
     build_status();
+    build_updates();
 
     connect(&controller_, &DocumentController::changed, this, &MainWindow::refresh);
     connect(&controller_, &DocumentController::failed, this, &MainWindow::show_failure);
@@ -194,6 +196,8 @@ MainWindow::MainWindow(QWidget* parent)
     autosave_timer_->setObjectName(QString::fromLatin1(AUTOSAVE_TIMER_NAME));
     connect(autosave_timer_, &QTimer::timeout, this, &MainWindow::autosave);
     autosave_timer_->start(AUTOSAVE_INTERVAL_MS);
+    // The drawing kept by an update comes back first; a crash copy is offered after it.
+    QTimer::singleShot(0, this, &MainWindow::resume_after_update);
     QTimer::singleShot(0, this, &MainWindow::offer_recovery);
 }
 
@@ -218,7 +222,8 @@ void MainWindow::open_path(const QString& path) {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (!confirm_discard()) {
+    // Closing for an update asks nothing: the drawing was kept for the next BorbaDraw.
+    if (!updating_ && !confirm_discard()) {
         event->ignore();
         return;
     }
@@ -479,6 +484,16 @@ void MainWindow::build_help_menu() {
     help->addAction(tr("&Keyboard Shortcuts"), QKeySequence::HelpContents, this, [this] {
         ShortcutsDialog::show(this);
     });
+    help->addAction(tr("Check for &Updates"), this, [this] {
+        update_requested_ = true;
+        controller_.inform(tr("Checking for updates..."));
+        updates_->check();
+    });
+    QAction* automatic = help->addAction(tr("Look for Updates &Automatically"));
+    automatic->setCheckable(true);
+    automatic->setChecked(automatic_update_checks());
+    connect(automatic, &QAction::toggled, this, &set_automatic_update_checks);
+    help->addSeparator();
     help->addAction(tr("&About BorbaDraw"), this, [this] { AboutDialog::show(this); });
 }
 

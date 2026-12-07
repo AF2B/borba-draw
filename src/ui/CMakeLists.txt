@@ -8,7 +8,23 @@ target_include_directories(borba_draw_ui PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(borba_draw_ui PUBLIC BORBADRAW_VERSION="${PROJECT_VERSION}")
 target_link_libraries(borba_draw_ui
     PRIVATE borba_warnings
-    PUBLIC borba_draw_application borba_draw_infra Qt6::Widgets)
+    PUBLIC borba_draw_application borba_draw_infra Qt6::Widgets Qt6::Network)
+
+# How releases of this build get installed, hence how it updates itself: the Windows installer
+# (msi), the Arch package (pacman, set by the PKGBUILD) or by hand (manual: the release page).
+if(WIN32)
+    set(BORBADRAW_DEFAULT_UPDATE_CHANNEL msi)
+else()
+    set(BORBADRAW_DEFAULT_UPDATE_CHANNEL manual)
+endif()
+set(BORBADRAW_UPDATE_CHANNEL "${BORBADRAW_DEFAULT_UPDATE_CHANNEL}" CACHE STRING
+    "How this build updates itself: msi, pacman or manual")
+set_property(CACHE BORBADRAW_UPDATE_CHANNEL PROPERTY STRINGS msi pacman manual)
+if(NOT BORBADRAW_UPDATE_CHANNEL MATCHES "^(msi|pacman|manual)$")
+    message(FATAL_ERROR "BORBADRAW_UPDATE_CHANNEL must be msi, pacman or manual")
+endif()
+string(TOUPPER "${BORBADRAW_UPDATE_CHANNEL}" BORBADRAW_UPDATE_CHANNEL_NAME)
+target_compile_definitions(borba_draw_ui PRIVATE BORBADRAW_UPDATE_CHANNEL_${BORBADRAW_UPDATE_CHANNEL_NAME})
 
 # The BORBA fonts travel inside the executable: no installation needed on Windows.
 qt_add_resources(borba_draw_ui "fonts"

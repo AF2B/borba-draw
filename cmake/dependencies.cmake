@@ -2,7 +2,7 @@
 # Catch2 is used when installed; otherwise it is fetched at a pinned tag.
 set(BORBA_QT_MINIMUM 6.8)
 
-find_package(Qt6 ${BORBA_QT_MINIMUM} REQUIRED COMPONENTS Core Gui Widgets Svg LinguistTools)
+find_package(Qt6 ${BORBA_QT_MINIMUM} REQUIRED COMPONENTS Core Gui Widgets Svg Network LinguistTools)
 qt_standard_project_setup(REQUIRES ${BORBA_QT_MINIMUM})
 
 if(BUILD_TESTING)
