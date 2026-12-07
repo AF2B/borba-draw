@@ -1,5 +1,26 @@
 # Changelog
 
+## v4
+
+- Releases: every `vN` tag that passes the whole CI publishes a Windows installer (`.msi` in the
+  BORBA look, inside a `.zip` to download and extract) and the Arch package (`pacman -U`).
+- Updates from inside BorbaDraw: when a newer release is out and the computer is online, an
+  "Update to vN" button appears in the menu bar. One click downloads the package, checks its
+  published SHA-256, keeps the drawing (unsaved work included), installs it and opens BorbaDraw
+  again with the drawing as it was. `Help` can check by hand or turn the automatic check off.
+- Trace an area (`Ctrl+Alt+T`) or a free area (`Ctrl+Alt+L`): only the part of a picture inside
+  the area is traced and laid over it; the picture stays for the next part.
+- The shape tool on traced outlines is fluid again: nodes and handles are read without copying
+  the outline and drawn as stamps (20 000 nodes: 2.6 s to 12 ms per frame).
+- Panning slides the painted drawing (22.9 ms to 1.6 ms per step) and the wheel zoom scales it
+  until the wheel stops (18.2 ms to 1.0 ms per notch), then paints it sharp once.
+- The selection box comes from the shape index (everything selected: 14.6 ms to 0.03 ms), a
+  guide drags alone over the drawing (66 ms to 0.9 ms per move), typing into a text keeps the
+  painted drawing (73 ms to 0.55 ms per key) and snap targets are gathered once per drag.
+- Duplicating, pasting and tracing thousands of pieces no longer cost the square of the drawing
+  (duplicating 8 400 pieces: 583 ms to 23 ms).
+- Ctrl+S saves in the background: the window is no longer held while the file is written.
+
 ## v3.5.0
 
 - Bending a traced ornament stays smooth: only the pieces within reach of the grab are reworked
