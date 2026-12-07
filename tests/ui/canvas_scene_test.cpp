@@ -6,6 +6,7 @@
 
 #include "borba/draw/ui/canvas.hpp"
 #include "borba/draw/ui/main_window.hpp"
+#include "borba/draw/ui/theme.hpp"
 
 #include "support/pictures.hpp"
 #include "support/shapes.hpp"
@@ -139,4 +140,34 @@ TEST_CASE("snapping follows the drawing as it changes during a session", "[ui][c
     const domain::Vector onto_moved =
         canvas.snapped_offset(box, domain::Vector{45.0 - near, 0.0}, ignored);
     REQUIRE(std::abs(onto_moved.dx - 45.0) < 1e-9);
+}
+
+TEST_CASE("a guide dragged shows where it goes and lands there", "[ui][canvas]") {
+    const Scene scene;
+    ui::Canvas& canvas = *scene.canvas;
+    auto& controller = canvas.controller();
+    constexpr double FROM_MM = 250.0;
+    constexpr double TO_MM = 280.0;
+    constexpr double GRAB_Y_MM = 5.0;
+    REQUIRE(controller.apply(
+        controller.editor().add_guide(domain::Guide{domain::Orientation::Vertical, FROM_MM})));
+    canvas.set_tool(ui::ToolKind::Select);
+    const QPoint from = canvas.view().to_screen({FROM_MM, GRAB_Y_MM}).toPoint();
+    const QPoint to = canvas.view().to_screen({TO_MM, GRAB_Y_MM}).toPoint();
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(&canvas, to);
+
+    // While dragging, the guide shows at the mouse and no longer where it was.
+    const QImage dragging = scene.painted();
+    const QColor blue = ui::theme::qt(domain::brand::ELECTRIC_BLUE);
+    const auto guide_at = [&dragging, &blue](int x) {
+        return dragging.pixelColor(x, dragging.height() / 2) == blue;
+    };
+    REQUIRE(guide_at(to.x()));
+    REQUIRE_FALSE(guide_at(from.x()));
+
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, to);
+    const auto guides = controller.document().guides();
+    REQUIRE(guides.size() == 1);
+    REQUIRE(std::abs(guides.front().position - TO_MM) < canvas.view().to_document_length(1.0));
 }
