@@ -47,6 +47,6 @@ int main(int argc, char** argv) {
     if (arguments.size() > 1) {
         window.open_path(arguments.at(1));
     }
-    window.show();
+    window.show_placed();
     return QApplication::exec();
 }

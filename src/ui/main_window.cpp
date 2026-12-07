@@ -33,6 +33,7 @@
 #include "borba/draw/ui/theme.hpp"
 #include "borba/draw/ui/transform_panel.hpp"
 #include "borba/draw/ui/update_checker.hpp"
+#include "borba/draw/ui/window_placement.hpp"
 #include "borba/draw/ui/wordmark.hpp"
 
 #include "file_paths.hpp"
@@ -190,7 +191,8 @@ MainWindow::MainWindow(QWidget* parent)
     });
 
     const QSettings settings;
-    restoreGeometry(settings.value(QString::fromLatin1(GEOMETRY_KEY)).toByteArray());
+    placement_restored_ =
+        restoreGeometry(settings.value(QString::fromLatin1(GEOMETRY_KEY)).toByteArray());
     restoreState(settings.value(QString::fromLatin1(STATE_KEY)).toByteArray());
     refresh();
     canvas_->setFocus();
@@ -220,6 +222,15 @@ void MainWindow::open_path(const QString& path) {
     remember_recent(path);
     remember_directory(path);
     canvas_->fit_page();
+}
+
+void MainWindow::show_placed() {
+    // A window left maximized comes back maximized; one left elsewhere only if it shows whole.
+    if (placement_restored_ && (isMaximized() || fits_a_screen(geometry(), available_areas()))) {
+        show();
+        return;
+    }
+    showMaximized();
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {

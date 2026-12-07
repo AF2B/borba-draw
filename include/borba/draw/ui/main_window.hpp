@@ -73,6 +73,10 @@ public:
     /// @param path a .bdraw or .svg file
     void open_path(const QString& path);
 
+    /// Shows the window where it was left. On the first start, or when no connected screen
+    /// shows that place whole any more, it opens maximized instead, whatever the screen size.
+    void show_placed();
+
 protected:
     void closeEvent(QCloseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -247,6 +251,8 @@ private:
     bool update_requested_ = false;
     /// Closing for an update: the drawing is kept, no question is asked.
     bool updating_ = false;
+    /// Whether the window took back the place it was left in at its last close.
+    bool placement_restored_ = false;
     /// The save being written in the background, if any.
     std::optional<std::jthread> save_job_;
     /// The recovery copy being written, if any. Declared last so it is waited for first when
