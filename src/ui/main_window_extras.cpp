@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <algorithm>
 #include <array>
+#include <ranges>
 
 #include "borba/draw/domain/arrange.hpp"
 #include "borba/draw/domain/excerpt.hpp"

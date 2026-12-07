@@ -47,8 +47,9 @@ QAction* action_named(ui::MainWindow& window, const char* english) {
 }
 
 /// Accepts the trace dialog once it opens and has traced.
-void accept_trace_dialog_when_ready() {
-    auto* poll = new QTimer;
+/// @param owner what the polling timer belongs to, so it goes away with it
+void accept_trace_dialog_when_ready(QObject& owner) {
+    auto* poll = new QTimer{&owner};
     QObject::connect(poll, &QTimer::timeout, poll, [poll] {
         auto* dialog = dynamic_cast<ui::TraceDialog*>(QApplication::activeModalWidget());
         if (dialog == nullptr) {
@@ -101,7 +102,7 @@ void drag(ui::Canvas& canvas, const std::vector<domain::Point>& path) {
             Qt::NoModifier};
         QApplication::sendEvent(&canvas, &move);
     }
-    accept_trace_dialog_when_ready();
+    accept_trace_dialog_when_ready(canvas);
     QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, screen(path.back()));
 }
 
