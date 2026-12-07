@@ -1,5 +1,11 @@
 # Changelog
 
+## v6
+
+- The window opens whole on any screen: maximized on the first start, and maximized again when
+  the place it was left in no longer shows whole on a connected screen (a smaller or scaled
+  screen, a monitor unplugged). A window left maximized comes back maximized.
+
 ## v5
 
 - The Windows installer keeps its text clear of the BORBA banner: the dark block starts past the
