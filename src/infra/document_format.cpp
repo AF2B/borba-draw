@@ -379,7 +379,8 @@ QJsonObject write_shape(const domain::Shape& shape) {
     return object;
 }
 
-QJsonArray write_shapes(std::span<const domain::Shape> shapes) {
+/// @param shapes a list of shapes: a `domain::Shapes` or a span of them
+template <std::ranges::input_range Range> QJsonArray write_shapes(const Range& shapes) {
     QJsonArray array;
     for (const domain::Shape& shape : shapes) {
         array.append(write_shape(shape));
@@ -895,15 +896,13 @@ std::expected<std::vector<domain::Shape>, FileError> decode_shapes(const QByteAr
     }
     // Symbol ids only mean something in the drawing they came from; a pasted instance may land
     // in another one, where the same id is another symbol.
-    const auto unlink = [](auto& self, std::vector<domain::Shape>& list) -> void {
-        for (domain::Shape& shape : list) {
-            if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-                group->symbol.reset();
-                self(self, group->children);
-            }
+    const auto unlink = [](this const auto& self, domain::Shape& shape) -> void {
+        if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+            group->symbol.reset();
+            group->children.edit_each(self);
         }
     };
-    unlink(unlink, shapes);
+    std::ranges::for_each(shapes, unlink);
     return shapes;
 }
 

@@ -31,7 +31,7 @@ std::vector<Shape> shapes_of(const domain::Sheet& sheet) {
     return shapes;
 }
 
-std::optional<domain::Rect> bounds_of(std::span<const Shape> shapes) {
+std::optional<domain::Rect> bounds_of(const domain::Shapes& shapes) {
     std::vector<domain::Rect> boxes;
     for (const Shape& shape : shapes) {
         if (const auto box = domain::bounds(shape)) {

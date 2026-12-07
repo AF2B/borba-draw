@@ -1,8 +1,12 @@
 #pragma once
 
 #include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -332,10 +336,199 @@ enum class ClipMode : std::uint8_t {
     FirstChildClips, ///< PowerClip: the first child is the container, the others show inside it.
 };
 
+/// An ordered list of shapes with value semantics whose copies share every shape until it is
+/// changed (copy on write, shape by shape). A copy of a document, such as each undo step, costs a
+/// pointer per shape instead of the shapes, and a shape left alone by an edit stays the very same
+/// object in both versions, so `&list[index]` tells at once whether it changed.
+///
+/// Reading is free; `edit` gives write access to one shape and copies it first only when another
+/// list still shares it. There is no writable iteration: change shapes one at a time with `edit`
+/// or `set`, so an edit never copies shapes it leaves alone.
+class Shapes {
+public:
+    /// Reads the shapes in order.
+    class ConstIterator {
+    public:
+        using iterator_category = std::random_access_iterator_tag;
+        using iterator_concept = std::random_access_iterator_tag;
+        using value_type = Shape;
+        using difference_type = std::ptrdiff_t;
+        using pointer = const Shape*;
+        using reference = const Shape&;
+
+        ConstIterator() = default;
+
+        reference operator*() const {
+            return **at_;
+        }
+        pointer operator->() const {
+            return at_->get();
+        }
+        reference operator[](difference_type offset) const {
+            return *at_[offset];
+        }
+        ConstIterator& operator++() {
+            ++at_;
+            return *this;
+        }
+        ConstIterator operator++(int) {
+            ConstIterator before = *this;
+            ++at_;
+            return before;
+        }
+        ConstIterator& operator--() {
+            --at_;
+            return *this;
+        }
+        ConstIterator operator--(int) {
+            ConstIterator before = *this;
+            --at_;
+            return before;
+        }
+        ConstIterator& operator+=(difference_type offset) {
+            at_ += offset;
+            return *this;
+        }
+        ConstIterator& operator-=(difference_type offset) {
+            at_ -= offset;
+            return *this;
+        }
+        friend ConstIterator operator+(ConstIterator iterator, difference_type offset) {
+            return iterator += offset;
+        }
+        friend ConstIterator operator+(difference_type offset, ConstIterator iterator) {
+            return iterator += offset;
+        }
+        friend ConstIterator operator-(ConstIterator iterator, difference_type offset) {
+            return iterator -= offset;
+        }
+        friend difference_type operator-(const ConstIterator& left, const ConstIterator& right) {
+            return left.at_ - right.at_;
+        }
+        friend bool operator==(const ConstIterator&, const ConstIterator&) = default;
+        friend auto operator<=>(const ConstIterator&, const ConstIterator&) = default;
+
+    private:
+        friend class Shapes;
+        explicit ConstIterator(std::vector<std::shared_ptr<Shape>>::const_iterator at)
+            : at_(at) {}
+
+        std::vector<std::shared_ptr<Shape>>::const_iterator at_;
+    };
+    using const_iterator = ConstIterator;
+    using iterator = ConstIterator;
+    using value_type = Shape;
+    using size_type = std::size_t;
+
+    Shapes() = default;
+    /// @param shapes the shapes, in order
+    Shapes(std::initializer_list<Shape> shapes);
+    /// @param shapes the shapes, in order
+    // Implicit on purpose: a plain list of shapes is a `Shapes`, wherever one is expected.
+    Shapes(std::vector<Shape> shapes); // NOLINT(*-explicit-constructor)
+
+    [[nodiscard]] std::size_t size() const {
+        return handles_.size();
+    }
+    [[nodiscard]] bool empty() const {
+        return handles_.empty();
+    }
+    [[nodiscard]] const_iterator begin() const {
+        return const_iterator{handles_.cbegin()};
+    }
+    [[nodiscard]] const_iterator end() const {
+        return const_iterator{handles_.cend()};
+    }
+    [[nodiscard]] const_iterator cbegin() const {
+        return begin();
+    }
+    [[nodiscard]] const_iterator cend() const {
+        return end();
+    }
+    /// @param index the position read; it must be below `size()`
+    [[nodiscard]] const Shape& operator[](std::size_t index) const {
+        return *handles_[index];
+    }
+    [[nodiscard]] const Shape& front() const {
+        return *handles_.front();
+    }
+    [[nodiscard]] const Shape& back() const {
+        return *handles_.back();
+    }
+
+    /// Write access to one shape, copied first when another list still shares it.
+    /// @param index the position changed; it must be below `size()`
+    Shape& edit(std::size_t index);
+
+    /// Replaces one shape.
+    /// @param index the position replaced; it must be below `size()`
+    /// @param shape the new shape
+    void set(std::size_t index, Shape shape);
+
+    /// Changes every shape in turn, each copied first when shared: for edits that touch them
+    /// all anyway.
+    /// @param change what is done to each shape
+    void edit_each(const std::function<void(Shape&)>& change);
+
+    /// @param shape the shape added at the end
+    void push_back(Shape shape);
+    /// Adds a shape of another list at the end, shared rather than copied.
+    /// @param source the list holding it
+    /// @param index its position there; it must be below `source.size()`
+    void push_back_shared(const Shapes& source, std::size_t index);
+    /// @param position where the shape goes, from `begin()` to `end()`
+    /// @param shape the shape inserted
+    void insert(const_iterator position, Shape shape);
+    /// @param position the shape removed
+    void erase(const_iterator position);
+    /// @param first the first shape removed
+    /// @param last past the last shape removed
+    void erase(const_iterator first, const_iterator last);
+    /// Removes the shapes `remove` picks.
+    /// @param remove whether a shape goes
+    /// @return how many shapes went
+    std::size_t erase_if(const std::function<bool(const Shape&)>& remove);
+    void pop_back() {
+        handles_.pop_back();
+    }
+    void clear() {
+        handles_.clear();
+    }
+    /// @param capacity shapes room is made for
+    void reserve(std::size_t capacity) {
+        handles_.reserve(capacity);
+    }
+    /// @param count the new size; shapes past it are dropped
+    void truncate(std::size_t count);
+    /// The order reversed; the shapes themselves stay shared.
+    void reverse();
+    /// Moves one shape to another position, the ones between shifting over; none is copied.
+    /// @param from where the shape is; it must be below `size()`
+    /// @param to where it goes; it must be below `size()`
+    void move_to(std::size_t from, std::size_t to);
+    /// Swaps two shapes; neither is copied.
+    /// @param first one position; it must be below `size()`
+    /// @param second the other; it must be below `size()`
+    void swap_at(std::size_t first, std::size_t second);
+    /// Moves the shapes `ahead` picks before the others, keeping the order within each part;
+    /// no shape is copied.
+    /// @param ahead whether a shape goes first
+    void stable_partition(const std::function<bool(const Shape&)>& ahead);
+
+    /// The shapes, copied out.
+    [[nodiscard]] std::vector<Shape> to_vector() const;
+
+    /// Same shapes in the same order; shared shapes compare without being read.
+    friend bool operator==(const Shapes& left, const Shapes& right);
+
+private:
+    std::vector<std::shared_ptr<Shape>> handles_;
+};
+
 /// Shapes moved and styled as one. With `symbol`, the group is an instance of that symbol:
 /// its children are a copy of the symbol's shapes, refreshed whenever the symbol changes.
 struct GroupGeometry {
-    std::vector<Shape> children;
+    Shapes children;
     ClipMode clip = ClipMode::None;
     std::optional<SymbolId> symbol;
 

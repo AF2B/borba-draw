@@ -140,6 +140,112 @@ std::expected<PolygonSides, PolygonError> PolygonSides::of(int count) {
     return PolygonSides{count};
 }
 
+Shapes::Shapes(std::initializer_list<Shape> shapes) {
+    handles_.reserve(shapes.size());
+    for (const Shape& shape : shapes) {
+        handles_.push_back(std::make_shared<Shape>(shape));
+    }
+}
+
+Shapes::Shapes(std::vector<Shape> shapes) {
+    handles_.reserve(shapes.size());
+    for (Shape& shape : shapes) {
+        handles_.push_back(std::make_shared<Shape>(std::move(shape)));
+    }
+}
+
+Shape& Shapes::edit(std::size_t index) {
+    std::shared_ptr<Shape>& handle = handles_[index];
+    if (handle.use_count() != 1) {
+        handle = std::make_shared<Shape>(*handle);
+    }
+    // Sole owner now: no other list can see this shape, so it can change in place.
+    return *handle;
+}
+
+void Shapes::set(std::size_t index, Shape shape) {
+    handles_[index] = std::make_shared<Shape>(std::move(shape));
+}
+
+void Shapes::edit_each(const std::function<void(Shape&)>& change) {
+    for (std::size_t index = 0; index < handles_.size(); ++index) {
+        change(edit(index));
+    }
+}
+
+void Shapes::push_back(Shape shape) {
+    handles_.push_back(std::make_shared<Shape>(std::move(shape)));
+}
+
+void Shapes::push_back_shared(const Shapes& source, std::size_t index) {
+    handles_.push_back(source.handles_[index]);
+}
+
+void Shapes::move_to(std::size_t from, std::size_t to) {
+    const auto at = [this](std::size_t index) {
+        return handles_.begin() + static_cast<std::ptrdiff_t>(index);
+    };
+    if (from < to) {
+        std::rotate(at(from), at(from + 1), at(to + 1));
+    } else if (to < from) {
+        std::rotate(at(to), at(from), at(from + 1));
+    }
+}
+
+void Shapes::swap_at(std::size_t first, std::size_t second) {
+    std::swap(handles_[first], handles_[second]);
+}
+
+void Shapes::stable_partition(const std::function<bool(const Shape&)>& ahead) {
+    std::ranges::stable_partition(
+        handles_, [&ahead](const std::shared_ptr<Shape>& handle) { return ahead(*handle); });
+}
+
+void Shapes::insert(const_iterator position, Shape shape) {
+    handles_.insert(position.at_, std::make_shared<Shape>(std::move(shape)));
+}
+
+void Shapes::erase(const_iterator position) {
+    handles_.erase(position.at_);
+}
+
+void Shapes::erase(const_iterator first, const_iterator last) {
+    handles_.erase(first.at_, last.at_);
+}
+
+std::size_t Shapes::erase_if(const std::function<bool(const Shape&)>& remove) {
+    return std::erase_if(
+        handles_, [&remove](const std::shared_ptr<Shape>& handle) { return remove(*handle); });
+}
+
+void Shapes::truncate(std::size_t count) {
+    if (count < handles_.size()) {
+        handles_.resize(count);
+    }
+}
+
+void Shapes::reverse() {
+    std::ranges::reverse(handles_);
+}
+
+std::vector<Shape> Shapes::to_vector() const {
+    std::vector<Shape> shapes;
+    shapes.reserve(handles_.size());
+    for (const auto& handle : handles_) {
+        shapes.push_back(*handle);
+    }
+    return shapes;
+}
+
+bool operator==(const Shapes& left, const Shapes& right) {
+    return std::ranges::equal(
+        left.handles_,
+        right.handles_,
+        [](const std::shared_ptr<Shape>& first, const std::shared_ptr<Shape>& second) {
+            return first == second || *first == *second;
+        });
+}
+
 bool operator==(const GroupGeometry& left, const GroupGeometry& right) {
     return left.clip == right.clip && left.symbol == right.symbol &&
            left.children == right.children;

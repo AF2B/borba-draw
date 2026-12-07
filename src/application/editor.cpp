@@ -33,9 +33,7 @@ std::unexpected<EditError> fail(EditFailure failure) {
 
 void restyle(Shape& shape, const std::function<void(domain::Style&)>& edit) {
     if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-        for (Shape& child : group->children) {
-            restyle(child, edit);
-        }
+        group->children.edit_each([&edit](Shape& child) { restyle(child, edit); });
         return;
     }
     edit(shape.style);
@@ -48,9 +46,7 @@ bool valid_font(const domain::Font& font) {
 /// Texts from outside (paste, import) are measured again: fonts differ between machines.
 void measure_texts(Shape& shape, const domain::TextEngine& engine) {
     if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-        for (Shape& child : group->children) {
-            measure_texts(child, engine);
-        }
+        group->children.edit_each([&engine](Shape& child) { measure_texts(child, engine); });
         return;
     }
     if (auto* text = std::get_if<domain::TextGeometry>(&shape.geometry)) {
@@ -647,9 +643,7 @@ std::optional<domain::Path> Editor::outline_in_parent(const domain::Shape& shape
 
 domain::Shape Editor::as_curves(domain::Shape shape) const {
     if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-        for (Shape& child : group->children) {
-            child = as_curves(std::move(child));
-        }
+        group->children.edit_each([this](Shape& child) { child = as_curves(std::move(child)); });
         return shape;
     }
     if (const auto* text = std::get_if<domain::TextGeometry>(&shape.geometry)) {

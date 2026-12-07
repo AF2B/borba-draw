@@ -27,7 +27,7 @@ struct Layer {
     std::string name;
     Visibility visibility = Visibility::Visible;
     Lock lock = Lock::Unlocked;
-    std::vector<Shape> shapes;
+    Shapes shapes;
 
     friend bool operator==(const Layer&, const Layer&) = default;
 };
@@ -141,7 +141,7 @@ struct NamedStyle {
 struct Symbol {
     SymbolId id;
     std::string name;
-    std::vector<Shape> shapes;
+    Shapes shapes;
 
     friend bool operator==(const Symbol&, const Symbol&) = default;
 };
@@ -149,7 +149,7 @@ struct Symbol {
 /// Whether any of the shapes, or anything inside them, is an instance of the symbol.
 /// @param shapes the shapes searched, groups included
 /// @param symbol the symbol looked for
-bool contains_instance(std::span<const Shape> shapes, SymbolId symbol);
+bool contains_instance(const Shapes& shapes, SymbolId symbol);
 
 /// The drawing: pages of layered shapes, guides and named styles. Every edit keeps four
 /// invariants: at least one page, at least one layer per page, an active page and layer that
@@ -402,7 +402,7 @@ private:
         return sheets_[active_sheet_].layers;
     }
 
-    void refresh_instances(std::vector<Shape>& shapes, const Symbol& symbol);
+    void refresh_instances(Shapes& shapes, const Symbol& symbol);
 
     [[nodiscard]] LayerId& current_active_layer() {
         return sheets_[active_sheet_].active_layer;

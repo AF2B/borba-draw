@@ -106,7 +106,7 @@ TEST_CASE("every menu command survives every kind of selection", "[ui][monkey]")
         [&] {
             const auto shapes = editor.document().layers().front().shapes;
             if (shapes.size() >= 2) {
-                editor.select({shapes.front().id, shapes.at(1).id});
+                editor.select({shapes.front().id, shapes[1].id});
             }
         },
         [&] {

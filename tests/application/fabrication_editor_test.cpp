@@ -70,7 +70,7 @@ TEST_CASE("a blend groups the steps between two shapes", "[fabrication]") {
     REQUIRE(fixture.editor.blend_selection(4));
     const auto shapes = fixture.editor.document().layers().front().shapes;
     REQUIRE(shapes.size() == 3);
-    const auto& group = std::get<domain::GroupGeometry>(shapes.at(1).geometry);
+    const auto& group = std::get<domain::GroupGeometry>(shapes[1].geometry);
     REQUIRE(group.children.size() == 4);
     fixture.editor.select({back});
     REQUIRE_FALSE(fixture.editor.blend_selection(4));

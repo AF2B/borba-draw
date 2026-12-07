@@ -140,7 +140,7 @@ TEST_CASE("foreign and broken files are refused with a reason", "[format]") {
 TEST_CASE("shapes survive a round trip through the clipboard format", "[format]") {
     const domain::Document document = sample();
     const auto layers = document.layers();
-    const auto& shapes = layers.front().shapes;
+    const std::vector<domain::Shape> shapes = layers.front().shapes.to_vector();
     const auto decoded = infra::decode_shapes(infra::encode_shapes(shapes));
     REQUIRE(decoded.has_value());
     REQUIRE(*decoded == shapes);

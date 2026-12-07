@@ -4,6 +4,9 @@
 
 - Bending a traced ornament stays smooth: only the pieces within reach of the grab are reworked
   and repainted on each move (8 400 pieces: 90 ms to 0.5 ms per move).
+- Undo history keeps only what each step changed: shapes an edit leaves alone are shared with
+  the steps before it (8 400 pieces: 8.5 MB to 0.07 MB per step, and every edit stops copying
+  the whole drawing).
 ## v3.4.0
 
 - Bend tool (`G`): drag a line and it follows like hot iron; from an end it bends the end, from
