@@ -177,3 +177,42 @@ TEST_CASE("pasted instances of a symbol come back as plain groups", "[format]") 
     REQUIRE_FALSE(group.symbol);
     REQUIRE(group.children.size() == 1);
 }
+
+TEST_CASE("outlines are saved as compact text that reads back exactly", "[format]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(100, 100), "Cut");
+    constexpr double AWKWARD = 0.1 + 0.2;
+    constexpr double TINY = 1e-300;
+    constexpr double NEGATIVE = -123456.789012345;
+    domain::Shape shape;
+    shape.geometry = domain::PathGeometry{domain::Path{{domain::SubPath{
+        {AWKWARD, TINY},
+        {domain::LineSegment{{NEGATIVE, 1.0 / 3.0}},
+         domain::CubicSegment{{1, 2}, {3.5, -4.25}, {AWKWARD, NEGATIVE}}},
+        domain::Closure::Closed}}}};
+    REQUIRE(document.insert(document.with_fresh_ids(std::move(shape))));
+    const QByteArray bytes = infra::encode(document);
+    REQUIRE(bytes.contains("\"L "));
+    REQUIRE_FALSE(bytes.contains('\n')); // Compact: large drawings stay small.
+    const auto decoded = infra::decode(bytes);
+    REQUIRE(decoded);
+    REQUIRE(decoded->layers().front().shapes == document.layers().front().shapes);
+}
+
+TEST_CASE("broken outline text is refused", "[format]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(100, 100), "Cut");
+    domain::Shape shape;
+    shape.geometry = domain::PathGeometry{domain::Path{
+        {domain::SubPath{{0, 0}, {domain::LineSegment{{7, 9}}}, domain::Closure::Open}}}};
+    REQUIRE(document.insert(document.with_fresh_ids(std::move(shape))));
+    const QByteArray bytes = infra::encode(document);
+    const QByteArray written = "\"L 7 9\"";
+    REQUIRE(bytes.contains(written));
+    const auto with_segments = [&](const char* segments) {
+        return QByteArray{bytes}.replace(written, QByteArray{"\""} + segments + "\"");
+    };
+    REQUIRE(infra::decode(with_segments("L 1 2 C 1 2 3 4 5 6")));
+    REQUIRE(infra::decode(with_segments("")));
+    REQUIRE_FALSE(infra::decode(with_segments("L 1")));
+    REQUIRE_FALSE(infra::decode(with_segments("Q 1 2")));
+    REQUIRE_FALSE(infra::decode(with_segments("L 1 nan")));
+}

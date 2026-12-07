@@ -2,13 +2,18 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QPainter>
 #include <QPushButton>
+#include <QStandardPaths>
 #include <QTest>
+#include <QTimer>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/images.hpp"
 #include "borba/draw/ui/canvas.hpp"
 #include "borba/draw/ui/main_window.hpp"
@@ -340,4 +345,38 @@ TEST_CASE("a scene patched after an edit matches one painted afresh", "[ui][canv
     REQUIRE(testing::alike(undone, painted_afresh()));
     REQUIRE_FALSE(testing::alike(undone, bent));
     REQUIRE_FALSE(testing::alike(dragging, undone));
+}
+
+TEST_CASE("the recovery copy is written in the background", "[ui][recovery]") {
+    // A folder of its own: windows of the suites running alongside offer to recover whatever
+    // copy they find in theirs, and a dialog would hold them up.
+    const QString suite_name = QApplication::applicationName();
+    QApplication::setApplicationName(
+        suite_name + QStringLiteral("-recovery-") +
+        QString::number(QApplication::applicationPid()));
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+                           QStringLiteral("/recovery");
+    const QString copy = QStringLiteral("%1/%2.recovery.bdraw")
+                             .arg(folder, QString::number(QApplication::applicationPid()));
+    {
+        ui::MainWindow window;
+        ui::Canvas& canvas = canvas_of(window);
+        REQUIRE(canvas.controller().editor().add(testing::rectangle({10, 10}, {40, 30})));
+        canvas.controller().touch();
+        auto* timer = window.findChild<QTimer*>(QString::fromLatin1(ui::AUTOSAVE_TIMER_NAME));
+        REQUIRE(timer != nullptr);
+        constexpr int SOON_MS = 1;
+        constexpr int WAIT_MS = 10'000;
+        timer->start(SOON_MS);
+        REQUIRE(QTest::qWaitFor([&copy] { return QFile::exists(copy); }, WAIT_MS));
+        timer->stop();
+        // The interface hears back once the copy is on the disk.
+        QTest::qWait(SOON_MS);
+        const auto saved = infra::load_document(copy);
+        REQUIRE(saved);
+        REQUIRE(saved->layers().front().shapes.size() == 1);
+    }
+    // Left behind on purpose by a window that did not close: the next window would offer it.
+    QDir{QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)}.removeRecursively();
+    QApplication::setApplicationName(suite_name);
 }

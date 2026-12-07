@@ -31,8 +31,9 @@ enum class FileError : std::uint8_t {
     ConversionFailed, ///< Inkscape could not convert the file.
 };
 
-/// Version written into every file; files with a newer version are refused.
-inline constexpr int FORMAT_VERSION = 2;
+/// Version written into every file; files with a newer version are refused. Version 3 writes
+/// the segments of each outline as one compact text; versions 1 and 2 still open.
+inline constexpr int FORMAT_VERSION = 3;
 
 /// Extension of BorbaDraw documents, without the dot.
 inline constexpr auto FILE_EXTENSION = "bdraw";

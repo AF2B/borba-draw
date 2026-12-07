@@ -6,8 +6,16 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <array>
+#include <charconv>
+#include <cmath>
+#include <iterator>
+#include <memory>
 #include <optional>
+#include <span>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "borba/draw/domain/overloaded.hpp"
 
@@ -90,6 +98,10 @@ constexpr qsizetype MATRIX_ARITY = 6;
 /// Points after the code of a segment: the end of a line; two controls and the end of a cubic.
 constexpr std::size_t LINE_POINTS = 1;
 constexpr std::size_t CUBIC_POINTS = 3;
+/// Characters a segment usually takes as text, to size the text up front.
+constexpr std::size_t SEGMENT_TEXT_GUESS = 48;
+/// Room for the shortest text of any double ("-2.2250738585072014e-308" and a margin).
+constexpr std::size_t NUMBER_TEXT_CAPACITY = 32;
 
 /// A closed set of values and their codes in the file, defined once per enum.
 template <class Enum, std::size_t Count>
@@ -263,36 +275,51 @@ QJsonObject write_style(const domain::Style& style) {
     return object;
 }
 
-QJsonArray write_segment(const domain::Segment& segment) {
-    return std::visit(
-        domain::Overloaded{
-            [](const domain::LineSegment& line) {
-                return QJsonArray{QString{LINE_CODE}, line.to.x, line.to.y};
-            },
-            [](const domain::CubicSegment& cubic) {
-                return QJsonArray{
-                    QString{CUBIC_CODE},
-                    cubic.control1.x,
-                    cubic.control1.y,
-                    cubic.control2.x,
-                    cubic.control2.y,
-                    cubic.to.x,
-                    cubic.to.y};
-            }},
-        segment);
+/// The segments of a subpath as one text of codes and numbers, "L x y C x y x y x y …": one
+/// JSON value per outline instead of an array per segment, which made large traced drawings
+/// slow to save and open and their files huge. Numbers take the shortest form that reads back
+/// exactly the same.
+QString write_segments(std::span<const domain::Segment> segments) {
+    std::string text;
+    text.reserve(segments.size() * SEGMENT_TEXT_GUESS);
+    std::array<char, NUMBER_TEXT_CAPACITY> digits{};
+    const auto number = [&](double value) {
+        // The capacity holds the longest shortest form of a double, so this cannot fail.
+        const auto written =
+            std::to_chars(std::to_address(digits.begin()), std::to_address(digits.end()), value);
+        text.push_back(' ');
+        text.append(std::to_address(digits.begin()), written.ptr);
+    };
+    for (const domain::Segment& segment : segments) {
+        if (!text.empty()) {
+            text.push_back(' ');
+        }
+        std::visit(
+            domain::Overloaded{
+                [&](const domain::LineSegment& line) {
+                    text.append(LINE_CODE.data(), LINE_CODE.size());
+                    number(line.to.x);
+                    number(line.to.y);
+                },
+                [&](const domain::CubicSegment& cubic) {
+                    text.append(CUBIC_CODE.data(), CUBIC_CODE.size());
+                    for (const domain::Point point : {cubic.control1, cubic.control2, cubic.to}) {
+                        number(point.x);
+                        number(point.y);
+                    }
+                }},
+            segment);
+    }
+    return QString::fromLatin1(text.data(), static_cast<qsizetype>(text.size()));
 }
 
 QJsonArray write_path(const domain::Path& path) {
     QJsonArray subpaths;
     for (const domain::SubPath& subpath : path.subpaths) {
-        QJsonArray segments;
-        for (const domain::Segment& segment : subpath.segments) {
-            segments.append(write_segment(segment));
-        }
         subpaths.append(
             QJsonObject{
                 {key::START, write_point(subpath.start)},
-                {key::SEGMENTS, segments},
+                {key::SEGMENTS, write_segments(subpath.segments)},
                 {key::CLOSED, to_code(CLOSURE_CODES, subpath.closure)}});
     }
     return subpaths;
@@ -584,14 +611,77 @@ domain::Segment read_segment(Reader& reader, const QJsonValue& value) {
     return domain::LineSegment{};
 }
 
+/// Reads the text `write_segments` writes; nothing when it is not well formed.
+std::optional<std::vector<domain::Segment>> read_segment_text(const QString& written) {
+    const QByteArray bytes = written.toLatin1();
+    const std::string_view text{bytes.constData(), static_cast<std::size_t>(bytes.size())};
+    std::size_t position = 0;
+    const auto skip_space = [&] {
+        while (position < text.size() && text[position] == ' ') {
+            ++position;
+        }
+    };
+    const auto number = [&] -> std::optional<double> {
+        skip_space();
+        const std::string_view rest = text.substr(position);
+        const char* begin = std::to_address(rest.begin());
+        double value = 0.0;
+        const auto [stop, error] = std::from_chars(begin, std::to_address(rest.end()), value);
+        if (error != std::errc{} || !std::isfinite(value)) {
+            return std::nullopt;
+        }
+        position += static_cast<std::size_t>(std::distance(begin, stop));
+        return value;
+    };
+    const auto point = [&] -> std::optional<domain::Point> {
+        const auto x = number();
+        const auto y = x ? number() : std::nullopt;
+        return y ? std::optional{domain::Point{*x, *y}} : std::nullopt;
+    };
+    std::vector<domain::Segment> segments;
+    segments.reserve(text.size() / SEGMENT_TEXT_GUESS);
+    for (skip_space(); position < text.size(); skip_space()) {
+        const std::string_view code = text.substr(position, 1);
+        ++position;
+        if (code == std::string_view{LINE_CODE.data(), LINE_CODE.size()}) {
+            const auto to = point();
+            if (!to) {
+                return std::nullopt;
+            }
+            segments.emplace_back(domain::LineSegment{*to});
+        } else if (code == std::string_view{CUBIC_CODE.data(), CUBIC_CODE.size()}) {
+            const auto control1 = point();
+            const auto control2 = control1 ? point() : std::nullopt;
+            const auto to = control2 ? point() : std::nullopt;
+            if (!to) {
+                return std::nullopt;
+            }
+            segments.emplace_back(domain::CubicSegment{*control1, *control2, *to});
+        } else {
+            return std::nullopt;
+        }
+    }
+    return segments;
+}
+
 domain::Path read_path(Reader& reader, const QJsonValue& value) {
     domain::Path path;
     for (const auto& subpath_value : reader.array(value)) {
         const QJsonObject object = reader.object(subpath_value);
         domain::SubPath subpath{
             reader.point(object[key::START]), {}, reader.code(CLOSURE_CODES, object[key::CLOSED])};
-        for (const auto& segment : reader.array(object[key::SEGMENTS])) {
-            subpath.segments.push_back(read_segment(reader, segment));
+        const QJsonValue segments = object[key::SEGMENTS];
+        if (segments.isString()) {
+            auto read = read_segment_text(segments.toString());
+            if (!read) {
+                reader.fail(FileError::Malformed);
+            }
+            subpath.segments = std::move(read).value_or(std::vector<domain::Segment>{});
+        } else {
+            // Version 2 and older: an array per segment.
+            for (const auto& segment : reader.array(segments)) {
+                subpath.segments.push_back(read_segment(reader, segment));
+            }
         }
         path.subpaths.push_back(std::move(subpath));
     }
@@ -814,7 +904,7 @@ QByteArray encode(const domain::Document& document) {
         {key::GUIDES, guides},
         {key::STYLES, styles},
         {key::SYMBOLS, symbols}};
-    return QJsonDocument{root}.toJson(QJsonDocument::Indented);
+    return QJsonDocument{root}.toJson(QJsonDocument::Compact);
 }
 
 std::expected<domain::Document, FileError> decode(const QByteArray& bytes) {
