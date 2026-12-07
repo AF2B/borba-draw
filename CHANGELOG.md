@@ -1,5 +1,12 @@
 # Changelog
 
+## v7
+
+- The Windows installer puts the Qt libraries and the Visual C++ runtime beside BorbaDraw: up to
+  v6 it installed the program alone, and Windows refused to start it for lack of `Qt6Gui.dll`.
+  Whoever installed v4, v5 or v6 on Windows installs v7 by hand from the release page, since the
+  installed program could not open to offer the update.
+
 ## v6
 
 - The window opens whole on any screen: maximized on the first start, and maximized again when
