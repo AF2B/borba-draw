@@ -21,6 +21,15 @@ endif()
 # The banner and side panel of the Windows installer, in the BORBA look: `make installer-windows`.
 add_executable(borbadraw_installer_art installer_art/main.cpp)
 target_link_libraries(borbadraw_installer_art PRIVATE borba_draw_domain Qt6::Gui borba_warnings)
+# `cmake --build --target installer_art` draws them into <build>/installer_art.
+add_custom_target(installer_art
+    COMMAND "${CMAKE_COMMAND}" -E env QT_QPA_PLATFORM=offscreen
+        "$<TARGET_FILE:borbadraw_installer_art>"
+        "${CMAKE_SOURCE_DIR}/resources/fonts"
+        "${CMAKE_BINARY_DIR}/installer_art"
+        "${PROJECT_VERSION}"
+    DEPENDS borbadraw_installer_art
+    VERBATIM)
 
 if(BUILD_TESTING)
     add_test(NAME tools.installer_art
