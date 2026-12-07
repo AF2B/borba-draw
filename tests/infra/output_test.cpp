@@ -172,7 +172,7 @@ TEST_CASE("a piece inside a group can be left out of painting", "[render]") {
         QImage image{SIDE, SIDE, QImage::Format_ARGB32_Premultiplied};
         image.fill(Qt::white);
         QPainter painter{&image};
-        const auto include = [hidden](const domain::Shape& shape) {
+        const auto include = [hidden](const domain::Shape& shape, const QTransform& /*device*/) {
             return shape.id != hidden;
         };
         wireframe ? infra::paint_wireframe(painter, document, include)

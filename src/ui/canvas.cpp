@@ -4,10 +4,13 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QRegion>
 #include <QWheelEvent>
 #include <cmath>
 
+#include "borba/draw/application/scene_changes.hpp"
 #include "borba/draw/domain/snap.hpp"
+#include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/infra/renderer.hpp"
 #include "borba/draw/ui/dialogs.hpp"
 #include "borba/draw/ui/theme.hpp"
@@ -27,6 +30,10 @@ constexpr double SNAP_PX = 8.0;
 constexpr double SCENE_REACH_FACTOR = 4.0;
 /// Pixels added around every shape's bounds when deciding whether it is in sight.
 constexpr double SCENE_PIXEL_MARGIN = 2.0;
+/// More changed areas than this after an edit, and the scene is painted afresh.
+constexpr std::size_t MAX_PATCHED_AREAS = 512;
+/// A patch covering more than this share of the view is painted afresh instead.
+constexpr double MAX_PATCHED_SHARE = 0.5;
 /// Coordinates closer than this many pixels count as lined up for the dynamic guides.
 constexpr double ALIGNED_PX = 0.5;
 /// A guide this close to the mouse, in pixels, can be grabbed.
@@ -612,8 +619,11 @@ void Canvas::paint_scene(QPainter& painter) {
         settings_.wireframe,
         std::move(excluded)};
     if (!scene_key_ || *scene_key_ != key) {
-        render_scene(key.excluded);
+        if (!patch_scene(key)) {
+            render_scene(key.excluded);
+        }
         scene_key_ = std::move(key);
+        scene_document_ = controller_.document();
     }
     painter.drawImage(QPointF{}, scene_);
     if (shapes_preview_.empty()) {
@@ -637,24 +647,66 @@ void Canvas::render_scene(const std::vector<std::uint64_t>& excluded) {
     scene_ = QImage{(QSizeF{size()} * ratio).toSize(), QImage::Format_ARGB32_Premultiplied};
     scene_.setDevicePixelRatio(ratio);
     scene_.fill(Qt::transparent);
-    const domain::Point corner = view_.to_document(QPointF{0.0, 0.0});
-    const domain::Point opposite =
-        view_.to_document(QPointF{static_cast<double>(width()), static_cast<double>(height())});
-    const domain::Rect visible = domain::Rect::spanning(corner, opposite);
+    QPainter scene{&scene_};
+    paint_scene_shapes(scene, excluded, QRegion{rect()});
+}
+
+bool Canvas::patch_scene(const SceneKey& key) {
+    if (!scene_key_ || !scene_document_ || scene_key_->view != key.view ||
+        scene_key_->size != key.size || scene_key_->ratio != key.ratio ||
+        scene_key_->wireframe != key.wireframe) {
+        return false;
+    }
+    const auto areas = application::repainted_areas(
+        *scene_document_, scene_key_->excluded, controller_.document(), key.excluded);
+    if (!areas || areas->size() > MAX_PATCHED_AREAS) {
+        return false;
+    }
     const double pixel = view_.to_document_length(1.0);
+    QRegion damaged;
+    for (const application::PaintedArea& area : *areas) {
+        const domain::Rect grown =
+            area.bounds.inflated((SCENE_REACH_FACTOR * area.reach) + (SCENE_PIXEL_MARGIN * pixel));
+        damaged += view_.qt().mapRect(infra::to_qt(grown)).toAlignedRect();
+    }
+    damaged &= rect();
+    const QRect box = damaged.boundingRect();
+    // Past this share of the view, one full repaint costs about the same and is simpler.
+    if (static_cast<double>(box.width()) * box.height() > MAX_PATCHED_SHARE * width() * height()) {
+        return false;
+    }
+    if (damaged.isEmpty()) {
+        return true;
+    }
+    QPainter scene{&scene_};
+    scene.setClipRegion(damaged);
+    scene.setCompositionMode(QPainter::CompositionMode_Source);
+    scene.fillRect(box, Qt::transparent);
+    scene.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    paint_scene_shapes(scene, key.excluded, damaged);
+    return true;
+}
+
+void Canvas::paint_scene_shapes(
+    QPainter& scene, const std::vector<std::uint64_t>& excluded, const QRegion& areas) const {
     const application::ShapeIndex& index = controller_.editor().index();
-    // Out of sight or being dragged: not painted. Markers and outlines stick out of the
-    // bounds, hence the generous margin.
-    const auto include = [&](const domain::Shape& shape) {
+    // Dragged (shown by the preview) or landing outside `areas`: not painted. Markers and
+    // outlines stick out of the bounds, hence the generous margin.
+    const auto include = [&](const domain::Shape& shape, const QTransform& to_device) {
         if (std::ranges::binary_search(excluded, shape.id.value)) {
             return false;
         }
-        const application::ShapeIndex::Entry* entry = index.find(shape.id);
-        return entry == nullptr ||
-               visible.intersects(entry->bounds.inflated(
-                   (SCENE_REACH_FACTOR * entry->reach) + (SCENE_PIXEL_MARGIN * pixel)));
+        const application::ShapeIndex::Measure* measure = index.measure_of(shape);
+        if (measure == nullptr) {
+            return true;
+        }
+        const double margin =
+            (SCENE_REACH_FACTOR * measure->reach * std::sqrt(std::abs(to_device.determinant()))) +
+            SCENE_PIXEL_MARGIN;
+        const QRectF box = to_device.mapRect(infra::to_qt(measure->bounds))
+                               .adjusted(-margin, -margin, margin, margin);
+        return areas.intersects(box.toAlignedRect());
     };
-    QPainter scene{&scene_};
     scene.setRenderHint(QPainter::Antialiasing);
     scene.setTransform(view_.qt());
     if (settings_.wireframe) {

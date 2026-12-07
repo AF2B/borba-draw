@@ -94,8 +94,12 @@ bool Editor::modified() const {
 }
 
 const ShapeIndex& Editor::index() const {
-    if (!index_ || index_generation_ != history_.generation()) {
+    if (!index_) {
         index_.emplace(document());
+        index_generation_ = history_.generation();
+    } else if (index_generation_ != history_.generation()) {
+        ShapeIndex next{document(), *index_};
+        index_ = std::move(next);
         index_generation_ = history_.generation();
     }
     return *index_;

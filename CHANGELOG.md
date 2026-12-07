@@ -7,6 +7,8 @@
 - Undo history keeps only what each step changed: shapes an edit leaves alone are shared with
   the steps before it (8 400 pieces: 8.5 MB to 0.07 MB per step, and every edit stops copying
   the whole drawing).
+- After an edit the canvas repaints only where the drawing changed, and the shape index measures
+  only the changed shapes again (releasing a bend on 8 400 pieces: 95 ms to 3 ms).
 ## v3.4.0
 
 - Bend tool (`G`): drag a line and it follows like hot iron; from an end it bends the end, from

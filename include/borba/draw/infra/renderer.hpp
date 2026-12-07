@@ -19,8 +19,9 @@ void paint_shape(QPainter& painter, const domain::Shape& shape);
 
 /// Decides whether a shape is painted, before any work is spent on it: shapes out of sight, or
 /// shown by a preview instead, are skipped. It is asked of every shape, the children of groups
-/// included, so one piece of a group can be left out.
-using ShapeFilter = std::function<bool(const domain::Shape&)>;
+/// included, so one piece of a group can be left out; it gets the shape and the map from the
+/// shape's parent coordinates to the painted device, to tell where on screen the shape lands.
+using ShapeFilter = std::function<bool(const domain::Shape&, const QTransform&)>;
 
 /// Paints the visible layers of the active page, back to front, keeping only the shapes
 /// `include` accepts.

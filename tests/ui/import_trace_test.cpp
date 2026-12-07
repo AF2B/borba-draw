@@ -14,6 +14,8 @@
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/trace_dialog.hpp"
 
+#include "support/shapes.hpp"
+
 using namespace borba::draw;
 
 namespace {
@@ -279,4 +281,62 @@ TEST_CASE("the bend tool pulls the middle of a bar into an arc", "[ui][bend]") {
     REQUIRE(std::abs(box->min.x - 20) < 1.0);
     REQUIRE(std::abs(box->max.x - 120) < 1.0);
     REQUIRE(box->min.y < 85);
+}
+
+TEST_CASE("a scene patched after an edit matches one painted afresh", "[ui][canvas]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    auto& editor = canvas.controller().editor();
+    // A group of bars, as a trace lands, plus a loose shape beside it.
+    constexpr int BARS = 12;
+    constexpr double BAR_GAP_MM = 6.0;
+    std::vector<domain::ShapeId> bars;
+    for (int row = 0; row < BARS; ++row) {
+        const double y = 40.0 + (BAR_GAP_MM * row);
+        domain::Shape bar;
+        bar.geometry = domain::PathGeometry{domain::Path{
+            {domain::SubPath{{20, y}, {domain::LineSegment{{120, y}}}, domain::Closure::Open}}}};
+        const auto id = editor.add(bar);
+        REQUIRE(id);
+        bars.push_back(*id);
+    }
+    editor.select(bars);
+    REQUIRE(editor.group_selection());
+    REQUIRE(editor.add(testing::rectangle({140, 40}, {170, 70})));
+    canvas.controller().touch();
+    const auto painted = [&canvas] {
+        return canvas.grab().toImage();
+    };
+    const auto painted_afresh = [&] {
+        // Switching the wireframe view on and back off paints the whole scene again.
+        ui::CanvasSettings settings = canvas.settings();
+        settings.wireframe = !settings.wireframe;
+        canvas.set_settings(settings);
+        (void)painted();
+        settings.wireframe = !settings.wireframe;
+        canvas.set_settings(settings);
+        return painted();
+    };
+    (void)painted();
+
+    canvas.set_tool(ui::ToolKind::Bend);
+    const QPoint grab = canvas.view().to_screen({70, 52}).toPoint();
+    const QPoint pulled = canvas.view().to_screen({74, 47}).toPoint();
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, grab);
+    QTest::mouseMove(&canvas, pulled);
+    const QImage dragging = painted();
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, pulled);
+    REQUIRE(editor.next_undo() == application::EditAction::Bend);
+    const QImage bent = painted();
+    REQUIRE(bent == painted_afresh());
+
+    REQUIRE(editor.undo());
+    canvas.controller().touch();
+    const QImage undone = painted();
+    REQUIRE(undone == painted_afresh());
+    REQUIRE(undone != bent);
+    REQUIRE(dragging != undone);
 }

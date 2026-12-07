@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
+#include <QRegion>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -16,6 +17,7 @@
 #include <string>
 
 #include "borba/draw/application/editor.hpp"
+#include "borba/draw/application/scene_changes.hpp"
 #include "borba/draw/application/shape_index.hpp"
 #include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/infra/document_format.hpp"
@@ -175,13 +177,16 @@ int main(int argc, char** argv) {
         QPainter painter{&screen};
         painter.setRenderHint(QPainter::Antialiasing);
         painter.scale(ZOOMED_SCALE, ZOOMED_SCALE);
-        const domain::Rect visible{
-            {0, 0}, {SCREEN_WIDTH / ZOOMED_SCALE, SCREEN_HEIGHT / ZOOMED_SCALE}};
+        const QRectF visible{QPointF{}, QSizeF{SCREEN_WIDTH, SCREEN_HEIGHT}};
         const auto& index = indexed.index();
-        infra::paint_layers(painter, indexed.document(), [&](const domain::Shape& shape) {
-            const auto* entry = index.find(shape.id);
-            return entry == nullptr || visible.intersects(entry->bounds);
-        });
+        infra::paint_layers(
+            painter,
+            indexed.document(),
+            [&](const domain::Shape& shape, const QTransform& to_device) {
+                const auto* measure = index.measure_of(shape);
+                return measure == nullptr ||
+                       to_device.mapRect(infra::to_qt(measure->bounds)).intersects(visible);
+            });
     });
     indexed.select_all();
     report("drag preview of everything (selected shapes)", 3, [&] {
@@ -224,6 +229,44 @@ int main(int argc, char** argv) {
         (void)traced.apply_local_reshape(bending, bend, application::EditAction::Bend);
         (void)traced.undo();
     });
+
+    // After the bend lands: what the canvas does to bring its picture of the drawing up to date.
+    const domain::Document unbent = traced.document();
+    (void)traced.index();
+    (void)traced.apply_local_reshape(bending, bend, application::EditAction::Bend);
+    const application::ShapeIndex unbent_index{unbent};
+    report("shape index after the bend (reuses the rest)", 3, [&] {
+        const application::ShapeIndex index{traced.document(), unbent_index};
+        (void)index;
+    });
+    std::optional<std::vector<application::PaintedArea>> areas;
+    report("areas the bend changed", 3, [&] {
+        areas = application::repainted_areas(unbent, {}, traced.document(), {});
+    });
+    report("repaint only those areas, whole page in view", 3, [&] {
+        QRegion damaged;
+        const QTransform to_screen = QTransform::fromScale(fit, fit);
+        for (const application::PaintedArea& area :
+             areas.value_or(std::vector<application::PaintedArea>{})) {
+            damaged += to_screen.mapRect(infra::to_qt(area.bounds.inflated(area.reach + 1.0)))
+                           .toAlignedRect();
+        }
+        QPainter painter{&screen};
+        painter.setClipRegion(damaged);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setTransform(to_screen);
+        const auto& index = traced.index();
+        infra::paint_layers(
+            painter,
+            traced.document(),
+            [&](const domain::Shape& shape, const QTransform& to_device) {
+                const auto* measure = index.measure_of(shape);
+                return measure == nullptr ||
+                       damaged.intersects(
+                           to_device.mapRect(infra::to_qt(measure->bounds)).toAlignedRect());
+            });
+    });
+    (void)traced.undo();
     if (const auto before = resident_mb()) {
         for (int round = 0; round < HISTORY_ROUNDS; ++round) {
             (void)traced.apply_local_reshape(
