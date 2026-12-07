@@ -11,9 +11,10 @@
 #include <QSettings>
 #include <QTest>
 #include <QWheelEvent>
+#include <cmath>
 #include <cstdio>
 #include <functional>
-#include <random>
+#include <numbers>
 #include <string>
 
 #include "borba/draw/infra/images.hpp"
@@ -39,6 +40,8 @@ constexpr int PHOTO_HEIGHT = 3000;
 constexpr double HALF_PIXEL = 0.5;
 constexpr int LEAF_NODES = 20000;
 constexpr double LEAF_RADIUS_MM = 250.0;
+constexpr double LEAF_LOBES = 14.0;
+constexpr double LEAF_LOBE_DEPTH = 0.15;
 
 void report(const char* what, int repeats, const std::function<void()>& work) {
     QElapsedTimer timer;
@@ -48,6 +51,26 @@ void report(const char* what, int repeats, const std::function<void()>& work) {
     }
     std::printf(
         "%-44s %9.2f ms\n", what, static_cast<double>(timer.nsecsElapsed()) / 1e6 / repeats);
+}
+
+/// A smooth, lobed outline of `nodes` curves, as tracing an acanthus leaf gives: no curve
+/// crosses another.
+domain::Path smooth_leaf(domain::Point centre, double radius, int nodes) {
+    const auto at = [&](double turn) {
+        const double angle = 2.0 * std::numbers::pi * turn;
+        const double reach = radius * (1.0 + (LEAF_LOBE_DEPTH * std::sin(LEAF_LOBES * angle)));
+        return domain::Point{
+            centre.x + (reach * std::cos(angle)), centre.y + (reach * std::sin(angle))};
+    };
+    domain::SubPath outline{at(0.0), {}, domain::Closure::Closed};
+    const double step = 1.0 / nodes;
+    for (int node = 1; node <= nodes; ++node) {
+        const double from = static_cast<double>(node - 1) * step;
+        outline.segments.emplace_back(
+            domain::CubicSegment{
+                at(from + (step / 3.0)), at(from + (2.0 * step / 3.0)), at(from + step)});
+    }
+    return domain::Path{{outline}};
 }
 
 void send_mouse(QWidget& widget, QEvent::Type type, QPointF at, Qt::MouseButtons held) {
@@ -170,10 +193,9 @@ int main(int argc, char** argv) {
     });
 
     // The shape tool on one traced leaf of thousands of nodes.
-    std::mt19937 random{bench::SEED};
     domain::Shape leaf;
-    leaf.geometry = domain::PathGeometry{bench::blob(
-        {bench::PAGE_MM / 2.0, bench::PAGE_MM / 2.0}, LEAF_RADIUS_MM, LEAF_NODES, random)};
+    leaf.geometry = domain::PathGeometry{
+        smooth_leaf({bench::PAGE_MM / 2.0, bench::PAGE_MM / 2.0}, LEAF_RADIUS_MM, LEAF_NODES)};
     leaf.style.fill = domain::Paint{domain::brand::BLACK};
     const auto leaf_id = controller.editor().add(leaf);
     controller.touch();
@@ -194,6 +216,11 @@ int main(int argc, char** argv) {
         send_mouse(*canvas, QEvent::MouseMove, node, Qt::LeftButton);
         canvas->repaint();
     });
+    report("  of which the move", FRAMES / 4, [&] {
+        node += QPointF{DRAG_STEP_PX, 0.0};
+        send_mouse(*canvas, QEvent::MouseMove, node, Qt::LeftButton);
+    });
+    report("  of which the canvas paint", FRAMES / 4, [&] { canvas->repaint(); });
     send_mouse(*canvas, QEvent::MouseButtonRelease, node, Qt::NoButton);
     canvas->set_tool(ui::ToolKind::Select);
 

@@ -83,6 +83,24 @@ CubicSegment* cubic_at(SubPath& subpath, std::size_t segment_index) {
     return std::get_if<CubicSegment>(&subpath.segments[segment_index]);
 }
 
+// Read-only twins of the two above: looking a node up must not copy its sub-path, which on a
+// traced outline holds tens of thousands of segments.
+const Point* point_at(const SubPath& subpath, std::size_t node) {
+    if (node == 0) {
+        return &subpath.start;
+    }
+    return std::visit(
+        [](const auto& segment) -> const Point* { return &segment.to; },
+        subpath.segments.at(node - 1));
+}
+
+const CubicSegment* cubic_at(const SubPath& subpath, std::size_t segment_index) {
+    if (segment_index >= subpath.segments.size()) {
+        return nullptr;
+    }
+    return std::get_if<CubicSegment>(&subpath.segments[segment_index]);
+}
+
 /// Segment whose `control2` is the incoming handle of the node, if any.
 std::optional<std::size_t> incoming_segment(const SubPath& subpath, std::size_t node) {
     if (node > 0) {
@@ -239,23 +257,22 @@ std::optional<Point> node_position(const Path& path, NodeRef node) {
     if (!valid(path, node)) {
         return std::nullopt;
     }
-    SubPath copy = path.subpaths[node.subpath];
-    return *point_at(copy, node.node);
+    return *point_at(path.subpaths[node.subpath], node.node);
 }
 
 std::optional<Point> handle_position(const Path& path, HandleRef handle) {
     if (!valid(path, handle.node)) {
         return std::nullopt;
     }
-    SubPath copy = path.subpaths[handle.node.subpath];
+    const SubPath& subpath = path.subpaths[handle.node.subpath];
     switch (handle.side) {
     case HandleSide::Incoming: {
-        const std::optional<std::size_t> segment = incoming_segment(copy, handle.node.node);
-        const CubicSegment* cubic = segment ? cubic_at(copy, *segment) : nullptr;
+        const std::optional<std::size_t> segment = incoming_segment(subpath, handle.node.node);
+        const CubicSegment* cubic = segment ? cubic_at(subpath, *segment) : nullptr;
         return cubic != nullptr ? std::optional{cubic->control2} : std::nullopt;
     }
     case HandleSide::Outgoing: {
-        const CubicSegment* cubic = cubic_at(copy, handle.node.node);
+        const CubicSegment* cubic = cubic_at(subpath, handle.node.node);
         return cubic != nullptr ? std::optional{cubic->control1} : std::nullopt;
     }
     }
