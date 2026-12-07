@@ -40,6 +40,8 @@ constexpr int PHOTO_WIDTH = 4000;
 constexpr int PHOTO_HEIGHT = 3000;
 constexpr double HALF_PIXEL = 0.5;
 constexpr int LEAF_NODES = 20000;
+constexpr double LABEL_MM = 100.0;
+constexpr double LABEL_POINTS = 48.0;
 constexpr double LEAF_RADIUS_MM = 250.0;
 constexpr double LEAF_LOBES = 14.0;
 constexpr double LEAF_LOBE_DEPTH = 0.15;
@@ -225,6 +227,30 @@ int main(int argc, char** argv) {
     report("  of which the canvas paint", FRAMES / 4, [&] { canvas->repaint(); });
     send_mouse(*canvas, QEvent::MouseButtonRelease, node, Qt::NoButton);
     canvas->set_tool(ui::ToolKind::Select);
+
+    // Typing into a text that sits on the drawing.
+    domain::Shape label;
+    label.geometry = domain::TextGeometry{
+        {LABEL_MM, LABEL_MM},
+        "BORBA",
+        domain::Font{"Inter", LABEL_POINTS, domain::FontWeight::Bold, domain::FontSlant::Upright},
+        {},
+        domain::TextLayout{},
+        std::nullopt};
+    label.style.fill = domain::Paint{domain::brand::BLACK};
+    const auto label_id = controller.editor().add(label);
+    controller.touch();
+    if (!label_id) {
+        return 1;
+    }
+    canvas->repaint();
+    canvas->edit_text(*label_id, {LABEL_MM, LABEL_MM});
+    canvas->repaint();
+    report("typing into a text on the drawing (one key)", FRAMES / 4, [&] {
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_A);
+        canvas->repaint();
+    });
+    canvas->commit_text();
 
     // The mouse moving over a selection of everything.
     controller.editor().select_all();

@@ -274,6 +274,8 @@ private:
     mutable std::vector<domain::AlignmentLine> alignment_;
     QPlainTextEdit* text_editor_ = nullptr;
     std::optional<TextSession> text_session_;
+    /// The text being typed again, hidden from the painted drawing while its editor shows.
+    std::optional<domain::ShapeId> typing_over_;
     bool space_held_ = false;
     bool fitted_ = false;
 };

@@ -1,3 +1,4 @@
+#include <QApplication>
 #include <QTest>
 #include <array>
 #include <cmath>
@@ -170,4 +171,29 @@ TEST_CASE("a guide dragged shows where it goes and lands there", "[ui][canvas]")
     const auto guides = controller.document().guides();
     REQUIRE(guides.size() == 1);
     REQUIRE(std::abs(guides.front().position - TO_MM) < canvas.view().to_document_length(1.0));
+}
+
+TEST_CASE("a text typed again is hidden only while its editor shows", "[ui][canvas]") {
+    const Scene scene;
+    ui::Canvas& canvas = *scene.canvas;
+    auto& controller = canvas.controller();
+    domain::Shape label;
+    label.geometry = domain::TextGeometry{
+        {30.0, 30.0},
+        "BORBA",
+        domain::Font{"Inter", 40.0, domain::FontWeight::Bold, domain::FontSlant::Upright},
+        {},
+        domain::TextLayout{},
+        std::nullopt};
+    label.style.fill = domain::Paint{domain::brand::BLACK};
+    const auto id = controller.editor().add(label);
+    REQUIRE(id);
+    controller.touch();
+    const QImage before = scene.painted();
+
+    canvas.edit_text(*id, {30.0, 30.0});
+    (void)scene.painted();
+    // Escape: nothing typed is kept, and the drawing shows the text again as it was.
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+    REQUIRE(testing::alike(scene.painted(), before));
 }
