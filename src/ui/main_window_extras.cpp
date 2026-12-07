@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <algorithm>
 #include <array>
+#include <ranges>
 
 #include "borba/draw/domain/arrange.hpp"
 #include "borba/draw/domain/excerpt.hpp"
@@ -72,6 +73,55 @@ QString layer_file(const QString& folder, const domain::Layer& layer, std::size_
         name = QString::number(index + 1);
     }
     return QStringLiteral("%1/%2.%3").arg(folder, name, QString::fromLatin1(SVG_EXTENSION));
+}
+
+bool is_image(const domain::Shape& shape) {
+    return domain::kind_of(shape.geometry) == domain::ShapeKind::Image;
+}
+
+bool touches(const domain::Shape& shape, const domain::Rect& area) {
+    const auto box = domain::bounds(shape);
+    return box && box->intersects(area);
+}
+
+/// The picture an area was dragged over: the selected one when it is under the area, else the
+/// front-most visible picture under it.
+std::optional<domain::Shape>
+image_under(const application::Editor& editor, const domain::Rect& area) {
+    for (const domain::Shape& shape : editor.selected_shapes()) {
+        if (is_image(shape) && touches(shape, area)) {
+            return shape;
+        }
+    }
+    for (const domain::Layer& layer : std::views::reverse(editor.document().layers())) {
+        if (layer.visibility != domain::Visibility::Visible) {
+            continue;
+        }
+        for (const domain::Shape& shape : std::views::reverse(layer.shapes)) {
+            if (shape.visibility == domain::Visibility::Visible && is_image(shape) &&
+                touches(shape, area)) {
+                return shape;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+/// The whole pixels an outline covers, within a picture of the given size.
+std::optional<domain::PixelRect>
+pixel_area(std::span<const domain::Point> outline, int width, int height) {
+    const auto box = domain::bounding_rect(outline);
+    if (!box) {
+        return std::nullopt;
+    }
+    const int left = std::clamp(static_cast<int>(std::floor(box->min.x)), 0, width);
+    const int top = std::clamp(static_cast<int>(std::floor(box->min.y)), 0, height);
+    const int right = std::clamp(static_cast<int>(std::ceil(box->max.x)), left, width);
+    const int bottom = std::clamp(static_cast<int>(std::ceil(box->max.y)), top, height);
+    if (right <= left || bottom <= top) {
+        return std::nullopt;
+    }
+    return domain::PixelRect{left, top, right - left, bottom - top};
 }
 
 /// The pieces of a tracing as shapes laid over the image, grouped when asked.
@@ -430,6 +480,62 @@ void MainWindow::trace_image() {
         traced_shapes(*choice, pixels_to_page),
         application::EditAction::Trace,
         choice->image));
+}
+
+void MainWindow::trace_area(AreaShape shape) {
+    const QString prompt =
+        shape == AreaShape::Rectangle
+            ? tr("Trace an area: drag a rectangle over the part of the picture to trace. Esc "
+                 "cancels.")
+            : tr("Trace a free area: drag around the part of the picture to trace. Esc cancels.");
+    canvas_->begin_area(shape, prompt, [this](const std::vector<domain::Point>& outline) {
+        trace_outline(outline);
+    });
+}
+
+void MainWindow::trace_outline(const std::vector<domain::Point>& outline) {
+    const auto area = domain::bounding_rect(outline);
+    const auto image_shape = area ? image_under(controller_.editor(), *area) : std::nullopt;
+    if (!image_shape) {
+        show_failure(tr("Drag the area over a picture."));
+        return;
+    }
+    const auto& image = std::get<domain::ImageGeometry>(image_shape->geometry);
+    const domain::Transform pixels_to_page = infra::pixels_to_parent(*image_shape, image);
+    const auto page_to_pixels = pixels_to_page.inverted();
+    if (!image.data || !page_to_pixels) {
+        return;
+    }
+    std::vector<domain::Point> in_pixels;
+    in_pixels.reserve(outline.size());
+    for (const domain::Point point : outline) {
+        in_pixels.push_back(page_to_pixels->apply(point));
+    }
+    const domain::Raster whole = infra::raster_of(image.data);
+    const auto crop = pixel_area(in_pixels, whole.width, whole.height);
+    if (!crop) {
+        show_failure(tr("Drag the area over a picture."));
+        return;
+    }
+    // Only what the outline holds is traced: the rest of the crop turns transparent, which
+    // every tracing mode takes for backdrop.
+    const domain::Vector to_crop{-static_cast<double>(crop->x), -static_cast<double>(crop->y)};
+    for (domain::Point& point : in_pixels) {
+        point = point + to_crop;
+    }
+    const domain::Raster part = domain::cleared_outside(domain::cropped(whole, *crop), in_pixels);
+    const auto choice = TraceDialog::ask(this, part);
+    if (!choice || choice->result.pieces.empty()) {
+        return;
+    }
+    const domain::Transform crop_to_page =
+        domain::Transform::translation(to_crop * -1.0).then(pixels_to_page);
+    // The picture stays: the other areas of it are still there to trace.
+    controller_.apply(controller_.editor().place_over(
+        image_shape->id,
+        traced_shapes(*choice, crop_to_page),
+        application::EditAction::Trace,
+        application::AnchorFate::Keep));
 }
 
 void MainWindow::grid_array() {

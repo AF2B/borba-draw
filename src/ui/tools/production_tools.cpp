@@ -1,6 +1,9 @@
 // Tools that run for one command: picking points (real size, perspective) and the envelope.
 #include <QCoreApplication>
 #include <QKeyEvent>
+#include <QLineF>
+#include <QPainter>
+#include <QPolygonF>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -18,6 +21,11 @@ namespace {
 
 /// Size of a handle drawn on screen, in pixels.
 constexpr double HANDLE_PX = 9.0;
+/// The lasso keeps a point every this many pixels of mouse travel.
+constexpr double LASSO_STEP_PX = 3.0;
+/// An area narrower or shorter than this, on screen, was a click: it is dropped.
+constexpr double MIN_AREA_PX = 4.0;
+constexpr int AREA_TINT_ALPHA = 40;
 
 } // namespace
 
@@ -281,6 +289,111 @@ QString PickPointsTool::hint() const {
 
 Qt::CursorShape PickPointsTool::cursor() const {
     return Qt::CrossCursor;
+}
+
+// ------------------------------------------------------------------ PickAreaTool
+
+PickAreaTool::PickAreaTool(ToolHost& host, AreaShape shape, QString prompt, PointsPicked picked)
+    : Tool(host)
+    , shape_(shape)
+    , prompt_(std::move(prompt))
+    , picked_(std::move(picked)) {}
+
+void PickAreaTool::press(const PointerEvent& event) {
+    if (event.button != Qt::LeftButton) {
+        return;
+    }
+    points_ = {event.document, event.document};
+    last_screen_ = event.screen;
+}
+
+void PickAreaTool::move(const PointerEvent& event) {
+    if (points_.empty() || !event.buttons.testFlag(Qt::LeftButton)) {
+        return;
+    }
+    switch (shape_) {
+    case AreaShape::Rectangle:
+        points_.back() = event.document;
+        break;
+    case AreaShape::Lasso:
+        // A point every few pixels: smooth enough to follow the hand, light enough to trace.
+        if (QLineF{last_screen_, event.screen}.length() >= LASSO_STEP_PX) {
+            points_.push_back(event.document);
+            last_screen_ = event.screen;
+        }
+        break;
+    }
+    host().refresh();
+}
+
+void PickAreaTool::release(const PointerEvent& event) {
+    if (points_.empty() || event.button != Qt::LeftButton) {
+        return;
+    }
+    move(PointerEvent{event.document, event.screen, event.button, Qt::LeftButton, event.modifiers});
+    const std::vector<domain::Point> picked = outline();
+    const auto box = domain::bounding_rect(picked);
+    const double smallest = host().view().to_document_length(MIN_AREA_PX);
+    if (!box || box->width() < smallest || box->height() < smallest) {
+        points_.clear();
+        host().refresh();
+        return;
+    }
+    // The callback opens dialogs; the tool is retired first so it is not used meanwhile.
+    const PointsPicked handed = std::move(picked_);
+    host().activate_tool(ToolKind::Select);
+    if (handed) {
+        handed(picked);
+    }
+}
+
+bool PickAreaTool::key(const QKeyEvent& event) {
+    if (event.key() == Qt::Key_Escape) {
+        host().activate_tool(ToolKind::Select);
+        return true;
+    }
+    return false;
+}
+
+void PickAreaTool::paint(QPainter& painter) const {
+    const std::vector<domain::Point> drawn = outline();
+    if (drawn.size() < 2) {
+        return;
+    }
+    const ViewTransform& view = host().view();
+    QPolygonF on_screen;
+    for (const domain::Point point : drawn) {
+        on_screen << view.to_screen(point);
+    }
+    QColor tint = theme::qt(domain::brand::ELECTRIC_BLUE);
+    tint.setAlpha(AREA_TINT_ALPHA);
+    painter.setPen(overlay::dashed_pen());
+    painter.setBrush(tint);
+    painter.drawPolygon(on_screen);
+}
+
+QString PickAreaTool::hint() const {
+    return prompt_;
+}
+
+Qt::CursorShape PickAreaTool::cursor() const {
+    return Qt::CrossCursor;
+}
+
+std::vector<domain::Point> PickAreaTool::outline() const {
+    switch (shape_) {
+    case AreaShape::Rectangle: {
+        if (points_.size() < 2) {
+            return {};
+        }
+        const domain::Point from = points_.front();
+        const domain::Point to = points_.back();
+        return {from, {to.x, from.y}, to, {from.x, to.y}};
+    }
+    case AreaShape::Lasso:
+        return points_;
+    }
+    return {};
 }
 
 // ------------------------------------------------------------------ EnvelopeTool

@@ -1049,6 +1049,18 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Selecione uma imagem para vetorizar.</translation>
     </message>
     <message>
+        <source>Trace an area: drag a rectangle over the part of the picture to trace. Esc cancels.</source>
+        <translation>Vetorizar área: arraste um retângulo sobre a parte da imagem a vetorizar. Esc cancela.</translation>
+    </message>
+    <message>
+        <source>Trace a free area: drag around the part of the picture to trace. Esc cancels.</source>
+        <translation>Vetorizar área livre: arraste em volta da parte da imagem a vetorizar. Esc cancela.</translation>
+    </message>
+    <message>
+        <source>Drag the area over a picture.</source>
+        <translation>Arraste a área sobre uma imagem.</translation>
+    </message>
+    <message>
         <source>Brightness and Contrast</source>
         <translation>Brilho e contraste</translation>
     </message>
@@ -1099,6 +1111,22 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Ctrl+Shift+T</source>
         <translation>Ctrl+Shift+T</translation>
+    </message>
+    <message>
+        <source>Trace an &amp;Area</source>
+        <translation>Vetorizar uma á&amp;rea</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+T</source>
+        <translation>Ctrl+Alt+T</translation>
+    </message>
+    <message>
+        <source>Trace a &amp;Free Area</source>
+        <translation>Vetorizar uma área &amp;livre</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+L</source>
+        <translation>Ctrl+Alt+L</translation>
     </message>
     <message>
         <source>&amp;Remove Background…</source>
@@ -3686,6 +3714,18 @@ Total: %8</translation>
         <translation>Selecione uma imagem para vetorizar.</translation>
     </message>
     <message>
+        <source>Trace an area: drag a rectangle over the part of the picture to trace. Esc cancels.</source>
+        <translation>Vetorizar área: arraste um retângulo sobre a parte da imagem a vetorizar. Esc cancela.</translation>
+    </message>
+    <message>
+        <source>Trace a free area: drag around the part of the picture to trace. Esc cancels.</source>
+        <translation>Vetorizar área livre: arraste em volta da parte da imagem a vetorizar. Esc cancela.</translation>
+    </message>
+    <message>
+        <source>Drag the area over a picture.</source>
+        <translation>Arraste a área sobre uma imagem.</translation>
+    </message>
+    <message>
         <source>&amp;Bitmaps</source>
         <translation>&amp;Bitmaps</translation>
     </message>
@@ -3696,6 +3736,22 @@ Total: %8</translation>
     <message>
         <source>Ctrl+Shift+T</source>
         <translation>Ctrl+Shift+T</translation>
+    </message>
+    <message>
+        <source>Trace an &amp;Area</source>
+        <translation>Vetorizar uma á&amp;rea</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+T</source>
+        <translation>Ctrl+Alt+T</translation>
+    </message>
+    <message>
+        <source>Trace a &amp;Free Area</source>
+        <translation>Vetorizar uma área &amp;livre</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+L</source>
+        <translation>Ctrl+Alt+L</translation>
     </message>
     <message>
         <source>&amp;Remove Background…</source>

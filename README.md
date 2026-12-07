@@ -51,6 +51,9 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
   clipart (flat colours stacked without gaps), line art, sketches and signatures (centrelines) and
   photos. Automatic threshold, noise and speck removal, smoothing, corner sharpness and node count are
   all adjustable. The **magic wand** (`W`) outlines the area of an image you click.
+  **Trace an area** (`Ctrl+Alt+T`) and **trace a free area** (`Ctrl+Alt+L`) trace one part of a
+  picture only: drag a rectangle, or draw around the part freehand, and only what the area holds is
+  traced and laid exactly over it; the picture stays, ready for the next part.
 - **Production** (for metal, wood and acrylic workshops): a production sheet with cut length,
   area, pierces, weight by material and thickness and an estimated cost; G-code for plasma, laser
   and CNC tables with kerf compensation, lead-ins, holes cut before the part around them and
