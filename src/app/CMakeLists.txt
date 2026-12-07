@@ -15,6 +15,13 @@ install(TARGETS borbadraw
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     BUNDLE DESTINATION .)
 
+# Windows: the Visual C++ runtime the program links against goes beside it, so it starts on a
+# machine that never installed the Visual C++ Redistributable.
+if(WIN32)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION ${CMAKE_INSTALL_BINDIR})
+    include(InstallRequiredSystemLibraries)
+endif()
+
 # Desktop integration on Linux: menu entry and icon.
 if(UNIX AND NOT APPLE)
     install(FILES "${CMAKE_SOURCE_DIR}/resources/linux/borbadraw.desktop"

@@ -80,23 +80,25 @@ install: build ## Install `borbadraw`, its menu entry and icon under PREFIX (def
 	cmake --install build/$(PRESET) --prefix $(PREFIX)
 
 .PHONY: package-windows
-package-windows: ## Windows (MSVC + Qt): build, test and gather the app with its Qt runtime in dist/BorbaDraw
+package-windows: ## Windows (MSVC + Qt): build, test and gather the app with its Qt and Visual C++ runtime in dist/BorbaDraw
 	cmake --preset windows
 	cmake --build --preset windows
 	ctest --preset windows
 	rm -rf dist && mkdir -p dist/BorbaDraw
 	cmake --install build/windows --prefix dist/stage
-	cp dist/stage/bin/borbadraw.exe dist/BorbaDraw/
-	windeployqt --release --compiler-runtime dist/BorbaDraw/borbadraw.exe
+	cp dist/stage/bin/borbadraw.exe dist/stage/bin/*.dll dist/BorbaDraw/
+	windeployqt --release --no-compiler-runtime dist/BorbaDraw/borbadraw.exe
 
 .PHONY: installer-windows
-installer-windows: package-windows ## Windows: the .msi installer (WiX 5) in the BORBA look, and a .zip holding it
+installer-windows: package-windows ## Windows: the .msi installer (WiX 5) in the BORBA look, checked, and a .zip holding it
 	cmake --build --preset windows --target installer_art
-	wix build packaging/windows/borbadraw.wxs -arch x64 -culture pt-BR \
+	wix build packaging/windows/borbadraw.wxs -arch x64 -culture pt-BR -wx \
 		-loc packaging/windows/borbadraw.pt-BR.wxl \
 		-ext WixToolset.UI.wixext -ext WixToolset.Util.wixext \
 		-d Version=$(VERSION) -d ResourcesDir=resources/windows -d ArtDir=build/windows/installer_art \
-		-bindpath app=dist/BorbaDraw -o dist/BorbaDraw-$(VERSION)-x64.msi
+		-bindpath app=$(CURDIR)/dist/BorbaDraw -o dist/BorbaDraw-$(VERSION)-x64.msi
+	powershell -NoProfile -ExecutionPolicy Bypass -File packaging/windows/check-installer.ps1 \
+		-Installer dist/BorbaDraw-$(VERSION)-x64.msi -App dist/BorbaDraw
 	cd dist && cmake -E tar cf BorbaDraw-v$(MAJOR)-windows-x64.zip --format=zip BorbaDraw-$(VERSION)-x64.msi
 
 .PHONY: package-arch
