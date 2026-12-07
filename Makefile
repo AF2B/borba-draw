@@ -93,6 +93,7 @@ package-windows: ## Windows (MSVC + Qt): build, test and gather the app with its
 installer-windows: package-windows ## Windows: the .msi installer (WiX 5) in the BORBA look, and a .zip holding it
 	cmake --build --preset windows --target installer_art
 	wix build packaging/windows/borbadraw.wxs -arch x64 -culture pt-BR \
+		-loc packaging/windows/borbadraw.pt-BR.wxl \
 		-ext WixToolset.UI.wixext -ext WixToolset.Util.wixext \
 		-d Version=$(VERSION) -d ResourcesDir=resources/windows -d ArtDir=build/windows/installer_art \
 		-bindpath app=dist/BorbaDraw -o dist/BorbaDraw-$(VERSION)-x64.msi

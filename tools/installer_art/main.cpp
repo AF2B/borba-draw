@@ -31,12 +31,17 @@ constexpr int DIALOG_HEIGHT = 312;
 
 // The welcome and finish texts start 180 pixels in: the panel ends before them.
 constexpr int PANEL_WIDTH = 164;
-constexpr int BANNER_BLOCK_WIDTH = 132;
+// The inner pages wrap their description from 25 to 305 dialog units, 4/3 pixels each: the
+// text may reach 407 pixels in, so the banner's dark block starts past it.
+constexpr int BANNER_TEXT_END = 407;
+constexpr int BANNER_TEXT_GAP = 4;
+constexpr int BANNER_BLOCK_WIDTH = BANNER_WIDTH - BANNER_TEXT_END - BANNER_TEXT_GAP;
+constexpr int BANNER_SIDE = 6;
 constexpr int MARGIN = 18;
 constexpr int BORDER = 1;
 
 constexpr int WORDMARK_PIXELS = 22;
-constexpr int BANNER_WORDMARK_PIXELS = 18;
+constexpr int BANNER_WORDMARK_PIXELS = 16;
 constexpr int TITLE_PIXELS = 17;
 constexpr int LABEL_PIXELS = 9;
 constexpr int LABEL_GAP = 6;
@@ -71,6 +76,20 @@ QString tagline() {
     constexpr char16_t MIDDLE_DOT = 0x00B7;
     constexpr char16_t C_CEDILLA = 0x00C7;
     return QStringLiteral("VETOR %1 CORTE %1 TRA%2O").arg(QChar{MIDDLE_DOT}, QChar{C_CEDILLA});
+}
+
+/// How wide the BORBA wordmark is at a given height.
+/// @param pixels the height of the letters
+/// @return its width in pixels, full stop included
+int wordmark_width(int pixels) {
+    const QFontMetrics metrics{font(SANS, pixels, BLACK_WEIGHT)};
+    return metrics.horizontalAdvance(
+        QString::fromLatin1(WORDMARK) + QString::fromLatin1(WORDMARK_DOT));
+}
+
+/// Whether the banner's wordmark fits its dark block with room on both sides.
+bool banner_wordmark_fits() {
+    return wordmark_width(BANNER_WORDMARK_PIXELS) <= BANNER_BLOCK_WIDTH - (2 * BANNER_SIDE);
 }
 
 /// The BORBA wordmark: the name in white, its full stop in Electric Blue.
@@ -110,7 +129,9 @@ QImage banner() {
     painter.fillRect(block_left - BORDER, 0, BORDER, BANNER_HEIGHT, qt_colour(brand::MUTED));
 
     const int baseline = ((BANNER_HEIGHT + BANNER_WORDMARK_PIXELS) / 2) - BORDER;
-    draw_wordmark(painter, QPoint{block_left + MARGIN, baseline}, BANNER_WORDMARK_PIXELS);
+    const int left =
+        block_left + ((BANNER_BLOCK_WIDTH - wordmark_width(BANNER_WORDMARK_PIXELS)) / 2);
+    draw_wordmark(painter, QPoint{left, baseline}, BANNER_WORDMARK_PIXELS);
     return picture;
 }
 
@@ -157,6 +178,10 @@ int main(int argc, char** argv) {
     }
     const QStringList arguments = QGuiApplication::arguments();
     if (!load_fonts(QDir{arguments.at(1)})) {
+        return 1;
+    }
+    if (!banner_wordmark_fits()) {
+        std::fputs("the wordmark does not fit the banner's dark block\n", stderr);
         return 1;
     }
     const QDir output{arguments.at(2)};
