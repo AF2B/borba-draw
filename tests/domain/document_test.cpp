@@ -167,3 +167,29 @@ TEST_CASE("guides are added, moved and removed by index", "[document]") {
     REQUIRE(document.remove_guide(0).has_value());
     REQUIRE(document.guides().empty());
 }
+
+TEST_CASE("an id already on the page is refused however it got there", "[document]") {
+    Document document = blank();
+    const ShapeId loose = add(document, rectangle({0, 0}, {10, 10}));
+
+    // Pieces a group gained through an edit count as used too.
+    const ShapeId holder = add(document, rectangle({20, 0}, {30, 10}));
+    Shape piece = document.with_fresh_ids(rectangle({40, 0}, {50, 10}));
+    const ShapeId piece_id = piece.id;
+    REQUIRE(document.update(holder, [&piece](Shape& shape) {
+        shape.geometry = GroupGeometry{Shapes{{piece}}, ClipMode::None, std::nullopt};
+    }));
+
+    for (const ShapeId used : {loose, holder, piece_id}) {
+        Shape clash = rectangle({60, 0}, {70, 10});
+        clash.id = used;
+        REQUIRE(document.insert(clash).error() == DocumentError::DuplicateId);
+    }
+
+    // Fresh ids still go in, many at once.
+    constexpr int MANY = 500;
+    for (int count = 0; count < MANY; ++count) {
+        add(document, rectangle({0, 20}, {5, 25}));
+    }
+    REQUIRE(document.layers().front().shapes.size() == 2 + MANY);
+}

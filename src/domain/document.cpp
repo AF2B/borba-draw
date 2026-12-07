@@ -142,9 +142,7 @@ Document::Document(Contents contents)
     for (const Symbol& symbol : symbols_) {
         next_symbol_id_ = std::max(next_symbol_id_, symbol.id.value + 1);
     }
-    for (const ShapeId id : every_id(sheets_)) {
-        next_shape_id_ = std::max(next_shape_id_, id.value + 1);
-    }
+    note_ids(every_id(sheets_));
     for (const Sheet& sheet : sheets_) {
         for (const Layer& layer : sheet.layers) {
             next_layer_id_ = std::max(next_layer_id_, layer.id.value + 1);
@@ -388,7 +386,7 @@ void Document::refresh_instances(Shapes& shapes, const Symbol& symbol) {
         }
         editable.children.clear();
         for (const Shape& original : symbol.shapes) {
-            editable.children.push_back(with_fresh_ids(original));
+            editable.children.push_back(noted(with_fresh_ids(original)));
         }
     }
 }
@@ -480,7 +478,7 @@ Document::add_symbol_sheet(SymbolId id, std::string name, std::string layer_name
     Sheet& sheet = sheets_[index];
     sheet.editing = id;
     for (const Shape& original : originals) {
-        sheet.layers.front().shapes.push_back(with_fresh_ids(original));
+        sheet.layers.front().shapes.push_back(noted(with_fresh_ids(original)));
     }
     return index;
 }
@@ -508,9 +506,7 @@ std::expected<void, DocumentError> Document::insert(Shape shape) {
     if (std::ranges::any_of(incoming, [this](ShapeId id) { return id_in_use(id); })) {
         return std::unexpected(DocumentError::DuplicateId);
     }
-    for (const ShapeId id : incoming) {
-        next_shape_id_ = std::max(next_shape_id_, id.value + 1);
-    }
+    note_ids(incoming);
     current_layers()[index].shapes.push_back(std::move(shape));
     return {};
 }
@@ -528,9 +524,7 @@ std::expected<void, DocumentError> Document::insert_after(ShapeId anchor, Shape 
     if (std::ranges::any_of(incoming, [this](ShapeId id) { return id_in_use(id); })) {
         return std::unexpected(DocumentError::DuplicateId);
     }
-    for (const ShapeId id : incoming) {
-        next_shape_id_ = std::max(next_shape_id_, id.value + 1);
-    }
+    note_ids(incoming);
     auto& shapes = current_layers()[location->layer].shapes;
     shapes.insert(
         shapes.begin() + static_cast<std::ptrdiff_t>(location->index) + 1, std::move(shape));
@@ -565,6 +559,12 @@ Document::update(ShapeId id, const std::function<void(Shape&)>& edit) {
     Shape& shape = current_layers()[location->layer].shapes.edit(location->index);
     edit(shape);
     shape.id = id;
+    // An edit may bring pieces of its own (a group's new children).
+    if (std::holds_alternative<GroupGeometry>(shape.geometry)) {
+        std::vector<ShapeId> pieces;
+        collect_ids(shape, pieces);
+        note_ids(pieces);
+    }
     return {};
 }
 
@@ -586,9 +586,7 @@ std::expected<void, DocumentError> Document::replace(ShapeId id, Shape replaceme
     if (std::ranges::any_of(incoming, clashes)) {
         return std::unexpected(DocumentError::DuplicateId);
     }
-    for (const ShapeId incoming_id : incoming) {
-        next_shape_id_ = std::max(next_shape_id_, incoming_id.value + 1);
-    }
+    note_ids(incoming);
     current_layers()[location->layer].shapes.set(location->index, std::move(replacement));
     return {};
 }
@@ -684,7 +682,7 @@ std::expected<void, DocumentError> Document::group(std::span<const ShapeId> ids,
     auto& shapes = current_layers()[front.layer].shapes;
     const auto position = static_cast<std::ptrdiff_t>(front.index - members_below_front);
     shapes.insert(shapes.begin() + position, Shape{group_id, {}, std::move(group), {}, {}, {}, {}});
-    next_shape_id_ = std::max(next_shape_id_, group_id.value + 1);
+    note_ids(std::array{group_id});
     return {};
 }
 
@@ -859,7 +857,24 @@ std::optional<std::size_t> Document::layer_index(LayerId layer) const {
 }
 
 bool Document::id_in_use(ShapeId id) const {
+    if (id.value > id_ceiling_.highest) {
+        return false;
+    }
     return contains_id(every_id(sheets_), id);
+}
+
+Shape Document::noted(Shape shape) {
+    std::vector<ShapeId> arrived;
+    collect_ids(shape, arrived);
+    note_ids(arrived);
+    return shape;
+}
+
+void Document::note_ids(std::span<const ShapeId> ids) {
+    for (const ShapeId id : ids) {
+        next_shape_id_ = std::max(next_shape_id_, id.value + 1);
+        id_ceiling_.highest = std::max(id_ceiling_.highest, id.value);
+    }
 }
 
 std::expected<void, DocumentError> Document::check_editable(Location location) const {
