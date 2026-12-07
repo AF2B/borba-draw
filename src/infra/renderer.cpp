@@ -5,8 +5,11 @@
 #include <QPen>
 #include <QRadialGradient>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <mutex>
 #include <numbers>
+#include <thread>
 
 #include "borba/draw/domain/overloaded.hpp"
 #include "borba/draw/infra/qt_engines.hpp"
@@ -33,8 +36,13 @@ constexpr int LABEL_DECIMALS = 1;
 /// The undo history keeps every edited version of a photo alive, so a count limit is not
 /// enough: twenty edits of a 48-megapixel photo would hold 4 GB.
 constexpr qsizetype IMAGE_CACHE_BUDGET = qsizetype{512} * 1024 * 1024;
+/// Most threads painting uses, however many cores there are.
+constexpr int MAX_PAINTING_THREADS = 8;
+/// Strips per painting thread, so the work spreads evenly.
+constexpr int STRIPS_PER_THREAD = 4;
 
-/// Decoded pictures by the encoded data they come from.
+/// Decoded pictures by the encoded data they come from. Painting may run on several threads at
+/// once (the canvas paints its scene in strips), so every use holds `lock`.
 struct DecodedImages {
     struct Entry {
         std::weak_ptr<const domain::ImageData> owner;
@@ -42,6 +50,7 @@ struct DecodedImages {
         std::uint64_t last_use = 0;
     };
 
+    std::mutex lock;
     QHash<const domain::ImageData*, Entry> entries;
     qsizetype bytes = 0;
     std::uint64_t clock = 0;
@@ -446,6 +455,7 @@ QImage decoded(const std::shared_ptr<const domain::ImageData>& data) {
         return {};
     }
     DecodedImages& cache = decoded_images();
+    const std::scoped_lock hold{cache.lock};
     if (const auto found = cache.entries.find(data.get());
         found != cache.entries.end() && found->owner.lock() == data) {
         found->last_use = ++cache.clock;
@@ -463,12 +473,69 @@ QImage decoded(const std::shared_ptr<const domain::ImageData>& data) {
 }
 
 qsizetype decoded_image_bytes() {
-    return decoded_images().bytes;
+    DecodedImages& cache = decoded_images();
+    const std::scoped_lock hold{cache.lock};
+    return cache.bytes;
 }
 
 QString dimension_label(const domain::DimensionGeometry& dimension) {
     return QStringLiteral("%1 mm").arg(
         domain::distance(dimension.from, dimension.to), 0, 'f', LABEL_DECIMALS);
+}
+
+int painting_threads() {
+    const unsigned cores = std::thread::hardware_concurrency();
+    return std::clamp(static_cast<int>(cores / 2), 1, MAX_PAINTING_THREADS);
+}
+
+void paint_in_strips(
+    QImage& image,
+    int threads,
+    const std::function<void(QPainter& painter, const QRegion& strip)>& paint) {
+    const qreal ratio = image.devicePixelRatio();
+    const int rows = image.height();
+    if (threads <= 1 || rows < threads) {
+        QPainter painter{&image};
+        paint(painter, QRegion{QRect{QPoint{}, image.deviceIndependentSize().toSize()}});
+        return;
+    }
+    // More strips than threads, handed out one at a time: a strip crowded with shapes does not
+    // leave the other threads idle.
+    const int strips = threads * STRIPS_PER_THREAD;
+    const int strip_rows = (rows + strips - 1) / strips;
+    // The first row of each strip, found here: asking the image from the threads would race on
+    // its bookkeeping, and this detaches it once, before any thread writes.
+    std::vector<uchar*> firsts;
+    firsts.reserve(static_cast<std::size_t>(strips));
+    for (int strip = 0; strip < strips; ++strip) {
+        firsts.push_back(strip * strip_rows < rows ? image.scanLine(strip * strip_rows) : nullptr);
+    }
+    const qsizetype stride = image.bytesPerLine();
+    std::atomic<int> next{0};
+    const auto work = [&] {
+        for (int strip = next.fetch_add(1); strip < strips; strip = next.fetch_add(1)) {
+            const int top = strip * strip_rows;
+            const int height = std::min(strip_rows, rows - top);
+            uchar* const first = firsts[static_cast<std::size_t>(strip)];
+            if (height <= 0 || first == nullptr) {
+                continue;
+            }
+            QImage band{first, image.width(), height, stride, image.format()};
+            band.setDevicePixelRatio(ratio);
+            QPainter painter{&band};
+            painter.translate(0.0, -top / ratio);
+            const QRectF logical{0.0, top / ratio, image.width() / ratio, height / ratio};
+            paint(painter, QRegion{painter.transform().mapRect(logical).toAlignedRect()});
+        }
+    };
+    {
+        std::vector<std::jthread> helpers;
+        helpers.reserve(static_cast<std::size_t>(threads - 1));
+        for (int helper = 1; helper < threads; ++helper) {
+            helpers.emplace_back(work);
+        }
+        work();
+    }
 }
 
 } // namespace borba::draw::infra

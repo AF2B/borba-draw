@@ -13,6 +13,7 @@
 #include "borba/draw/infra/qt_engines.hpp"
 #include "borba/draw/infra/renderer.hpp"
 
+#include "support/pictures.hpp"
 #include "support/shapes.hpp"
 
 using namespace borba::draw;
@@ -186,4 +187,30 @@ TEST_CASE("a piece inside a group can be left out of painting", "[render]") {
     const QImage lines = paint(true);
     REQUIRE(lines.pixelColor(40, 20) != Qt::white);
     REQUIRE(lines.pixelColor(60, 20) == Qt::white);
+}
+
+TEST_CASE("painting in strips on several threads matches painting at once", "[render]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(100, 100), "Cut");
+    constexpr int SHAPES = 40;
+    for (int index = 0; index < SHAPES; ++index) {
+        const double offset = 2.0 * index;
+        domain::Shape shape = testing::rectangle({offset, offset / 2}, {offset + 15, offset + 9});
+        shape.transform = domain::Transform::rotation(domain::Angle::from_degrees(index), {50, 50});
+        REQUIRE(document.insert(document.with_fresh_ids(std::move(shape))));
+    }
+    constexpr int SIDE = 333; // Not a multiple of the strip count.
+    constexpr double SCALE = 3.0;
+    constexpr int THREADS = 4;
+    const auto paint = [&](int threads) {
+        QImage image{SIDE, SIDE, QImage::Format_ARGB32_Premultiplied};
+        image.fill(Qt::transparent);
+        infra::paint_in_strips(image, threads, [&](QPainter& painter, const QRegion& /*strip*/) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.scale(SCALE, SCALE);
+            infra::paint_layers(painter, document);
+        });
+        return image;
+    };
+    REQUIRE(testing::alike(paint(THREADS), paint(1)));
+    REQUIRE(infra::painting_threads() >= 1);
 }
