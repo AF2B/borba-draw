@@ -1,0 +1,153 @@
+#include <QApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QPushButton>
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "borba/draw/infra/document_format.hpp"
+#include "borba/draw/ui/canvas.hpp"
+#include "borba/draw/ui/main_window.hpp"
+#include "borba/draw/ui/update_checker.hpp"
+
+#include "support/shapes.hpp"
+
+using namespace borba::draw;
+
+namespace {
+
+constexpr int WAIT_MS = 10'000;
+constexpr int RUNNING_MAJOR = 4;
+const QByteArray PACKAGE_BYTES{"synthetic installer bytes"};
+
+/// A folder serving a release announcement and its package as local files.
+struct FakeRelease {
+    QTemporaryDir folder;
+    QUrl endpoint;
+
+    /// @param tag the tag announced
+    /// @param digest the SHA-256 announced for the package
+    FakeRelease(const QString& tag, const QByteArray& digest) {
+        REQUIRE(folder.isValid());
+        QFile package{folder.filePath(QStringLiteral("BorbaDraw-9.0.0-x64.msi"))};
+        REQUIRE(package.open(QIODevice::WriteOnly));
+        package.write(PACKAGE_BYTES);
+        package.close();
+        const QString json =
+            QStringLiteral(
+                R"({"tag_name": "%1", "html_url": "https://example.test/%1", "assets": [)"
+                R"({"name": "BorbaDraw-9.0.0-x64.msi", "browser_download_url": "%2",)"
+                R"( "digest": "sha256:%3"}]})")
+                .arg(
+                    tag,
+                    QUrl::fromLocalFile(package.fileName()).toString(),
+                    QString::fromLatin1(digest));
+        QFile announcement{folder.filePath(QStringLiteral("latest.json"))};
+        REQUIRE(announcement.open(QIODevice::WriteOnly));
+        announcement.write(json.toUtf8());
+        endpoint = QUrl::fromLocalFile(announcement.fileName());
+    }
+};
+
+QByteArray digest_of(const QByteArray& bytes) {
+    return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+}
+
+ui::Canvas& canvas_of(ui::MainWindow& window) {
+    auto* canvas = window.findChild<ui::Canvas*>();
+    REQUIRE(canvas != nullptr);
+    return *canvas;
+}
+
+} // namespace
+
+TEST_CASE("a newer release is found and its package downloaded and checked", "[ui][updates]") {
+    const FakeRelease release{QStringLiteral("v9"), digest_of(PACKAGE_BYTES)};
+    ui::UpdateChecker checker{infra::InstallKind::WindowsInstaller, RUNNING_MAJOR};
+    checker.set_endpoint(release.endpoint);
+
+    QSignalSpy found{&checker, &ui::UpdateChecker::found};
+    checker.check();
+    REQUIRE(found.wait(WAIT_MS));
+    REQUIRE(checker.available());
+    REQUIRE(checker.available()->tag == QStringLiteral("v9"));
+
+    QSignalSpy downloaded{&checker, &ui::UpdateChecker::downloaded};
+    checker.download();
+    REQUIRE(downloaded.wait(WAIT_MS));
+    QFile package{downloaded.front().front().toString()};
+    REQUIRE(package.open(QIODevice::ReadOnly));
+    REQUIRE(package.readAll() == PACKAGE_BYTES);
+    package.close();
+    package.remove();
+}
+
+TEST_CASE("a damaged download is never handed over", "[ui][updates]") {
+    const FakeRelease release{QStringLiteral("v9"), digest_of("other bytes")};
+    ui::UpdateChecker checker{infra::InstallKind::WindowsInstaller, RUNNING_MAJOR};
+    checker.set_endpoint(release.endpoint);
+    QSignalSpy found{&checker, &ui::UpdateChecker::found};
+    checker.check();
+    REQUIRE(found.wait(WAIT_MS));
+
+    QSignalSpy downloaded{&checker, &ui::UpdateChecker::downloaded};
+    QSignalSpy failed{&checker, &ui::UpdateChecker::failed};
+    checker.download();
+    REQUIRE(failed.wait(WAIT_MS));
+    REQUIRE(downloaded.isEmpty());
+}
+
+TEST_CASE("the running release is up to date", "[ui][updates]") {
+    const FakeRelease release{QStringLiteral("v4"), digest_of(PACKAGE_BYTES)};
+    ui::UpdateChecker checker{infra::InstallKind::WindowsInstaller, RUNNING_MAJOR};
+    checker.set_endpoint(release.endpoint);
+    QSignalSpy up_to_date{&checker, &ui::UpdateChecker::up_to_date};
+    checker.check();
+    REQUIRE(up_to_date.wait(WAIT_MS));
+    REQUIRE_FALSE(checker.available());
+}
+
+TEST_CASE("the update button stays hidden until a release is found", "[ui][updates]") {
+    ui::MainWindow window;
+    auto* button = window.findChild<QPushButton*>(QString::fromLatin1(ui::UPDATE_BUTTON_NAME));
+    REQUIRE(button != nullptr);
+    REQUIRE(button->isHidden());
+}
+
+TEST_CASE("a drawing kept by an update opens again as it was", "[ui][updates]") {
+    // Settings of their own: windows of the suites running alongside would take the drawing.
+    const QString suite_name = QApplication::applicationName();
+    QApplication::setApplicationName(
+        suite_name + QStringLiteral("-update-") + QString::number(QApplication::applicationPid()));
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    const QString kept = folder.filePath(QStringLiteral("kept.bdraw"));
+    domain::Document drawing = domain::Document::create(domain::PageSize::a4(), "Layer");
+    REQUIRE(drawing.insert(drawing.with_fresh_ids(testing::rectangle({10, 10}, {40, 30}))));
+    REQUIRE(infra::save_document(drawing, kept));
+    const QString original = folder.filePath(QStringLiteral("original.bdraw"));
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("update/resumeFile"), kept);
+        settings.setValue(QStringLiteral("update/resumePath"), original);
+        settings.setValue(QStringLiteral("update/resumeModified"), true);
+    }
+
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(window);
+    REQUIRE(
+        QTest::qWaitFor([&canvas] { return canvas.controller().editor().modified(); }, WAIT_MS));
+    REQUIRE(canvas.controller().file_path() == original);
+    REQUIRE(canvas.controller().document().layers().front().shapes.size() == 1);
+    // The copy is gone and the next start opens nothing.
+    REQUIRE_FALSE(QFile::exists(kept));
+    REQUIRE_FALSE(QSettings{}.contains(QStringLiteral("update/resumeFile")));
+    canvas.controller().editor().mark_saved();
+    QSettings{}.clear();
+    QApplication::setApplicationName(suite_name);
+}

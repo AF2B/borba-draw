@@ -21,7 +21,8 @@ build() {
     cmake -S borba-draw -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
-        -DBUILD_TESTING=OFF
+        -DBUILD_TESTING=OFF \
+        -DBORBADRAW_UPDATE_CHANNEL=pacman
     cmake --build build
 }
 

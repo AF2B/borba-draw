@@ -22,11 +22,13 @@ class QAction;
 class QActionGroup;
 class QLabel;
 class QMenu;
+class QPushButton;
 class QTimer;
 
 namespace borba::draw::ui {
 
 class Ruler;
+class UpdateChecker;
 
 /// Language the interface is shown in.
 enum class Language : std::uint8_t {
@@ -51,6 +53,8 @@ class SymbolsPanel;
 /// An image before and after a picture edit.
 /// Object name of the timer that writes the recovery copy, for tests.
 inline constexpr auto AUTOSAVE_TIMER_NAME = "autosave";
+/// Object name of the button that installs a newer release, for tests.
+inline constexpr auto UPDATE_BUTTON_NAME = "update";
 
 struct PictureEdit {
     std::shared_ptr<const domain::ImageData> before;
@@ -137,6 +141,22 @@ private:
     void finish_recovery_copy();
     void offer_recovery();
     void forget_recovery();
+    /// The update button (hidden until a newer release is found) and the checks behind it.
+    void build_updates();
+    /// Shows the update button for the release found.
+    void show_update();
+    /// The update button was clicked: downloads the package, or opens the release page.
+    void start_update();
+    /// Installs the downloaded package and opens BorbaDraw again with the drawing as it was.
+    /// @param package the downloaded package
+    void install_update(const QString& package);
+    /// Puts the drawing where the next BorbaDraw finds it.
+    /// @return false when it could not be written (the update then stops)
+    bool keep_drawing_for_update();
+    /// Opens the drawing kept by the BorbaDraw that updated, if any.
+    void resume_after_update();
+    /// Closes without asking: the drawing was kept for the BorbaDraw opening next.
+    void quit_for_update();
     void set_theme(theme::Mode mode);
     void command_palette();
     void build_tools();
@@ -193,6 +213,13 @@ private:
     std::optional<std::jthread> picture_job_;
     /// The recent files the Open Recent menu lists.
     QStringList shown_recent_;
+    UpdateChecker* updates_ = nullptr;
+    QPushButton* update_button_ = nullptr;
+    /// The person asked (button or menu): failures and "up to date" are shown, not only found
+    /// releases.
+    bool update_requested_ = false;
+    /// Closing for an update: the drawing is kept, no question is asked.
+    bool updating_ = false;
     /// The recovery copy being written, if any. Declared last so it is waited for first when
     /// the window goes away.
     std::optional<std::jthread> recovery_job_;

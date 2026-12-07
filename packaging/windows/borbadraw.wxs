@@ -75,6 +75,13 @@
                   BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
                   DllEntry="WixShellExec"
                   Impersonate="yes" />
+    <!-- Set by BorbaDraw when it updates itself: the installer opens it again once done. -->
+    <Property Id="LAUNCHAFTERINSTALL" Secure="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchBorbaDraw"
+              After="InstallFinalize"
+              Condition="LAUNCHAFTERINSTALL = 1 AND NOT REMOVE" />
+    </InstallExecuteSequence>
     <UI>
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" />
       <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />

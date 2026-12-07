@@ -113,6 +113,16 @@ inside: the installer, in the BORBA look, puts BorbaDraw in the Start menu and o
 opens `.bdraw` files with it. A newer installer replaces the older version. The installer is not
 signed yet, so Windows SmartScreen asks for confirmation on the first run.
 
+### Updates
+
+When a newer release is out and the computer is online, an **Update to vN** button appears at the
+right of the menu bar (BorbaDraw looks at start and every six hours; `Help` has *Check for Updates*
+and a switch for the automatic look). One click downloads the package, checks it against the SHA-256
+GitHub publishes for it, keeps the drawing (unsaved work goes to a copy of its own, the saved file is
+left alone), installs and opens BorbaDraw again with the drawing as it was. On Windows the `.msi`
+replaces the program and reopens it; on Arch `pacman -U` runs through `pkexec`, which asks for the
+password, and if it is cancelled nothing changes. A build from source opens the release page instead.
+
 ### Releases
 
 Releases are tagged `v<N>` (`v4`, `v5`...), one major version each. Pushing the tag runs the whole CI;
