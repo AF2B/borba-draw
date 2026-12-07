@@ -1,0 +1,7 @@
+<!--
+  Portuguese texts of the installer that replace WixUI's own. The folder page shows one line of
+  description under its title: WixUI's sentence wraps to a second line that the page cuts off.
+-->
+<WixLocalization Culture="pt-BR" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="InstallDirDlgDescription" Value="Use a pasta padr&#227;o ou clique em Alterar para escolher outra." />
+</WixLocalization>
