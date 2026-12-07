@@ -54,27 +54,27 @@ bool contains_id(std::span<const ShapeId> ids, ShapeId id) {
     return std::ranges::find(ids, id) != ids.end();
 }
 
-void raise_marked(std::vector<Shape>& shapes, std::span<const ShapeId> ids) {
+void raise_marked(Shapes& shapes, std::span<const ShapeId> ids) {
     for (std::size_t index = shapes.size(); index-- > 1;) {
         const bool lower_marked = contains_id(ids, shapes[index - 1].id);
         const bool upper_marked = contains_id(ids, shapes[index].id);
         if (lower_marked && !upper_marked) {
-            std::swap(shapes[index - 1], shapes[index]);
+            shapes.swap_at(index - 1, index);
         }
     }
 }
 
-void lower_marked(std::vector<Shape>& shapes, std::span<const ShapeId> ids) {
+void lower_marked(Shapes& shapes, std::span<const ShapeId> ids) {
     for (std::size_t index = 1; index < shapes.size(); ++index) {
         const bool lower_marked = contains_id(ids, shapes[index - 1].id);
         const bool upper_marked = contains_id(ids, shapes[index].id);
         if (upper_marked && !lower_marked) {
-            std::swap(shapes[index - 1], shapes[index]);
+            shapes.swap_at(index - 1, index);
         }
     }
 }
 
-void reorder_shapes(std::vector<Shape>& shapes, std::span<const ShapeId> ids, ZOrder order) {
+void reorder_shapes(Shapes& shapes, std::span<const ShapeId> ids, ZOrder order) {
     const auto marked = [ids](const Shape& shape) {
         return contains_id(ids, shape.id);
     };
@@ -86,10 +86,10 @@ void reorder_shapes(std::vector<Shape>& shapes, std::span<const ShapeId> ids, ZO
         lower_marked(shapes, ids);
         break;
     case ZOrder::ToFront:
-        std::ranges::stable_partition(shapes, std::not_fn(marked));
+        shapes.stable_partition(std::not_fn(marked));
         break;
     case ZOrder::ToBack:
-        std::ranges::stable_partition(shapes, marked);
+        shapes.stable_partition(marked);
         break;
     }
 }
@@ -342,7 +342,7 @@ std::expected<void, DocumentError> Document::reorder_layer(LayerId layer, ZOrder
     return {};
 }
 
-bool contains_instance(std::span<const Shape> shapes, SymbolId symbol) {
+bool contains_instance(const Shapes& shapes, SymbolId symbol) {
     return std::ranges::any_of(shapes, [symbol](const Shape& shape) {
         const auto* group = std::get_if<GroupGeometry>(&shape.geometry);
         return group != nullptr &&
@@ -360,7 +360,7 @@ std::optional<std::reference_wrapper<const Symbol>> Document::find_symbol(Symbol
 
 SymbolId Document::add_symbol(std::string name, std::vector<Shape> shapes) {
     const SymbolId id{next_symbol_id_++};
-    symbols_.push_back(Symbol{id, std::move(name), std::move(shapes)});
+    symbols_.push_back(Symbol{id, std::move(name), Shapes{std::move(shapes)}});
     return id;
 }
 
@@ -373,19 +373,22 @@ std::expected<void, DocumentError> Document::rename_symbol(SymbolId id, std::str
     return {};
 }
 
-void Document::refresh_instances(std::vector<Shape>& shapes, const Symbol& symbol) {
-    for (Shape& shape : shapes) {
-        auto* group = std::get_if<GroupGeometry>(&shape.geometry);
-        if (group == nullptr) {
+void Document::refresh_instances(Shapes& shapes, const Symbol& symbol) {
+    for (std::size_t index = 0; index < shapes.size(); ++index) {
+        // Only shapes holding an instance are written to, so the rest stay shared.
+        const auto* group = std::get_if<GroupGeometry>(&shapes[index].geometry);
+        if (group == nullptr ||
+            (group->symbol != symbol.id && !contains_instance(group->children, symbol.id))) {
             continue;
         }
-        if (group->symbol != symbol.id) {
-            refresh_instances(group->children, symbol);
+        auto& editable = std::get<GroupGeometry>(shapes.edit(index).geometry);
+        if (editable.symbol != symbol.id) {
+            refresh_instances(editable.children, symbol);
             continue;
         }
-        group->children.clear();
+        editable.children.clear();
         for (const Shape& original : symbol.shapes) {
-            group->children.push_back(with_fresh_ids(original));
+            editable.children.push_back(with_fresh_ids(original));
         }
     }
 }
@@ -396,7 +399,7 @@ Document::redefine_symbol(SymbolId id, std::vector<Shape> shapes) {
     if (found == symbols_.end()) {
         return std::unexpected(DocumentError::SymbolNotFound);
     }
-    found->shapes = std::move(shapes);
+    found->shapes = Shapes{std::move(shapes)};
     // Only other symbols' shapes change below: the definition stays where it is.
     const Symbol& symbol = *found;
     for (Sheet& sheet : sheets_) {
@@ -418,14 +421,19 @@ std::expected<void, DocumentError> Document::remove_symbol(SymbolId id) {
         return std::unexpected(DocumentError::SymbolNotFound);
     }
     symbols_.erase(found);
-    const auto forget = [id](auto& self, std::vector<Shape>& shapes) -> void {
-        for (Shape& shape : shapes) {
-            if (auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
-                if (group->symbol == id) {
-                    group->symbol.reset();
-                }
-                self(self, group->children);
+    // Only shapes holding an instance are written to, so the rest stay shared.
+    const auto forget = [id](auto& self, Shapes& shapes) -> void {
+        for (std::size_t index = 0; index < shapes.size(); ++index) {
+            const auto* group = std::get_if<GroupGeometry>(&shapes[index].geometry);
+            if (group == nullptr ||
+                (group->symbol != id && !contains_instance(group->children, id))) {
+                continue;
             }
+            auto& editable = std::get<GroupGeometry>(shapes.edit(index).geometry);
+            if (editable.symbol == id) {
+                editable.symbol.reset();
+            }
+            self(self, editable.children);
         }
     };
     for (Sheet& sheet : sheets_) {
@@ -440,7 +448,7 @@ std::expected<void, DocumentError> Document::remove_symbol(SymbolId id) {
 }
 
 std::size_t Document::instance_count(SymbolId id) const {
-    const auto count = [id](auto& self, std::span<const Shape> shapes) -> std::size_t {
+    const auto count = [id](auto& self, const Shapes& shapes) -> std::size_t {
         std::size_t total = 0;
         for (const Shape& shape : shapes) {
             if (const auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
@@ -467,7 +475,7 @@ Document::add_symbol_sheet(SymbolId id, std::string name, std::string layer_name
     if (!symbol) {
         return std::unexpected(DocumentError::SymbolNotFound);
     }
-    const std::vector<Shape> originals = symbol->get().shapes;
+    const Shapes originals = symbol->get().shapes;
     const std::size_t index = add_sheet(std::move(name), std::move(layer_name));
     Sheet& sheet = sheets_[index];
     sheet.editing = id;
@@ -484,9 +492,8 @@ ShapeId Document::allocate_id() {
 Shape Document::with_fresh_ids(Shape shape) {
     shape.id = allocate_id();
     if (auto* group = std::get_if<GroupGeometry>(&shape.geometry)) {
-        for (Shape& child : group->children) {
-            child = with_fresh_ids(std::move(child));
-        }
+        group->children.edit_each(
+            [this](Shape& child) { child = with_fresh_ids(std::move(child)); });
     }
     return shape;
 }
@@ -555,7 +562,7 @@ Document::update(ShapeId id, const std::function<void(Shape&)>& edit) {
     if (auto editable = check_editable(*location); !editable) {
         return editable;
     }
-    Shape& shape = current_layers()[location->layer].shapes[location->index];
+    Shape& shape = current_layers()[location->layer].shapes.edit(location->index);
     edit(shape);
     shape.id = id;
     return {};
@@ -582,7 +589,7 @@ std::expected<void, DocumentError> Document::replace(ShapeId id, Shape replaceme
     for (const ShapeId incoming_id : incoming) {
         next_shape_id_ = std::max(next_shape_id_, incoming_id.value + 1);
     }
-    current_layers()[location->layer].shapes[location->index] = std::move(replacement);
+    current_layers()[location->layer].shapes.set(location->index, std::move(replacement));
     return {};
 }
 
@@ -597,8 +604,7 @@ std::expected<void, DocumentError> Document::remove(std::span<const ShapeId> ids
         }
     }
     for (Layer& layer : current_layers()) {
-        std::erase_if(
-            layer.shapes, [ids](const Shape& shape) { return contains_id(ids, shape.id); });
+        layer.shapes.erase_if([ids](const Shape& shape) { return contains_id(ids, shape.id); });
     }
     return {};
 }
@@ -628,16 +634,18 @@ Document::move_to_layer(std::span<const ShapeId> ids, LayerId layer) {
     if (current_layers()[*target].lock == Lock::Locked) {
         return std::unexpected(DocumentError::LayerLocked);
     }
-    std::vector<Shape> moving;
+    Shapes moving;
     for (const ShapeId id : back_to_front(ids)) {
         if (const std::optional<Location> location = locate(id)) {
-            moving.push_back(current_layers()[location->layer].shapes[location->index]);
+            moving.push_back_shared(current_layers()[location->layer].shapes, location->index);
         }
     }
     if (auto removed = remove(ids); !removed) {
         return removed;
     }
-    std::ranges::move(moving, std::back_inserter(current_layers()[*target].shapes));
+    for (std::size_t index = 0; index < moving.size(); ++index) {
+        current_layers()[*target].shapes.push_back_shared(moving, index);
+    }
     return {};
 }
 
@@ -668,7 +676,7 @@ std::expected<void, DocumentError> Document::group(std::span<const ShapeId> ids,
         if (location.layer == front.layer && location.index < front.index) {
             ++members_below_front;
         }
-        group.children.push_back(current_layers()[location.layer].shapes[location.index]);
+        group.children.push_back_shared(current_layers()[location.layer].shapes, location.index);
     }
     if (auto removed = remove(ordered); !removed) {
         return removed;
@@ -700,8 +708,12 @@ std::expected<std::vector<ShapeId>, DocumentError> Document::ungroup(ShapeId id)
         children.push_back(transformed(child, group_shape.transform));
         child_ids.push_back(child.id);
     }
-    const auto position = shapes.begin() + static_cast<std::ptrdiff_t>(location->index);
-    shapes.insert(shapes.erase(position), children.begin(), children.end());
+    shapes.erase(shapes.begin() + static_cast<std::ptrdiff_t>(location->index));
+    for (std::size_t offset = 0; offset < children.size(); ++offset) {
+        shapes.insert(
+            shapes.begin() + static_cast<std::ptrdiff_t>(location->index + offset),
+            std::move(children[offset]));
+    }
     return child_ids;
 }
 

@@ -171,7 +171,7 @@ EditResult<> Editor::powerclip_selection() {
         }
         return lift(next.update(group_id, [](Shape& shape) {
             if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-                std::ranges::rotate(group->children, std::prev(group->children.end()));
+                group->children.move_to(group->children.size() - 1, 0);
                 group->clip = domain::ClipMode::FirstChildClips;
             }
         }));
@@ -604,7 +604,7 @@ Shape Editor::reshaped(
         auto& children = std::get<domain::GroupGeometry>(result.geometry).children;
         const domain::Transform own = shape.transform.then(parent_to_page);
         for (std::size_t index = 0; index < group->children.size(); ++index) {
-            children[index] = reshaped(group->children[index], own, reshape);
+            children.set(index, reshaped(group->children[index], own, reshape));
         }
         return result;
     }
@@ -701,21 +701,38 @@ Editor::apply_local_reshape(const LocalReshape& local, const Reshape& reshape, E
             tops.push_back(leaf.top);
         }
     }
-    // Swaps each prepared piece for its replacement, wherever it sits inside `shape`.
-    const auto replace = [&replacements](this const auto& self, Shape& shape) -> void {
+    // `shape` with each prepared piece inside it swapped for its replacement, or nothing when
+    // none is inside: groups are copied only along the way to a replaced piece, so every
+    // other piece stays shared with the previous step.
+    const auto replaced =
+        [&replacements](this const auto& self, const Shape& shape) -> std::optional<Shape> {
         if (const auto found = replacements.find(shape.id.value); found != replacements.end()) {
-            shape = found->second;
-            return;
+            return found->second;
         }
-        if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
-            for (Shape& child : group->children) {
-                self(child);
+        const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry);
+        if (group == nullptr) {
+            return std::nullopt;
+        }
+        std::optional<Shape> result;
+        for (std::size_t index = 0; index < group->children.size(); ++index) {
+            if (auto child = self(group->children[index])) {
+                if (!result) {
+                    result = shape;
+                }
+                std::get<domain::GroupGeometry>(result->geometry)
+                    .children.set(index, std::move(*child));
             }
         }
+        return result;
     };
     return commit(action, [&](Document& next) -> EditResult<> {
         for (const ShapeId top : tops) {
-            if (const auto changed = next.update(top, replace); !changed) {
+            const auto changed = next.update(top, [&replaced](Shape& target) {
+                if (auto replacement = replaced(target)) {
+                    target = std::move(*replacement);
+                }
+            });
+            if (!changed) {
                 return lift(changed);
             }
         }

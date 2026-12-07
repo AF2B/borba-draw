@@ -32,7 +32,7 @@ excerpt_of_shapes(const Document& document, std::span<const ShapeId> ids, double
     }
     const LayerId layer{1};
     auto excerpt =
-        Document::restore(*page, {Layer{layer, {}, {}, {}, std::move(shapes)}}, {}, layer);
+        Document::restore(*page, {Layer{layer, {}, {}, {}, Shapes{std::move(shapes)}}}, {}, layer);
     return excerpt ? std::optional{std::move(*excerpt)} : std::nullopt;
 }
 

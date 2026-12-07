@@ -41,7 +41,7 @@ trailer << /Root 1 0 R >>
 )pdf";
 
 const domain::Shape& child(const std::vector<domain::Shape>& shapes, std::size_t index) {
-    return std::get<domain::GroupGeometry>(shapes.front().geometry).children.at(index);
+    return std::get<domain::GroupGeometry>(shapes.front().geometry).children[index];
 }
 
 void require_box(const domain::Shape& shape, domain::Point min, domain::Point max) {
