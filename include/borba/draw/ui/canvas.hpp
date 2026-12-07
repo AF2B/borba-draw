@@ -113,6 +113,7 @@ public:
     void set_view(const ViewTransform& view) override;
     void show_preview(domain::Document preview) override;
     void show_shapes_preview(std::vector<domain::Shape> replacements) override;
+    void show_guide_preview(std::size_t index, domain::Guide guide) override;
     void clear_preview() override;
     void refresh() override;
     [[nodiscard]] domain::Point
@@ -265,6 +266,8 @@ private:
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;
+    /// A guide being dragged: its index and where it is shown.
+    std::optional<std::pair<std::size_t, domain::Guide>> moved_guide_;
     /// The snap targets of the drag under way; a cache, hence mutable.
     mutable std::optional<SnapTargets> snap_targets_;
     /// Dynamic guides of the last snap; worked out while snapping, which is a query.

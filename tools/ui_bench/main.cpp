@@ -35,6 +35,7 @@ constexpr double PAN_STEP_PX = 20.0;
 constexpr double DRAG_STEP_PX = 3.0;
 constexpr int WHEEL_NOTCH = 120;
 constexpr double GUIDE_MM = 300.0;
+constexpr double GUIDE_GRAB_MM = 5.0;
 constexpr int PHOTO_WIDTH = 4000;
 constexpr int PHOTO_HEIGHT = 3000;
 constexpr double HALF_PIXEL = 0.5;
@@ -164,7 +165,8 @@ int main(int argc, char** argv) {
     (void)controller.apply(
         controller.editor().add_guide(domain::Guide{domain::Orientation::Vertical, GUIDE_MM}));
     canvas->repaint();
-    QPointF on_guide = canvas->view().to_screen({GUIDE_MM, GUIDE_MM});
+    // Grabbed where no shape lies, so the press takes the guide and not a shape.
+    QPointF on_guide = canvas->view().to_screen({GUIDE_MM, GUIDE_GRAB_MM});
     controller.editor().select({});
     send_mouse(*canvas, QEvent::MouseButtonPress, on_guide, Qt::LeftButton);
     report("drag a guide (one move)", FRAMES, [&] {

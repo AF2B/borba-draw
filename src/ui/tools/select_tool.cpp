@@ -197,17 +197,15 @@ void SelectTool::move(const PointerEvent& event) {
         preview(drag_transform(event));
         return;
     case Drag::Guide: {
-        domain::Document preview = host().controller().document();
-        if (guide_ >= preview.guides().size()) {
+        // Only the guide moves on screen: the drawing under it is not painted again.
+        const auto guides = host().controller().document().guides();
+        if (guide_ >= guides.size()) {
             return;
         }
-        const domain::Guide guide = preview.guides()[guide_];
-        const double position = guide.orientation == domain::Orientation::Horizontal
-                                    ? event.document.y
-                                    : event.document.x;
-        if (preview.move_guide(guide_, position)) {
-            host().show_preview(std::move(preview));
-        }
+        domain::Guide guide = guides[guide_];
+        guide.position = guide.orientation == domain::Orientation::Horizontal ? event.document.y
+                                                                              : event.document.x;
+        host().show_guide_preview(guide_, guide);
         return;
     }
     case Drag::Area:

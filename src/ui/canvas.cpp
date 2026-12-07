@@ -246,9 +246,15 @@ void Canvas::show_shapes_preview(std::vector<domain::Shape> replacements) {
     update();
 }
 
+void Canvas::show_guide_preview(std::size_t index, domain::Guide guide) {
+    moved_guide_ = {index, guide};
+    update();
+}
+
 void Canvas::clear_preview() {
     preview_.reset();
     shapes_preview_.clear();
+    moved_guide_.reset();
     update();
 }
 
@@ -906,8 +912,11 @@ void Canvas::paint_guides(QPainter& painter) const {
         }
     };
     if (settings_.show_guides) {
-        for (const domain::Guide& guide : shown().guides()) {
-            draw(guide);
+        const auto guides = shown().guides();
+        for (std::size_t index = 0; index < guides.size(); ++index) {
+            draw(
+                moved_guide_ && moved_guide_->first == index ? moved_guide_->second
+                                                             : guides[index]);
         }
     }
     if (pending_guide_) {

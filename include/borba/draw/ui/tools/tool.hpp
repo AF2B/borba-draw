@@ -123,6 +123,12 @@ public:
     /// @param replacements the shapes as they would be after the drag
     virtual void show_shapes_preview(std::vector<domain::Shape> replacements) = 0;
 
+    /// Shows one guide somewhere else until the preview is cleared; the drawing is not
+    /// painted again while the guide is dragged.
+    /// @param index the guide, as the document lists them
+    /// @param guide where it is shown
+    virtual void show_guide_preview(std::size_t index, domain::Guide guide) = 0;
+
     virtual void clear_preview() = 0;
 
     /// Repaints the tool overlay.
