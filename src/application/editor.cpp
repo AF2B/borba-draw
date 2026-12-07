@@ -150,10 +150,17 @@ void Editor::clear_selection() {
 }
 
 std::optional<domain::Rect> Editor::selection_bounds() const {
+    // The index measured every shown shape once for this state of the document: the box of
+    // a selection of thousands is a union of stored boxes, not thousands of curve extremes.
+    // Hidden shapes are not indexed and are measured here.
+    const ShapeIndex& shown = index();
     std::optional<domain::Rect> result;
     for (const ShapeId id : selection_.ids()) {
-        const auto shape = document().find(id);
-        const std::optional<domain::Rect> box = shape ? domain::bounds(shape->get()) : std::nullopt;
+        std::optional<domain::Rect> box = shown.bounds_of(id);
+        if (!box) {
+            const auto shape = document().find(id);
+            box = shape ? domain::bounds(shape->get()) : std::nullopt;
+        }
         if (box) {
             result = result ? result->united(*box) : *box;
         }

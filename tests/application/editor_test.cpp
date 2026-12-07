@@ -200,3 +200,20 @@ TEST_CASE("history forgets the oldest steps past its limit", "[history]") {
     }
     REQUIRE(undone == application::History::LIMIT);
 }
+
+TEST_CASE("the selection box follows every edit", "[editor]") {
+    Fixture fixture;
+    const domain::ShapeId left = fixture.draw({0, 0}, {10, 10});
+    const domain::ShapeId right = fixture.draw({20, 5}, {30, 40});
+    fixture.editor.select({left, right});
+    auto box = fixture.editor.selection_bounds();
+    REQUIRE(box.has_value());
+    REQUIRE(*box == domain::Rect{{0, 0}, {30, 40}});
+
+    // Moved: the box is the one of the new state, not of the one measured before.
+    REQUIRE(fixture.editor.transform_selection(
+        domain::Transform::translation({5, 0}), EditAction::Move));
+    box = fixture.editor.selection_bounds();
+    REQUIRE(box.has_value());
+    REQUIRE(*box == domain::Rect{{5, 0}, {35, 40}});
+}

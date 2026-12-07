@@ -213,6 +213,8 @@ int main(int argc, char** argv) {
             });
     });
     indexed.select_all();
+    // Painted with the handles and asked by every hover of the pick tool.
+    report("selection box, everything selected", 10, [&] { (void)indexed.selection_bounds(); });
     report("drag preview of everything (selected shapes)", 3, [&] {
         (void)indexed.selected_shapes();
     });
