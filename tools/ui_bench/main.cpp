@@ -3,12 +3,14 @@
 // a selection of everything. `make bench` runs it after the engine benchmark.
 //
 // Usage: borbadraw_ui_bench [scale]   (scale 1 is about 9 000 shapes and 300 000 nodes)
+#include <QAction>
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSettings>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QWheelEvent>
 #include <cmath>
@@ -41,6 +43,7 @@ constexpr int PHOTO_HEIGHT = 3000;
 constexpr double HALF_PIXEL = 0.5;
 constexpr int LEAF_NODES = 20000;
 constexpr double LABEL_MM = 100.0;
+constexpr int SAVE_WAIT_MS = 30'000;
 constexpr double LABEL_POINTS = 48.0;
 constexpr double LEAF_RADIUS_MM = 250.0;
 constexpr double LEAF_LOBES = 14.0;
@@ -251,6 +254,34 @@ int main(int argc, char** argv) {
         canvas->repaint();
     });
     canvas->commit_text();
+
+    // Ctrl+S on the drawing: how long the window is held.
+    {
+        QTemporaryDir folder;
+        controller.set_file_path(folder.filePath(QStringLiteral("bench.bdraw")));
+        QAction* save = nullptr;
+        for (QAction* action : window.findChildren<QAction*>()) {
+            if (action->shortcut() == QKeySequence::Save) {
+                save = action;
+            }
+        }
+        if (save != nullptr && folder.isValid()) {
+            // Each save lands before the next edit, as when someone saves now and then.
+            double held_ms = 0.0;
+            constexpr int SAVES = 3;
+            for (int round = 0; round < SAVES; ++round) {
+                (void)controller.editor().add(leaf);
+                controller.touch();
+                QElapsedTimer held;
+                held.start();
+                save->trigger();
+                held_ms += static_cast<double>(held.nsecsElapsed()) / 1e6;
+                (void)QTest::qWaitFor(
+                    [&controller] { return !controller.editor().modified(); }, SAVE_WAIT_MS);
+            }
+            std::printf("%-44s %9.2f ms\n", "Ctrl+S, the window held for", held_ms / SAVES);
+        }
+    }
 
     // The mouse moving over a selection of everything.
     controller.editor().select_all();

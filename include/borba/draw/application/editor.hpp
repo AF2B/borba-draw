@@ -124,6 +124,14 @@ public:
     /// Records that the current state is on disk.
     void mark_saved();
 
+    /// The state being edited, as `mark_saved_at` takes it.
+    [[nodiscard]] std::uint64_t revision() const;
+
+    /// Records that an earlier state reached the disk: a save that ran in the background while
+    /// editing went on. The drawing counts as unsaved unless it is still in that state.
+    /// @param revision the state saved, from `revision()` when the save started
+    void mark_saved_at(std::uint64_t revision);
+
     /// Records that the current state is not on disk (a recovered drawing).
     void mark_unsaved();
 

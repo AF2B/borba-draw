@@ -810,6 +810,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Salvar como</translation>
     </message>
     <message>
+        <source>Saving %1...</source>
+        <translation>Salvando %1…</translation>
+    </message>
+    <message>
         <source>Imported %1</source>
         <translation>%1 importado</translation>
     </message>
@@ -3473,6 +3477,10 @@ Total: %8</translation>
     <message>
         <source>Save As</source>
         <translation>Salvar como</translation>
+    </message>
+    <message>
+        <source>Saving %1...</source>
+        <translation>Salvando %1…</translation>
     </message>
     <message>
         <source>Imported %1</source>
