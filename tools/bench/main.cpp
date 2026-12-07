@@ -186,6 +186,9 @@ int main(int argc, char** argv) {
             domain::Transform::translation({1, 0}), application::EditAction::Move);
     });
     report("undo", 10, [&] { (void)editor.undo(); });
+    application::Editor copier{algebra, text, document};
+    copier.select_all();
+    report("duplicate everything", 1, [&] { (void)copier.duplicate_selection({5, 5}); });
 
     // A traced ornament lands as one group: bending it reshapes the group on every mouse move.
     application::Editor traced{algebra, text, document};

@@ -449,6 +449,24 @@ private:
     std::vector<NamedStyle> styles_;
     std::vector<Symbol> symbols_;
     std::uint64_t next_shape_id_ = 1;
+    /// No shape of the pages has an id above this: a fresh id is known free at once instead of
+    /// being looked for among every shape (which made adding thousands of shapes quadratic).
+    /// A bound kept for speed, raised as ids arrive and never lowered; equal documents may hold
+    /// different bounds.
+    struct IdCeiling {
+        std::uint64_t highest = 0;
+
+        friend bool operator==(const IdCeiling& /*left*/, const IdCeiling& /*right*/) {
+            return true;
+        }
+    };
+    IdCeiling id_ceiling_;
+    /// Raises the next id and the ceiling over ids now in the pages.
+    /// @param ids ids that arrived
+    void note_ids(std::span<const ShapeId> ids);
+    /// A shape about to enter the pages, its ids noted.
+    /// @param shape the shape
+    Shape noted(Shape shape);
     std::uint64_t next_symbol_id_ = 1;
     std::uint64_t next_layer_id_ = 1;
 };
