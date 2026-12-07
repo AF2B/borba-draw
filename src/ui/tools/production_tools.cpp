@@ -3,6 +3,7 @@
 #include <QKeyEvent>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/infra/qt_geometry.hpp"
@@ -119,7 +120,7 @@ constexpr int REACH_DECIMALS = 1;
 
 } // namespace
 
-std::function<domain::Path(const domain::Path&)> BendTool::bend_to(domain::Point to) const {
+application::Reshape BendTool::bend_to(domain::Point to) const {
     const domain::Point grab = grab_.value_or(to);
     const double reach = reach_mm_;
     return [grab, pull = to - grab, reach](const domain::Path& path) {
@@ -143,6 +144,7 @@ void BendTool::press(const PointerEvent& event) {
         return;
     }
     grab_ = event.document;
+    bending_ = editor.prepare_local_reshape(*grab_, reach_mm_);
     host().set_cursor(Qt::ClosedHandCursor);
 }
 
@@ -150,7 +152,7 @@ void BendTool::move(const PointerEvent& event) {
     cursor_ = event.document;
     if (grab_) {
         host().show_shapes_preview(
-            host().controller().editor().reshaped_selection(bend_to(event.document)));
+            application::Editor::reshaped_leaves(bending_, bend_to(event.document)));
     }
     host().refresh();
 }
@@ -161,13 +163,14 @@ void BendTool::release(const PointerEvent& event) {
     }
     const auto reshape = bend_to(event.document);
     const bool moved = domain::distance(*grab_, event.document) > domain::LENGTH_EPSILON;
+    const application::LocalReshape bending = std::exchange(bending_, {});
     grab_.reset();
     host().clear_preview();
     host().set_cursor(cursor());
-    if (moved) {
+    if (moved && !bending.leaves.empty()) {
         auto& controller = host().controller();
-        controller.apply(
-            controller.editor().reshape_selection(reshape, application::EditAction::Bend));
+        controller.apply(controller.editor().apply_local_reshape(
+            bending, reshape, application::EditAction::Bend));
     }
 }
 
@@ -200,6 +203,7 @@ void BendTool::paint(QPainter& painter) const {
 void BendTool::cancel() {
     if (grab_) {
         grab_.reset();
+        bending_ = {};
         host().clear_preview();
     }
 }

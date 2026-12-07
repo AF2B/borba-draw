@@ -531,14 +531,19 @@ CubicSegment as_cubic(Point from, const Segment& segment) {
         segment);
 }
 
-/// Distance from a point to the box around a segment and its control points.
+/// Distance from a point to the box around a segment and its control points. Called for every
+/// segment on every move of a bend, so it allocates nothing.
 double distance_to_hull(Point point, Point from, const Segment& segment) {
-    std::vector<Point> corners{from, end_of(segment)};
+    Rect box{from, from};
+    const auto include = [&box](Point corner) {
+        box.min = {std::min(box.min.x, corner.x), std::min(box.min.y, corner.y)};
+        box.max = {std::max(box.max.x, corner.x), std::max(box.max.y, corner.y)};
+    };
+    include(end_of(segment));
     if (const auto* cubic = std::get_if<CubicSegment>(&segment)) {
-        corners.push_back(cubic->control1);
-        corners.push_back(cubic->control2);
+        include(cubic->control1);
+        include(cubic->control2);
     }
-    const auto box = bounding_rect(corners).value_or(Rect{from, from});
     const double dx = std::max({box.min.x - point.x, 0.0, point.x - box.max.x});
     const double dy = std::max({box.min.y - point.y, 0.0, point.y - box.max.y});
     return std::hypot(dx, dy);
@@ -609,6 +614,25 @@ Path bent(const Path& path, Point grab, Vector pull, double reach) {
         result.subpaths.push_back(std::move(shaped));
     }
     return result;
+}
+
+bool within_bend(const Path& path, Point grab, double reach) {
+    if (reach <= LENGTH_EPSILON) {
+        return false;
+    }
+    return std::ranges::any_of(path.subpaths, [grab, reach](const SubPath& subpath) {
+        if (distance(subpath.start, grab) < reach) {
+            return true;
+        }
+        Point from = subpath.start;
+        for (const Segment& segment : subpath.segments) {
+            if (distance_to_hull(grab, from, segment) < reach) {
+                return true;
+            }
+            from = end_of(segment);
+        }
+        return false;
+    });
 }
 
 } // namespace borba::draw::domain

@@ -61,6 +61,14 @@ Path hatch(const Path& outline, double spacing, double angle_degrees);
 /// @param reach how far the bend spreads; nothing changes when it is not positive
 Path bent(const Path& path, Point grab, Vector pull, double reach);
 
+/// Whether `bent` with this grab and reach changes the path at all: some point of it, or of the
+/// box around one of its segments, lies within `reach` of the grab. Whatever it is false for
+/// can be left out of a bend.
+/// @param path the outline, in the coordinates of `grab`
+/// @param grab where it is held
+/// @param reach how far the bend spreads; nothing is within it when it is not positive
+bool within_bend(const Path& path, Point grab, double reach);
+
 /// The part of a picture that is not margin: transparent pixels and the border colour within
 /// `tolerance_percent` count as margin. Nothing when everything is margin.
 /// @param raster the picture

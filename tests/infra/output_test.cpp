@@ -1,5 +1,6 @@
 #include <QFile>
 #include <QImage>
+#include <QPainter>
 #include <QTemporaryDir>
 
 #include <catch2/catch_test_macros.hpp>
@@ -150,4 +151,39 @@ TEST_CASE("life-size printing writes one PDF page per sheet", "[pdf]") {
     QFile file{path};
     REQUIRE(file.open(QIODevice::ReadOnly));
     REQUIRE(file.size() > 0);
+}
+
+TEST_CASE("a piece inside a group can be left out of painting", "[render]") {
+    domain::Document document = domain::Document::create(*domain::PageSize::of(100, 100), "Cut");
+    domain::Shape group;
+    group.geometry = domain::GroupGeometry{
+        .children = {testing::rectangle({0, 0}, {40, 40}), testing::rectangle({60, 0}, {100, 40})},
+        .clip = domain::ClipMode::None,
+        .symbol = std::nullopt};
+    group = document.with_fresh_ids(std::move(group));
+    const domain::ShapeId hidden =
+        std::get<domain::GroupGeometry>(group.geometry).children.back().id;
+    REQUIRE(document.insert(group));
+
+    constexpr int SIDE = 100;
+    constexpr domain::Point KEPT{20, 20};
+    constexpr domain::Point LEFT_OUT{80, 20};
+    const auto paint = [&](bool wireframe) {
+        QImage image{SIDE, SIDE, QImage::Format_ARGB32_Premultiplied};
+        image.fill(Qt::white);
+        QPainter painter{&image};
+        const auto include = [hidden](const domain::Shape& shape) {
+            return shape.id != hidden;
+        };
+        wireframe ? infra::paint_wireframe(painter, document, include)
+                  : infra::paint_layers(painter, document, include);
+        return image;
+    };
+    const QImage filled = paint(false);
+    REQUIRE(filled.pixelColor(static_cast<int>(KEPT.x), static_cast<int>(KEPT.y)) != Qt::white);
+    REQUIRE(
+        filled.pixelColor(static_cast<int>(LEFT_OUT.x), static_cast<int>(LEFT_OUT.y)) == Qt::white);
+    const QImage lines = paint(true);
+    REQUIRE(lines.pixelColor(40, 20) != Qt::white);
+    REQUIRE(lines.pixelColor(60, 20) == Qt::white);
 }

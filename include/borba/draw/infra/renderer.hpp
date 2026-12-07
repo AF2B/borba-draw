@@ -17,21 +17,22 @@ namespace borba::draw::infra {
 /// @param shape the shape painted
 void paint_shape(QPainter& painter, const domain::Shape& shape);
 
-/// Decides whether a shape is worth painting, before any work is spent on it: shapes out of
-/// sight are skipped.
+/// Decides whether a shape is painted, before any work is spent on it: shapes out of sight, or
+/// shown by a preview instead, are skipped. It is asked of every shape, the children of groups
+/// included, so one piece of a group can be left out.
 using ShapeFilter = std::function<bool(const domain::Shape&)>;
 
-/// Paints the visible layers of the active page, back to front, keeping only the top-level
-/// shapes `include` accepts.
+/// Paints the visible layers of the active page, back to front, keeping only the shapes
+/// `include` accepts.
 /// @param painter the painter, in page millimetres
 /// @param document the document painted
-/// @param include which top-level shapes are painted
+/// @param include which shapes are painted; a group left out takes its children with it
 void paint_layers(QPainter& painter, const domain::Document& document, const ShapeFilter& include);
 
-/// The wireframe of the top-level shapes `include` accepts.
+/// The wireframe of the shapes `include` accepts.
 /// @param painter the painter, in page millimetres
 /// @param document the document painted
-/// @param include which top-level shapes are painted
+/// @param include which shapes are painted; a group left out takes its children with it
 void paint_wireframe(
     QPainter& painter, const domain::Document& document, const ShapeFilter& include);
 
@@ -39,6 +40,13 @@ void paint_wireframe(
 /// @param painter the painter, in the coordinates of the shape's parent
 /// @param shape the shape painted
 void paint_wireframe_shape(QPainter& painter, const domain::Shape& shape);
+
+/// The wireframe of one shape, keeping only the pieces `include` accepts.
+/// @param painter the painter, in the coordinates of the shape's parent
+/// @param shape the shape painted
+/// @param include which shapes are painted, the children of groups included
+void paint_wireframe_shape(
+    QPainter& painter, const domain::Shape& shape, const ShapeFilter& include);
 
 /// Paints every visible layer of the active page, back to front.
 /// @param painter the painter, in page millimetres

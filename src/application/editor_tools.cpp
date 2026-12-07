@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <unordered_map>
 #include <utility>
 
 #include "borba/draw/application/editor.hpp"
@@ -623,13 +625,102 @@ Shape Editor::reshaped(
     return result;
 }
 
-std::vector<Shape>
-Editor::reshaped_selection(const std::function<domain::Path(const domain::Path&)>& reshape) const {
-    std::vector<Shape> shapes = selected_shapes();
-    for (Shape& shape : shapes) {
-        shape = reshaped(shape, {}, reshape);
+LocalReshape Editor::prepare_local_reshape(domain::Point centre, double reach) const {
+    LocalReshape local;
+    for (const ShapeId top : document().back_to_front(selection_.ids())) {
+        const auto found = document().find(top);
+        if (!found) {
+            continue;
+        }
+        // Mirrors `reshaped`: groups are opened, pictures stay, every other piece is a leaf.
+        const auto collect = [&](this const auto& self,
+                                 const Shape& shape,
+                                 const domain::Transform& parent_to_page,
+                                 double inherited_opacity) -> void {
+            if (const auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+                const domain::Transform own = shape.transform.then(parent_to_page);
+                const double opacity = inherited_opacity * shape.style.opacity.value();
+                for (const Shape& child : group->children) {
+                    self(child, own, opacity);
+                }
+                return;
+            }
+            if (domain::kind_of(shape.geometry) == domain::ShapeKind::Image) {
+                return;
+            }
+            const auto outline = outline_in_parent(shape);
+            if (!outline) {
+                return;
+            }
+            domain::Path page = domain::transformed(*outline, parent_to_page);
+            if (domain::within_bend(page, centre, reach)) {
+                local.leaves.push_back(
+                    ReshapedLeaf{top, shape, parent_to_page, inherited_opacity, std::move(page)});
+            }
+        };
+        collect(found->get(), {}, 1.0);
+    }
+    return local;
+}
+
+std::vector<Shape> Editor::reshaped_leaves(const LocalReshape& local, const Reshape& reshape) {
+    std::vector<Shape> shapes;
+    shapes.reserve(local.leaves.size());
+    for (const ReshapedLeaf& leaf : local.leaves) {
+        Shape shape = path_shape(reshape(leaf.page_outline), leaf.shape);
+        shape.id = leaf.shape.id;
+        shape.visibility = leaf.shape.visibility;
+        shape.style.opacity =
+            domain::Opacity::of(leaf.inherited_opacity * leaf.shape.style.opacity.value())
+                .value_or(leaf.shape.style.opacity);
+        shapes.push_back(std::move(shape));
     }
     return shapes;
+}
+
+EditResult<>
+Editor::apply_local_reshape(const LocalReshape& local, const Reshape& reshape, EditAction action) {
+    if (local.leaves.empty()) {
+        return fail(EditFailure::NothingSelected);
+    }
+    std::unordered_map<std::uint64_t, Shape> replacements;
+    replacements.reserve(local.leaves.size());
+    std::vector<ShapeId> tops;
+    for (const ReshapedLeaf& leaf : local.leaves) {
+        const auto to_parent = leaf.parent_to_page.inverted();
+        if (!to_parent) {
+            continue;
+        }
+        Shape replacement =
+            path_shape(domain::transformed(reshape(leaf.page_outline), *to_parent), leaf.shape);
+        replacement.id = leaf.shape.id;
+        replacement.visibility = leaf.shape.visibility;
+        replacement.lock = leaf.shape.lock;
+        replacements.insert_or_assign(leaf.shape.id.value, std::move(replacement));
+        if (std::ranges::find(tops, leaf.top) == tops.end()) {
+            tops.push_back(leaf.top);
+        }
+    }
+    // Swaps each prepared piece for its replacement, wherever it sits inside `shape`.
+    const auto replace = [&replacements](this const auto& self, Shape& shape) -> void {
+        if (const auto found = replacements.find(shape.id.value); found != replacements.end()) {
+            shape = found->second;
+            return;
+        }
+        if (auto* group = std::get_if<domain::GroupGeometry>(&shape.geometry)) {
+            for (Shape& child : group->children) {
+                self(child);
+            }
+        }
+    };
+    return commit(action, [&](Document& next) -> EditResult<> {
+        for (const ShapeId top : tops) {
+            if (const auto changed = next.update(top, replace); !changed) {
+                return lift(changed);
+            }
+        }
+        return {};
+    });
 }
 
 EditResult<> Editor::reshape_selection(

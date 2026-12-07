@@ -64,6 +64,31 @@ template <class Value = void> using EditResult = std::expected<Value, EditError>
 inline constexpr double MIN_FONT_SIZE_PT = 1.0;
 inline constexpr double MAX_FONT_SIZE_PT = 1000.0;
 
+/// A change of one outline, in page coordinates: gets the outline, returns the new one.
+using Reshape = std::function<domain::Path(const domain::Path&)>;
+
+/// One selected piece a local reshape changes: a shape that is not a group, found inside the
+/// selection at any depth.
+struct ReshapedLeaf {
+    /// The selected top-level shape holding it (the piece itself when it was selected alone).
+    domain::ShapeId top;
+    /// The piece as it is now.
+    domain::Shape shape;
+    /// From the coordinates of the piece's parent to the page.
+    domain::Transform parent_to_page;
+    /// What the groups holding it multiply its opacity by.
+    double inherited_opacity = 1.0;
+    /// Its outline, in page coordinates.
+    domain::Path page_outline;
+};
+
+/// The selected pieces a reshape confined to a disc changes, found once when a drag starts:
+/// while it lasts only these are reworked, however large the rest of the selection is.
+struct LocalReshape {
+    /// The pieces, back to front.
+    std::vector<ReshapedLeaf> leaves;
+};
+
 /// The application service behind the interface: owns the document history and the
 /// selection, and turns each command into exactly one undoable step.
 class Editor {
@@ -260,14 +285,33 @@ public:
     EditResult<> reshape_selection(
         const std::function<domain::Path(const domain::Path&)>& reshape, EditAction action);
 
+    /// The selected pieces a reshape held at `centre` changes, prepared for a drag: the pieces
+    /// whose outline (with its control points) comes within `reach` of it, groups opened at any
+    /// depth. Pictures are left out, as `reshape_selection` leaves them.
+    /// @param centre where the reshape is held, in page coordinates
+    /// @param reach how far from it the reshape changes anything
+    /// @return the pieces, none when nothing selected is within reach
+    [[nodiscard]] LocalReshape prepare_local_reshape(domain::Point centre, double reach) const;
+
+    /// The prepared pieces reshaped, in page coordinates and with their own ids, the rest left
+    /// out: the preview of a reshaping drag, painted over the drawing with those ids hidden.
+    /// @param local the pieces, from `prepare_local_reshape`
+    /// @param reshape the change, applied to each outline in page coordinates; it must leave
+    ///        everything beyond the reach the pieces were prepared with as it is
+    [[nodiscard]] static std::vector<domain::Shape>
+    reshaped_leaves(const LocalReshape& local, const Reshape& reshape);
+
+    /// Reshapes the prepared pieces as one step, as `reshape_selection` would; every other
+    /// shape, and every other piece of their groups, is left exactly as it is.
+    /// @param local the pieces, from `prepare_local_reshape` on the current document
+    /// @param reshape the change, as for `reshaped_leaves`
+    /// @param action what the step is called
+    /// @return `NothingSelected` when no piece was prepared
+    EditResult<>
+    apply_local_reshape(const LocalReshape& local, const Reshape& reshape, EditAction action);
+
     /// Joins the outlines of the selection into the backmost shape (combine): holes cut where
     /// outlines overlap with opposite directions; the other shapes go away.
-    /// The selected shapes as `reshape_selection` would leave them, without changing anything:
-    /// the preview of a reshaping drag.
-    /// @param reshape the change, applied to each outline in page coordinates
-    [[nodiscard]] std::vector<domain::Shape>
-    reshaped_selection(const std::function<domain::Path(const domain::Path&)>& reshape) const;
-
     EditResult<> merge_selection();
 
     /// Splits each selected outline into pieces: every outer loop with its holes (break apart).
