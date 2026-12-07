@@ -9,6 +9,11 @@ target_link_libraries(borbadraw_showcase PRIVATE borba_draw_application borba_dr
 add_executable(borbadraw_bench bench/main.cpp)
 target_link_libraries(borbadraw_bench PRIVATE borba_draw_application borba_draw_infra borba_warnings)
 
+# The same drawing in the real window: panning, zooming, dragging, guides. `make bench`.
+find_package(Qt6 ${BORBA_QT_MINIMUM} REQUIRED COMPONENTS Test)
+add_executable(borbadraw_ui_bench ui_bench/main.cpp)
+target_link_libraries(borbadraw_ui_bench PRIVATE borba_draw_ui Qt6::Test borba_warnings)
+
 if(BUILD_TESTING)
     add_test(NAME tools.showcase
         COMMAND borbadraw_showcase

@@ -44,10 +44,11 @@ showcase: build ## Redraw the README showcase (docs/examples/showcase.bdraw and 
 		docs/examples/showcase.bdraw docs/images/showcase.png
 
 .PHONY: bench
-bench: ## Time a large traced ornament: painting, dragging, clicking, editing, saving (release)
+bench: ## Time a large traced ornament: engine (paint, click, edit, save) and window (pan, zoom, drag)
 	cmake --preset release
-	cmake --build --preset release --parallel $(JOBS) --target borbadraw_bench
+	cmake --build --preset release --parallel $(JOBS) --target borbadraw_bench borbadraw_ui_bench
 	QT_QPA_PLATFORM=offscreen ./build/release/tools/borbadraw_bench
+	QT_QPA_PLATFORM=offscreen ./build/release/tools/borbadraw_ui_bench
 
 .PHONY: translations
 translations: configure ## Refresh translations/*.ts from the sources (lupdate)
