@@ -23,6 +23,10 @@ constexpr double FIT_MARGIN_PX = 40.0;
 constexpr double PICK_PX = 4.0;
 /// Points within this many pixels of a snap line jump onto it.
 constexpr double SNAP_PX = 8.0;
+/// Outline widths a shape may stick out of its bounds by, markers included.
+constexpr double SCENE_REACH_FACTOR = 4.0;
+/// Pixels added around every shape's bounds when deciding whether it is in sight.
+constexpr double SCENE_PIXEL_MARGIN = 2.0;
 /// Coordinates closer than this many pixels count as lined up for the dynamic guides.
 constexpr double ALIGNED_PX = 0.5;
 /// A guide this close to the mouse, in pixels, can be grabbed.
@@ -182,12 +186,20 @@ void Canvas::set_view(const ViewTransform& view) {
 }
 
 void Canvas::show_preview(domain::Document preview) {
+    shapes_preview_.clear();
     preview_ = std::move(preview);
+    update();
+}
+
+void Canvas::show_shapes_preview(std::vector<domain::Shape> replacements) {
+    preview_.reset();
+    shapes_preview_ = std::move(replacements);
     update();
 }
 
 void Canvas::clear_preview() {
     preview_.reset();
+    shapes_preview_.clear();
     update();
 }
 
@@ -405,15 +417,19 @@ void Canvas::paintEvent(QPaintEvent* /*event*/) {
 
     paint_grid(painter);
 
-    painter.save();
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setTransform(view_.qt());
-    if (settings_.wireframe) {
-        infra::paint_wireframe(painter, document);
+    if (preview_) {
+        painter.save();
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setTransform(view_.qt());
+        if (settings_.wireframe) {
+            infra::paint_wireframe(painter, document);
+        } else {
+            infra::paint_layers(painter, document);
+        }
+        painter.restore();
     } else {
-        infra::paint_layers(painter, document);
+        paint_scene(painter);
     }
-    painter.restore();
 
     QPen border{theme::qt(domain::brand::MUTED)};
     border.setCosmetic(true);
@@ -564,20 +580,88 @@ domain::SnapField Canvas::snap_field(std::span<const domain::ShapeId> ignored) c
 }
 
 std::vector<domain::Rect> Canvas::object_boxes(std::span<const domain::ShapeId> ignored) const {
+    std::vector<std::uint64_t> moving;
+    moving.reserve(ignored.size());
+    for (const domain::ShapeId id : ignored) {
+        moving.push_back(id.value);
+    }
+    std::ranges::sort(moving);
     std::vector<domain::Rect> boxes;
-    for (const domain::Layer& layer : controller_.document().layers()) {
-        if (layer.visibility == domain::Visibility::Hidden) {
-            continue;
-        }
-        for (const domain::Shape& shape : layer.shapes) {
-            const bool moving = std::ranges::find(ignored, shape.id) != ignored.end();
-            const auto box = moving ? std::nullopt : domain::bounds(shape);
-            if (box) {
-                boxes.push_back(*box);
-            }
+    const auto entries = controller_.editor().index().entries();
+    boxes.reserve(entries.size());
+    for (const application::ShapeIndex::Entry& entry : entries) {
+        if (!std::ranges::binary_search(moving, entry.id.value)) {
+            boxes.push_back(entry.bounds);
         }
     }
     return boxes;
+}
+
+void Canvas::paint_scene(QPainter& painter) {
+    std::vector<std::uint64_t> excluded;
+    excluded.reserve(shapes_preview_.size());
+    for (const domain::Shape& shape : shapes_preview_) {
+        excluded.push_back(shape.id.value);
+    }
+    std::ranges::sort(excluded);
+    SceneKey key{
+        controller_.editor().generation(),
+        view_.qt(),
+        size(),
+        devicePixelRatioF(),
+        settings_.wireframe,
+        std::move(excluded)};
+    if (!scene_key_ || *scene_key_ != key) {
+        render_scene(key.excluded);
+        scene_key_ = std::move(key);
+    }
+    painter.drawImage(QPointF{}, scene_);
+    if (shapes_preview_.empty()) {
+        return;
+    }
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setTransform(view_.qt());
+    for (const domain::Shape& shape : shapes_preview_) {
+        if (settings_.wireframe) {
+            infra::paint_wireframe_shape(painter, shape);
+        } else {
+            infra::paint_shape(painter, shape);
+        }
+    }
+    painter.restore();
+}
+
+void Canvas::render_scene(const std::vector<std::uint64_t>& excluded) {
+    const qreal ratio = devicePixelRatioF();
+    scene_ = QImage{(QSizeF{size()} * ratio).toSize(), QImage::Format_ARGB32_Premultiplied};
+    scene_.setDevicePixelRatio(ratio);
+    scene_.fill(Qt::transparent);
+    const domain::Point corner = view_.to_document(QPointF{0.0, 0.0});
+    const domain::Point opposite =
+        view_.to_document(QPointF{static_cast<double>(width()), static_cast<double>(height())});
+    const domain::Rect visible = domain::Rect::spanning(corner, opposite);
+    const double pixel = view_.to_document_length(1.0);
+    const application::ShapeIndex& index = controller_.editor().index();
+    // Out of sight or being dragged: not painted. Markers and outlines stick out of the
+    // bounds, hence the generous margin.
+    const auto include = [&](const domain::Shape& shape) {
+        if (std::ranges::binary_search(excluded, shape.id.value)) {
+            return false;
+        }
+        const application::ShapeIndex::Entry* entry = index.find(shape.id);
+        return entry == nullptr ||
+               visible.intersects(entry->bounds.inflated(
+                   (SCENE_REACH_FACTOR * entry->reach) + (SCENE_PIXEL_MARGIN * pixel)));
+    };
+    QPainter scene{&scene_};
+    scene.setRenderHint(QPainter::Antialiasing);
+    scene.setTransform(view_.qt());
+    if (settings_.wireframe) {
+        infra::paint_wireframe(scene, controller_.document(), include);
+    } else {
+        infra::paint_layers(scene, controller_.document(), include);
+    }
 }
 
 void Canvas::paint_alignment(QPainter& painter) const {

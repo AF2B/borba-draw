@@ -5,6 +5,10 @@
 add_executable(borbadraw_showcase showcase/main.cpp)
 target_link_libraries(borbadraw_showcase PRIVATE borba_draw_application borba_draw_infra borba_warnings)
 
+# Timings of a large, finely cut drawing: `make bench`.
+add_executable(borbadraw_bench bench/main.cpp)
+target_link_libraries(borbadraw_bench PRIVATE borba_draw_application borba_draw_infra borba_warnings)
+
 if(BUILD_TESTING)
     add_test(NAME tools.showcase
         COMMAND borbadraw_showcase

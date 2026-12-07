@@ -7,6 +7,10 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <thread>
+#include <utility>
+#include <vector>
 
 #include "borba/draw/domain/raster.hpp"
 #include "borba/draw/infra/qt_engines.hpp"
@@ -44,6 +48,12 @@ theme::Mode saved_theme();
 /// palette, properties and layers.
 class SymbolsPanel;
 
+/// An image before and after a picture edit.
+struct PictureEdit {
+    std::shared_ptr<const domain::ImageData> before;
+    domain::ImageGeometry after;
+};
+
 class MainWindow final : public QMainWindow {
     Q_OBJECT
 
@@ -70,10 +80,15 @@ private:
     void build_help_menu();
     void build_page_menu();
     void build_bitmap_menu();
-    /// Replaces the pixels of every selected image with `edit` of them, as one step each.
+    /// Replaces the pixels of every selected image with `edit` of them, as one step each. The
+    /// work runs on its own thread, the window stays responsive, and each result lands if its
+    /// image is still there unchanged.
     /// @param edit the change, or nothing to leave an image alone
     void edit_selected_images(
         const std::function<std::optional<domain::Raster>(const domain::Raster&)>& edit);
+    /// Puts the pixels a picture edit made into the drawing.
+    /// @param results the image and its new pixels, by shape
+    void land_picture_edits(std::vector<std::pair<domain::ShapeId, PictureEdit>> results);
     void crop_image();
     void resample_images();
     void image_info();
@@ -166,6 +181,10 @@ private:
     QString recovery_file_;
     std::unique_ptr<QLockFile> recovery_lock_;
     SymbolsPanel* symbols_ = nullptr;
+    /// The picture edit under way, if any: one at a time.
+    std::optional<std::jthread> picture_job_;
+    /// The recent files the Open Recent menu lists.
+    QStringList shown_recent_;
 };
 
 } // namespace borba::draw::ui

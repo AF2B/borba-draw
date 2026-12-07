@@ -95,6 +95,7 @@ private:
     [[nodiscard]] std::optional<domain::LayerId> current_layer() const;
 
     DocumentController& controller_;
+    std::uint64_t shown_generation_ = DocumentController::NEVER_SEEN;
     QListWidget* list_ = nullptr;
     QPushButton* lock_ = nullptr;
     bool refreshing_ = false;
@@ -113,6 +114,7 @@ private:
     void refresh();
 
     DocumentController& controller_;
+    std::uint64_t shown_generation_ = DocumentController::NEVER_SEEN;
     QListWidget* list_ = nullptr;
 };
 
@@ -131,6 +133,7 @@ private:
     void go_to(int row);
 
     DocumentController& controller_;
+    std::uint64_t shown_generation_ = DocumentController::NEVER_SEEN;
     QListWidget* list_ = nullptr;
     bool refreshing_ = false;
 };
@@ -153,6 +156,7 @@ private:
     void refresh();
 
     DocumentController& controller_;
+    std::uint64_t shown_generation_ = DocumentController::NEVER_SEEN;
     QTabBar* tabs_ = nullptr;
     bool refreshing_ = false;
 };

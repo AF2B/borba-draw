@@ -1,5 +1,6 @@
 // The Bitmaps menu: tracing, background removal, cropping, tone changes and compression of
 // the images placed in the drawing.
+#include <QApplication>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -190,15 +191,56 @@ void MainWindow::edit_selected_images(
         show_failure(tr("Select an image."));
         return;
     }
+    if (picture_job_) {
+        controller_.inform(tr("Wait until the picture being edited is done."));
+        return;
+    }
+    std::vector<std::pair<domain::ShapeId, domain::ImageGeometry>> work;
+    work.reserve(images.size());
     for (const domain::Shape& shape : images) {
-        const auto& image = std::get<domain::ImageGeometry>(shape.geometry);
-        const auto changed = edit(infra::raster_of(image.data));
-        if (!changed || changed->empty()) {
+        work.emplace_back(shape.id, std::get<domain::ImageGeometry>(shape.geometry));
+    }
+    QApplication::setOverrideCursor(Qt::BusyCursor);
+    picture_job_.emplace([this, work = std::move(work), edit] {
+        std::vector<std::pair<domain::ShapeId, PictureEdit>> results;
+        for (const auto& [id, image] : work) {
+            if (!image.data) {
+                continue;
+            }
+            const auto changed = edit(infra::decoded_raster(*image.data));
+            if (changed && !changed->empty()) {
+                results.emplace_back(
+                    id,
+                    PictureEdit{
+                        image.data,
+                        domain::ImageGeometry{
+                            image.bounds, infra::encoded_like(*changed, image.data)}});
+            }
+        }
+        QMetaObject::invokeMethod(
+            this,
+            [this, results = std::move(results)] mutable {
+                land_picture_edits(std::move(results));
+            },
+            Qt::QueuedConnection);
+    });
+}
+
+void MainWindow::land_picture_edits(std::vector<std::pair<domain::ShapeId, PictureEdit>> results) {
+    QApplication::restoreOverrideCursor();
+    if (picture_job_) {
+        picture_job_->join();
+        picture_job_.reset();
+    }
+    for (auto& [id, edit] : results) {
+        // The image may have been deleted, edited or undone meanwhile: then the result is stale.
+        const auto found = controller_.document().find(id);
+        const auto* image =
+            found ? std::get_if<domain::ImageGeometry>(&found->get().geometry) : nullptr;
+        if (image == nullptr || image->data != edit.before) {
             continue;
         }
-        controller_.apply(controller_.editor().set_image(
-            shape.id,
-            domain::ImageGeometry{image.bounds, infra::encoded_like(*changed, image.data)}));
+        controller_.apply(controller_.editor().set_image(id, std::move(edit.after)));
     }
 }
 

@@ -804,15 +804,37 @@ std::expected<void, DocumentError> Document::remove_guide(std::size_t index) {
 }
 
 std::optional<Document::Location> Document::locate(ShapeId id) const {
-    for (std::size_t layer = 0; layer < current_layers().size(); ++layer) {
-        const auto& shapes = current_layers()[layer].shapes;
+    const auto& layers = current_layers();
+    const auto at_place = [&layers, id](const Location& place) {
+        return place.layer < layers.size() && place.index < layers[place.layer].shapes.size() &&
+               layers[place.layer].shapes[place.index].id == id;
+    };
+    if (const auto found = locations_.places.find(id.value);
+        found != locations_.places.end() && at_place(found->second)) {
+        return found->second;
+    }
+    // Not in the cache, or the cache is stale: look the slow way, and refill the cache only
+    // when the shape is there (a missing shape says nothing about the cache).
+    std::optional<Location> place;
+    for (std::size_t layer = 0; layer < layers.size() && !place; ++layer) {
+        const auto& shapes = layers[layer].shapes;
         for (std::size_t index = 0; index < shapes.size(); ++index) {
             if (shapes[index].id == id) {
-                return Location{layer, index};
+                place = Location{layer, index};
+                break;
             }
         }
     }
-    return std::nullopt;
+    if (place) {
+        locations_.places.clear();
+        for (std::size_t layer = 0; layer < layers.size(); ++layer) {
+            for (std::size_t index = 0; index < layers[layer].shapes.size(); ++index) {
+                locations_.places.insert_or_assign(
+                    layers[layer].shapes[index].id.value, Location{layer, index});
+            }
+        }
+    }
+    return place;
 }
 
 std::optional<std::size_t> Document::layer_index(LayerId layer) const {

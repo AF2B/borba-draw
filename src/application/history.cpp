@@ -22,6 +22,7 @@ void History::commit(domain::Document next, EditAction action) {
     }
     present_ = Revision{std::move(next), action, next_number_++};
     future_.clear();
+    ++generation_;
 }
 
 std::optional<EditAction> History::undo() {
@@ -32,6 +33,7 @@ std::optional<EditAction> History::undo() {
     future_.push_back(std::move(present_));
     present_ = std::move(past_.back());
     past_.pop_back();
+    ++generation_;
     return action;
 }
 
@@ -42,6 +44,7 @@ std::optional<EditAction> History::redo() {
     past_.push_back(std::move(present_));
     present_ = std::move(future_.back());
     future_.pop_back();
+    ++generation_;
     return present_.action;
 }
 
@@ -85,10 +88,12 @@ void History::reset(domain::Document initial) {
     past_.clear();
     future_.clear();
     present_ = Revision{std::move(initial), std::nullopt, next_number_++};
+    ++generation_;
 }
 
 void History::amend(domain::Document current) {
     present_.document = std::move(current);
+    ++generation_;
 }
 
 } // namespace borba::draw::application

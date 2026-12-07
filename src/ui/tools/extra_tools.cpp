@@ -40,7 +40,7 @@ domain::Point constrained(domain::Point start, domain::Point end) {
 void select_touched(DocumentController& controller, const domain::Rect& area) {
     auto& editor = controller.editor();
     if (editor.selection().empty()) {
-        editor.select(editor.document().shapes_in(area, domain::AreaSelection::Touching));
+        editor.select(editor.index().shapes_in(area, domain::AreaSelection::Touching));
     }
 }
 
@@ -109,7 +109,7 @@ void EyedropperTool::press(const PointerEvent& event) {
         return;
     }
     auto& controller = host().controller();
-    const auto hit = controller.document().shape_at(event.document, host().pick_tolerance());
+    const auto hit = controller.editor().index().shape_at(event.document, host().pick_tolerance());
     const auto found = hit ? controller.document().find(*hit) : std::nullopt;
     if (!found) {
         return;

@@ -306,6 +306,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Forma (nós)</translation>
     </message>
     <message>
+        <source>Bend</source>
+        <translation>Moldar</translation>
+    </message>
+    <message>
         <source>Rectangle</source>
         <translation>Retângulo</translation>
     </message>
@@ -1149,6 +1153,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Selecione uma imagem.</translation>
     </message>
     <message>
+        <source>Wait until the picture being edited is done.</source>
+        <translation>Aguarde terminar a edição da imagem em andamento.</translation>
+    </message>
+    <message>
         <source>Select an image and the shape it is cropped to.</source>
         <translation>Selecione uma imagem e o objeto que define o recorte.</translation>
     </message>
@@ -1814,6 +1822,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Engraving Hatch</source>
         <translation>Hachura de gravação</translation>
+    </message>
+    <message>
+        <source>Bend</source>
+        <translation>Moldar</translation>
     </message>
     <message>
         <source>New Symbol</source>
@@ -2609,6 +2621,14 @@ Total: %8</translation>
     <message>
         <source>Measure: drag between two points; Shift keeps 15° steps.</source>
         <translation>Medir: arraste entre dois pontos; Shift mantém passos de 15°.</translation>
+    </message>
+    <message>
+        <source>Bend reach: %1 mm</source>
+        <translation>Alcance da dobra: %1 mm</translation>
+    </message>
+    <message>
+        <source>Bend: drag a line and it follows like hot iron — from an end it bends the end, from the middle it makes an arc. [ and ] change the reach (%1 mm).</source>
+        <translation>Moldar: arraste uma linha e ela acompanha como ferro quente — pela ponta entorta a ponta, pelo meio forma um arco. [ e ] mudam o alcance (%1 mm).</translation>
     </message>
     <message>
         <source>Envelope: drag the corners and the middles of the sides to bend the selection; Enter applies, Escape cancels.</source>
@@ -3653,6 +3673,10 @@ Total: %8</translation>
     <message>
         <source>Select an image.</source>
         <translation>Selecione uma imagem.</translation>
+    </message>
+    <message>
+        <source>Wait until the picture being edited is done.</source>
+        <translation>Aguarde terminar a edição da imagem em andamento.</translation>
     </message>
     <message>
         <source>Select an image and the shape it is cropped to.</source>

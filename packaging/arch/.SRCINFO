@@ -1,6 +1,6 @@
 pkgbase = borba-draw
 	pkgdesc = BorbaDraw: vector illustration with the BORBA look (Qt 6, C++23)
-	pkgver = 3.3.0
+	pkgver = 3.4.0
 	pkgrel = 1
 	url = https://github.com/AF2B/borba-draw
 	arch = x86_64
@@ -14,7 +14,7 @@ pkgbase = borba-draw
 	optdepends = qt6-translations: Qt dialogs in Brazilian Portuguese
 	optdepends = qt6-imageformats: TIFF, WebP and other image formats
 	optdepends = inkscape: import of CorelDRAW, EPS and old Illustrator files
-	source = git+https://github.com/AF2B/borba-draw.git#tag=v3.3.0
+	source = git+https://github.com/AF2B/borba-draw.git#tag=v3.4.0
 	sha256sums = SKIP
 
 pkgname = borba-draw

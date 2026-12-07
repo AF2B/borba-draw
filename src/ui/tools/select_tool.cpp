@@ -139,7 +139,7 @@ void SelectTool::press(const PointerEvent& event) {
         drag_ = handle_ == Handle::Rotate ? Drag::Rotate : Drag::Scale;
         return;
     }
-    if (const auto hit = editor.document().shape_at(event.document, host().pick_tolerance())) {
+    if (const auto hit = editor.index().shape_at(event.document, host().pick_tolerance())) {
         if (additive_) {
             editor.toggle(*hit);
             host().controller().touch();
@@ -178,10 +178,11 @@ void SelectTool::move(const PointerEvent& event) {
     current_screen_ = event.screen;
     switch (drag_) {
     case Drag::None: {
-        const auto& document = host().controller().document();
         if (const auto handle = handle_at(event.screen)) {
             host().set_cursor(cursor_for(*handle));
-        } else if (document.shape_at(event.document, host().pick_tolerance())) {
+        } else if (
+            host().controller().editor().index().shape_at(
+                event.document, host().pick_tolerance())) {
             host().set_cursor(Qt::SizeAllCursor);
         } else if (host().guide_at(event.screen)) {
             host().set_cursor(Qt::SplitHCursor);
@@ -265,7 +266,7 @@ void SelectTool::release(const PointerEvent& event) {
 
 void SelectTool::double_click(const PointerEvent& event) {
     auto& controller = host().controller();
-    const auto hit = controller.document().shape_at(event.document, host().pick_tolerance());
+    const auto hit = controller.editor().index().shape_at(event.document, host().pick_tolerance());
     const auto found = hit ? controller.document().find(*hit) : std::nullopt;
     if (!hit || !found) {
         return;
@@ -452,16 +453,11 @@ domain::Transform SelectTool::rotate_transform(const PointerEvent& event) const 
 }
 
 void SelectTool::preview(const domain::Transform& transform) {
-    domain::Document preview = host().controller().document();
-    for (const domain::ShapeId id : host().controller().editor().selection().ids()) {
-        const auto moved = preview.update(id, [&transform](domain::Shape& shape) {
-            shape = domain::transformed(std::move(shape), transform);
-        });
-        if (!moved) {
-            return;
-        }
+    std::vector<domain::Shape> moved = host().controller().editor().selected_shapes();
+    for (domain::Shape& shape : moved) {
+        shape = domain::transformed(std::move(shape), transform);
     }
-    host().show_preview(std::move(preview));
+    host().show_shapes_preview(std::move(moved));
 }
 
 void SelectTool::finish_area(const PointerEvent& event) {
@@ -469,7 +465,7 @@ void SelectTool::finish_area(const PointerEvent& event) {
     const domain::Rect area = domain::Rect::spanning(start_, event.document);
     const auto mode = event.screen.x() >= start_screen_.x() ? domain::AreaSelection::Enclosed
                                                             : domain::AreaSelection::Touching;
-    std::vector<domain::ShapeId> found = editor.document().shapes_in(area, mode);
+    std::vector<domain::ShapeId> found = editor.index().shapes_in(area, mode);
     if (additive_) {
         const auto current = editor.selection().ids();
         found.insert(found.begin(), current.begin(), current.end());

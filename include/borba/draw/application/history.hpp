@@ -55,6 +55,7 @@ enum class EditAction : std::uint8_t {
     ReduceNodes,
     Corners,
     Hatch,
+    Bend,
     MakeSymbol,
     PlaceSymbol,
     EditSymbol,
@@ -83,6 +84,12 @@ public:
     /// Identity of the current state: equal revisions mean equal documents.
     [[nodiscard]] std::uint64_t revision() const {
         return present_.number;
+    }
+
+    /// A number that changes whenever the current document does, by any route (edits, undo,
+    /// redo, page changes): caches keyed on it never show a stale document.
+    [[nodiscard]] std::uint64_t generation() const {
+        return generation_;
     }
 
     /// Makes `next` current; the redo list is dropped.
@@ -127,6 +134,7 @@ private:
     Revision present_;
     std::vector<Revision> future_;
     std::uint64_t next_number_;
+    std::uint64_t generation_ = 0;
 };
 
 } // namespace borba::draw::application

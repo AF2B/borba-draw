@@ -50,6 +50,17 @@ Path with_corners(const Path& path, double radius, CornerStyle style);
 /// @param angle_degrees direction of the lines, counter-clockwise from horizontal
 Path hatch(const Path& outline, double spacing, double angle_degrees);
 
+/// The outline pulled at `grab` by `pull`, like a hot bar on the anvil: every point within
+/// `reach` of the grab follows by a share that fades smoothly from all of the pull at the grab
+/// to nothing at `reach`, and points beyond stay put. Straight sides and long curves near the
+/// grab are first split into short curves, so they bend into arcs instead of shearing. Pulling
+/// at an end bends the end; pulling in the middle draws an arc.
+/// @param path the outline, in the coordinates of `grab`
+/// @param grab where it is held
+/// @param pull how far that point moves
+/// @param reach how far the bend spreads; nothing changes when it is not positive
+Path bent(const Path& path, Point grab, Vector pull, double reach);
+
 /// The part of a picture that is not margin: transparent pixels and the border colour within
 /// `tolerance_percent` count as margin. Nothing when everything is margin.
 /// @param raster the picture

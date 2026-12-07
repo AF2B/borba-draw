@@ -75,7 +75,7 @@ void NodeTool::press(const PointerEvent& event) {
     }
     selected_.clear();
     auto& editor = host().controller().editor();
-    const auto hit = editor.document().shape_at(event.document, host().pick_tolerance());
+    const auto hit = editor.index().shape_at(event.document, host().pick_tolerance());
     const auto found = hit ? editor.document().find(*hit) : std::nullopt;
     if (hit && found) {
         editor.select({*hit});
@@ -313,13 +313,9 @@ void NodeTool::preview_path(const domain::Path& path) {
     if (!current) {
         return;
     }
-    domain::Document preview = host().controller().document();
-    const auto edited = preview.update(current->shape.get().id, [&path](domain::Shape& shape) {
-        shape.geometry = domain::PathGeometry{path};
-    });
-    if (edited) {
-        host().show_preview(std::move(preview));
-    }
+    domain::Shape edited = current->shape.get();
+    edited.geometry = domain::PathGeometry{path};
+    host().show_shapes_preview({std::move(edited)});
 }
 
 } // namespace borba::draw::ui

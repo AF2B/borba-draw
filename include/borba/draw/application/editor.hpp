@@ -12,6 +12,7 @@
 
 #include "borba/draw/application/history.hpp"
 #include "borba/draw/application/selection.hpp"
+#include "borba/draw/application/shape_index.hpp"
 #include "borba/draw/domain/arrange.hpp"
 #include "borba/draw/domain/document.hpp"
 #include "borba/draw/domain/ports.hpp"
@@ -85,6 +86,15 @@ public:
 
     /// Whether the document changed since it was last saved or opened.
     [[nodiscard]] bool modified() const;
+
+    /// Changes whenever the document does: a key for caches of anything drawn from it.
+    [[nodiscard]] std::uint64_t generation() const {
+        return history_.generation();
+    }
+
+    /// The shapes of the page being edited with their bounds, rebuilt when the document
+    /// changes; use it for clicks, area selection and snapping instead of the document.
+    [[nodiscard]] const ShapeIndex& index() const;
 
     /// Records that the current state is on disk.
     void mark_saved();
@@ -252,6 +262,12 @@ public:
 
     /// Joins the outlines of the selection into the backmost shape (combine): holes cut where
     /// outlines overlap with opposite directions; the other shapes go away.
+    /// The selected shapes as `reshape_selection` would leave them, without changing anything:
+    /// the preview of a reshaping drag.
+    /// @param reshape the change, applied to each outline in page coordinates
+    [[nodiscard]] std::vector<domain::Shape>
+    reshaped_selection(const std::function<domain::Path(const domain::Path&)>& reshape) const;
+
     EditResult<> merge_selection();
 
     /// Splits each selected outline into pieces: every outer loop with its holes (break apart).
@@ -449,6 +465,9 @@ private:
     History history_;
     Selection selection_;
     std::uint64_t saved_revision_;
+    /// The index of the current document, built when first asked for.
+    mutable std::optional<ShapeIndex> index_;
+    mutable std::uint64_t index_generation_ = 0;
 };
 
 } // namespace borba::draw::application

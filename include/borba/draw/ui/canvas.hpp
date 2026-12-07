@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QImage>
 #include <QPlainTextEdit>
+#include <QTransform>
 #include <QWidget>
 #include <array>
 #include <memory>
@@ -99,6 +101,7 @@ public:
     [[nodiscard]] const ViewTransform& view() const override;
     void set_view(const ViewTransform& view) override;
     void show_preview(domain::Document preview) override;
+    void show_shapes_preview(std::vector<domain::Shape> replacements) override;
     void clear_preview() override;
     void refresh() override;
     [[nodiscard]] domain::Point
@@ -158,6 +161,10 @@ private:
     /// @param ignored the shapes moving with it
     void track_alignment(const domain::Rect& box, std::span<const domain::ShapeId> ignored) const;
     void paint_alignment(QPainter& painter) const;
+    /// Paints the drawing from the scene cache, redrawing the cache first when the document,
+    /// the view or the shapes being dragged changed; dragged shapes are painted on top.
+    void paint_scene(QPainter& painter);
+    void render_scene(const std::vector<std::uint64_t>& excluded);
     [[nodiscard]] const domain::Document& shown() const;
     void paint_grid(QPainter& painter) const;
     void paint_guides(QPainter& painter) const;
@@ -190,6 +197,23 @@ private:
     std::unique_ptr<Tool> retired_placement_;
     ToolKind active_ = ToolKind::Select;
     std::optional<domain::Document> preview_;
+    /// Shapes standing in for others while they are dragged.
+    std::vector<domain::Shape> shapes_preview_;
+
+    /// What the scene cache shows; it is redrawn when any of it changes.
+    struct SceneKey {
+        std::uint64_t generation = 0;
+        QTransform view;
+        QSize size;
+        qreal ratio = 1.0;
+        bool wireframe = false;
+        std::vector<std::uint64_t> excluded; ///< Ids being dragged, left out.
+
+        friend bool operator==(const SceneKey&, const SceneKey&) = default;
+    };
+    /// The drawing painted once at the current view, transparent around the shapes.
+    QImage scene_;
+    std::optional<SceneKey> scene_key_;
     std::optional<domain::Point> cursor_position_;
     std::optional<QPointF> pan_from_;
     std::optional<domain::Guide> pending_guide_;

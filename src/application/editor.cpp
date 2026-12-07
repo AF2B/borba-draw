@@ -97,6 +97,14 @@ bool Editor::modified() const {
     return history_.revision() != saved_revision_;
 }
 
+const ShapeIndex& Editor::index() const {
+    if (!index_ || index_generation_ != history_.generation()) {
+        index_.emplace(document());
+        index_generation_ = history_.generation();
+    }
+    return *index_;
+}
+
 void Editor::mark_saved() {
     saved_revision_ = history_.revision();
 }

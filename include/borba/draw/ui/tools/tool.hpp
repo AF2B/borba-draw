@@ -20,6 +20,7 @@ namespace borba::draw::ui {
 enum class ToolKind : std::uint8_t {
     Select,
     Node,
+    Bend,
     Rectangle,
     Ellipse,
     Polygon,
@@ -41,6 +42,7 @@ enum class ToolKind : std::uint8_t {
 inline constexpr std::array ALL_TOOLS{
     ToolKind::Select,
     ToolKind::Node,
+    ToolKind::Bend,
     ToolKind::Rectangle,
     ToolKind::Ellipse,
     ToolKind::Polygon,
@@ -108,6 +110,12 @@ public:
     /// Shows this document instead of the real one until the preview is cleared.
     /// @param preview the document shown
     virtual void show_preview(domain::Document preview) = 0;
+
+    /// Shows these shapes in place of the shapes with the same ids, painted in front, until the
+    /// preview is cleared. Much cheaper than a whole document while dragging: the rest of the
+    /// drawing is painted once and reused.
+    /// @param replacements the shapes as they would be after the drag
+    virtual void show_shapes_preview(std::vector<domain::Shape> replacements) = 0;
 
     virtual void clear_preview() = 0;
 

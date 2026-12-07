@@ -55,6 +55,19 @@ public:
     /// Announces a change that did not go through `apply` (selection, undo).
     void touch();
 
+    /// Whether the document itself changed since `seen` was taken, updating `seen`: widgets
+    /// that show only the document skip the many changes that only touch the selection.
+    /// @param seen the document generation the caller last showed
+    [[nodiscard]] bool document_changed_since(std::uint64_t& seen) const {
+        const std::uint64_t now = editor_.generation();
+        const bool changed = now != seen;
+        seen = now;
+        return changed;
+    }
+
+    /// A generation no document ever has: widgets start with it so their first look refreshes.
+    static constexpr std::uint64_t NEVER_SEEN = ~std::uint64_t{0};
+
     /// @param error why something failed
     void report(const application::EditError& error);
 

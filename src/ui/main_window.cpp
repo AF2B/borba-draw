@@ -85,6 +85,7 @@ struct ToolEntry {
 constexpr std::array TOOL_ENTRIES{
     ToolEntry{ToolKind::Select, QT_TRANSLATE_NOOP("MainWindow", "Pick"), {"V", nullptr}},
     ToolEntry{ToolKind::Node, QT_TRANSLATE_NOOP("MainWindow", "Shape (nodes)"), {"N", "F10"}},
+    ToolEntry{ToolKind::Bend, QT_TRANSLATE_NOOP("MainWindow", "Bend"), {"G", nullptr}},
     ToolEntry{ToolKind::Rectangle, QT_TRANSLATE_NOOP("MainWindow", "Rectangle"), {"R", "F6"}},
     ToolEntry{ToolKind::Ellipse, QT_TRANSLATE_NOOP("MainWindow", "Ellipse"), {"E", "F7"}},
     ToolEntry{ToolKind::Polygon, QT_TRANSLATE_NOOP("MainWindow", "Polygon"), {"Y", nullptr}},
@@ -598,8 +599,12 @@ void MainWindow::refresh_title() {
 }
 
 void MainWindow::refresh_recent() {
-    recent_menu_->clear();
     const QStringList recent = QSettings{}.value(QString::fromLatin1(RECENT_KEY)).toStringList();
+    if (recent == shown_recent_ && !recent_menu_->isEmpty()) {
+        return; // Most changes are edits and clicks: the list rarely moves.
+    }
+    shown_recent_ = recent;
+    recent_menu_->clear();
     for (const QString& path : recent) {
         recent_menu_->addAction(path, this, [this, path] { open_path(path); });
     }

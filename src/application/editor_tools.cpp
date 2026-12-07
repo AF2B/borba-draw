@@ -623,6 +623,15 @@ Shape Editor::reshaped(
     return result;
 }
 
+std::vector<Shape>
+Editor::reshaped_selection(const std::function<domain::Path(const domain::Path&)>& reshape) const {
+    std::vector<Shape> shapes = selected_shapes();
+    for (Shape& shape : shapes) {
+        shape = reshaped(shape, {}, reshape);
+    }
+    return shapes;
+}
+
 EditResult<> Editor::reshape_selection(
     const std::function<domain::Path(const domain::Path&)>& reshape, EditAction action) {
     const std::vector<Shape> selected = selected_shapes();

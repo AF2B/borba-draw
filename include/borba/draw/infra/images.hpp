@@ -38,6 +38,10 @@ bool is_readable_image(const QString& path);
 /// @param data the encoded image
 domain::Raster raster_of(const std::shared_ptr<const domain::ImageData>& data);
 
+/// The pixels of an encoded image, decoded on the spot: safe on any thread, never cached.
+/// @param data the encoded image
+domain::Raster decoded_raster(const domain::ImageData& data);
+
 /// Pixels as a Qt image, straight alpha.
 /// @param raster the pixels
 QImage image_of(const domain::Raster& raster);

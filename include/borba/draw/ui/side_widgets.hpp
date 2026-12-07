@@ -50,6 +50,7 @@ private:
     void refresh_document_colors();
 
     DocumentController& controller_;
+    std::uint64_t shown_generation_ = DocumentController::NEVER_SEEN;
     QWidget* document_colors_ = nullptr;
 };
 

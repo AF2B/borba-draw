@@ -708,7 +708,11 @@ LayersPanel::LayersPanel(DocumentController& controller, QWidget* parent)
             return;
         }
     });
-    connect(&controller_, &DocumentController::changed, this, &LayersPanel::refresh);
+    connect(&controller_, &DocumentController::changed, this, [this] {
+        if (controller_.document_changed_since(shown_generation_)) {
+            refresh();
+        }
+    });
     refresh();
 }
 
@@ -755,7 +759,11 @@ HistoryPanel::HistoryPanel(DocumentController& controller, QWidget* parent)
     layout->setContentsMargins({});
     layout->addWidget(list_);
     connect(list_, &QListWidget::currentRowChanged, this, &HistoryPanel::go_to);
-    connect(&controller_, &DocumentController::changed, this, &HistoryPanel::refresh);
+    connect(&controller_, &DocumentController::changed, this, [this] {
+        if (controller_.document_changed_since(shown_generation_)) {
+            refresh();
+        }
+    });
     refresh();
 }
 
@@ -829,7 +837,11 @@ StylesPanel::StylesPanel(DocumentController& controller, QWidget* parent)
                 controller_.editor().remove_style(static_cast<std::size_t>(list_->currentRow())));
         }
     });
-    connect(&controller_, &DocumentController::changed, this, &StylesPanel::refresh);
+    connect(&controller_, &DocumentController::changed, this, [this] {
+        if (controller_.document_changed_since(shown_generation_)) {
+            refresh();
+        }
+    });
     refresh();
 }
 
@@ -893,7 +905,11 @@ PagesBar::PagesBar(DocumentController& controller, QWidget* parent)
     connect(remove, &QPushButton::clicked, this, [this] {
         controller_.apply(controller_.editor().remove_sheet(controller_.document().active_sheet()));
     });
-    connect(&controller_, &DocumentController::changed, this, &PagesBar::refresh);
+    connect(&controller_, &DocumentController::changed, this, [this] {
+        if (controller_.document_changed_since(shown_generation_)) {
+            refresh();
+        }
+    });
     refresh();
 }
 
