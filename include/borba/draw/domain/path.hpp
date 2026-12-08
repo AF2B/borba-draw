@@ -93,6 +93,27 @@ std::optional<Rect> bounds(const Path& path);
 /// @param point the point tested
 bool encloses(const Path& path, Point point);
 
+/// A filled area flattened once, for testing many points against it: `encloses` flattens the
+/// outline on every call.
+class Region {
+public:
+    /// @param outline the area, every sub-path closed, non-zero rule
+    explicit Region(const Path& outline);
+
+    /// Whether the point is inside the area.
+    /// @param point the point tested
+    [[nodiscard]] bool encloses(Point point) const;
+
+    /// Bounds of the area, or nothing when it is empty.
+    [[nodiscard]] const std::optional<Rect>& bounds() const {
+        return bounds_;
+    }
+
+private:
+    std::vector<Polyline> polylines_;
+    std::optional<Rect> bounds_;
+};
+
 /// Shortest distance from the point to the outline; infinite for an empty path.
 /// @param path the outline
 /// @param point the point measured

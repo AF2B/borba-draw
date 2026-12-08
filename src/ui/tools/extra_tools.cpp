@@ -333,9 +333,6 @@ void EraserTool::release(const PointerEvent& event) {
         }
         const domain::Path stroke{{line}};
         auto& controller = host().controller();
-        if (const auto area = domain::bounds(stroke)) {
-            select_touched(controller, area->inflated(width()));
-        }
         controller.apply(controller.editor().erase(stroke, width()));
     }
     points_.clear();
