@@ -333,7 +333,17 @@ void EraserTool::release(const PointerEvent& event) {
         }
         const domain::Path stroke{{line}};
         auto& controller = host().controller();
-        controller.apply(controller.editor().erase(stroke, width()));
+        auto& editor = controller.editor();
+        const domain::Path area = editor.eraser_area(stroke, width());
+        std::vector<domain::ShapeId> pictures = editor.pictures_under_eraser(area);
+        const auto erased = editor.erase(stroke, width());
+        // Pictures are rubbed out apart from the shapes: their pixels alone are no failure.
+        if (erased || pictures.empty()) {
+            controller.apply(erased);
+        }
+        if (!pictures.empty()) {
+            host().rub_pictures(std::move(pictures), area);
+        }
     }
     points_.clear();
     host().refresh();
@@ -369,7 +379,7 @@ void EraserTool::cancel() {
 
 QString EraserTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "Eraser: drag over shapes to rub out what the pen covers.");
+        "Tools", "Eraser: drag over shapes and pictures to rub out what the pen covers.");
 }
 
 double EraserTool::width() const {

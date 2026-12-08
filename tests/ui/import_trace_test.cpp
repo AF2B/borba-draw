@@ -173,6 +173,35 @@ TEST_CASE("bitmap commands change the selected image and undo restores it", "[ui
     REQUIRE(canvas.controller().editor().undo() == application::EditAction::EditImage);
 }
 
+TEST_CASE("the eraser makes the pixels it sweeps over transparent", "[ui][bitmaps][erase]") {
+    ui::MainWindow window;
+    const domain::ShapeId id = place_picture(window);
+    ui::Canvas& canvas = canvas_of(window);
+    const auto placed = canvas.controller().document().find(id);
+    REQUIRE(placed.has_value());
+    const domain::Rect bounds = *domain::bounds(placed->get());
+    const QPoint middle = canvas.view().to_screen(bounds.center()).toPoint();
+    const QPoint left = canvas.view().to_screen({bounds.min.x, bounds.center().y}).toPoint();
+    canvas.set_tool(ui::ToolKind::Eraser);
+    QTest::mousePress(&canvas, Qt::LeftButton, Qt::NoModifier, left);
+    QTest::mouseMove(&canvas, (left + middle) / 2);
+    QTest::mouseMove(&canvas, middle);
+    QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, middle);
+    QElapsedTimer waited;
+    waited.start();
+    while (canvas.controller().editor().next_undo() != application::EditAction::EditImage &&
+           waited.elapsed() < PICTURE_EDIT_TIMEOUT_MS) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, PICTURE_EDIT_POLL_MS);
+    }
+    REQUIRE(canvas.controller().editor().next_undo() == application::EditAction::EditImage);
+    const auto found = canvas.controller().document().find(id);
+    REQUIRE(found.has_value());
+    const auto& image = std::get<domain::ImageGeometry>(found->get().geometry);
+    const domain::Raster raster = infra::raster_of(image.data);
+    REQUIRE(raster.at(PICTURE_SIDE / 4, PICTURE_SIDE / 2).alpha == 0);
+    REQUIRE(raster.at(0, 0).alpha == domain::Color::CHANNEL_MAX);
+}
+
 TEST_CASE("picked points reach the command and hand the mouse back", "[ui][production]") {
     ui::MainWindow window;
     window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);

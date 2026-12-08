@@ -129,6 +129,11 @@ public:
     /// @param guide where it is shown
     virtual void show_guide_preview(std::size_t index, domain::Guide guide) = 0;
 
+    /// Rubs out the pixels of pictures an eraser swept, in the background.
+    /// @param pictures the image shapes reached
+    /// @param area the area swept, in page coordinates
+    virtual void rub_pictures(std::vector<domain::ShapeId> pictures, domain::Path area) = 0;
+
     virtual void clear_preview() = 0;
 
     /// Repaints the tool overlay.

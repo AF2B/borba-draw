@@ -210,6 +210,20 @@ TEST_CASE("the eraser rubs out the members of a group", "[editor][erase]") {
     REQUIRE(pieces_of_line(members->children[1]) == 1);
 }
 
+TEST_CASE("the eraser names the pictures it reaches for their pixels", "[editor][erase]") {
+    Fixture fixture;
+    domain::Shape picture;
+    picture.geometry = domain::ImageGeometry{{{0, 40}, {100, 60}}, nullptr};
+    const auto image = fixture.editor.add(picture);
+    const auto beside = fixture.editor.add(line({0, 50}, {100, 50}));
+    REQUIRE(image);
+    REQUIRE(beside);
+    fixture.editor.clear_selection();
+    const domain::Path area = fixture.editor.eraser_area(sweep({40, 45}, {60, 55}), 4.0);
+    REQUIRE(fixture.editor.pictures_under_eraser(area) == std::vector{*image});
+    REQUIRE(fixture.editor.pictures_under_eraser(sweep({150, 150}, {160, 160})).empty());
+}
+
 TEST_CASE("an eraser crossing nothing says so", "[editor][erase]") {
     Fixture fixture;
     fixture.draw({0, 0}, {10, 10});

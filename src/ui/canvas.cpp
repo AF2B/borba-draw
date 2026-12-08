@@ -246,6 +246,10 @@ void Canvas::show_shapes_preview(std::vector<domain::Shape> replacements) {
     update();
 }
 
+void Canvas::rub_pictures(std::vector<domain::ShapeId> pictures, domain::Path area) {
+    Q_EMIT pictures_rubbed(std::move(pictures), std::move(area));
+}
+
 void Canvas::show_guide_preview(std::size_t index, domain::Guide guide) {
     moved_guide_ = {index, guide};
     update();
