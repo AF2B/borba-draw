@@ -4,8 +4,10 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
+#include "borba/draw/domain/reshape.hpp"
 #include "borba/draw/domain/warp.hpp"
 #include "borba/draw/ui/tools/tool.hpp"
 
@@ -165,15 +167,33 @@ public:
     [[nodiscard]] QString hint() const override;
 
 private:
+    /// A node placed so far, in page coordinates.
     struct Node {
         domain::Point anchor;
-        domain::Point handle;
+        domain::Point out; ///< The handle toward the next node; the anchor on a corner.
+        domain::Point in;  ///< The handle toward the previous node; the anchor on a corner.
     };
 
-    [[nodiscard]] domain::Path path(domain::Closure closure) const;
+    /// An open line of the drawing the pen picked up at one of its ends.
+    struct Continuation {
+        domain::ShapeId shape;
+        std::size_t subpath = 0;
+        domain::PathEnd end = domain::PathEnd::Finish;
+        domain::Transform to_local; ///< From the page into the shape's own coordinates.
+    };
+
+    /// The open line end under a screen point, if any, and where it is on the page.
+    [[nodiscard]] std::optional<std::pair<Continuation, domain::Point>>
+    open_end_at(QPointF screen) const;
+    /// Where a click places the next anchor: snapped, and on a 15° step with Shift.
+    [[nodiscard]] domain::Point anchor_for(const PointerEvent& event) const;
+    [[nodiscard]] static domain::Path path(const std::vector<Node>& nodes, domain::Closure closure);
     void finish(domain::Closure closure);
+    /// Joins the nodes placed to the open line they started on.
+    void draw_on(DocumentController& controller, const Continuation& continuation) const;
 
     std::vector<Node> nodes_;
+    std::optional<Continuation> continuation_;
     bool dragging_ = false;
     domain::Point hover_;
 };

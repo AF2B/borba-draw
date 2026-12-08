@@ -2595,8 +2595,8 @@ Total: %8</translation>
         <translation>Linha de 2 pontos: arraste do início ao fim. Shift mantém passos de 15°.</translation>
     </message>
     <message>
-        <source>Bézier: click for corners, drag for smooth nodes. Click the first node to close; Enter, double click or right click to finish; Backspace removes the last node; Esc cancels.</source>
-        <translation>Bézier: clique para cantos, arraste para nós suaves. Clique no primeiro nó para fechar; Enter, clique duplo ou clique direito para terminar; Backspace remove o último nó; Esc cancela.</translation>
+        <source>Bézier: click for corners, drag for smooth nodes; Alt while dragging breaks the node, Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the first node to close; Enter, double click or right click to finish; Backspace removes the last node; Esc cancels.</source>
+        <translation>Bézier: clique para cantos, arraste para nós suaves; Alt durante o arraste quebra o nó, Shift trava em passos de 15°. Comece na ponta de uma linha aberta para continuá-la. Clique no primeiro nó para fechar; Enter, clique duplo ou clique direito para terminar; Backspace remove o último nó; Esc cancela.</translation>
     </message>
     <message>
         <source>Freehand: drag to draw; ending where you started closes the shape.</source>

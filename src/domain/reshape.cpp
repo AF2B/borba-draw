@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 #include "borba/draw/domain/curve_fit.hpp"
 #include "borba/draw/domain/overloaded.hpp"
@@ -633,6 +634,29 @@ bool within_bend(const Path& path, Point grab, double reach) {
         }
         return false;
     });
+}
+
+std::optional<Path>
+continued(Path path, std::size_t subpath, PathEnd end, const SubPath& extension) {
+    if (subpath >= path.subpaths.size() || path.subpaths[subpath].closure != Closure::Open) {
+        return std::nullopt;
+    }
+    SubPath& line = path.subpaths[subpath];
+    switch (end) {
+    case PathEnd::Finish:
+        line.segments.insert(
+            line.segments.end(), extension.segments.begin(), extension.segments.end());
+        break;
+    case PathEnd::Start: {
+        SubPath drawn_on = reversed(extension);
+        drawn_on.closure = Closure::Open;
+        drawn_on.segments.insert(
+            drawn_on.segments.end(), line.segments.begin(), line.segments.end());
+        line = std::move(drawn_on);
+        break;
+    }
+    }
+    return path;
 }
 
 namespace {

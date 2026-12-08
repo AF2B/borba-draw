@@ -69,6 +69,22 @@ Path bent(const Path& path, Point grab, Vector pull, double reach);
 /// @param reach how far the bend spreads; nothing is within it when it is not positive
 bool within_bend(const Path& path, Point grab, double reach);
 
+/// One end of an open sub-path.
+enum class PathEnd : std::uint8_t {
+    Start,  ///< Where the sub-path begins.
+    Finish, ///< Where the sub-path ends.
+};
+
+/// The path with one open sub-path drawn on from one of its ends, as a pen picks up a line
+/// where it stopped: `extension` starts at that end and its segments join the sub-path there.
+/// @param path the path continued
+/// @param subpath the position of the open sub-path in `path`
+/// @param end the end drawn on from
+/// @param extension the new stretch, starting at that end
+/// @return the path continued, or nothing when there is no such open sub-path
+std::optional<Path>
+continued(Path path, std::size_t subpath, PathEnd end, const SubPath& extension);
+
 /// The lines of `path` with the stretches inside `cutter` taken out, as an eraser rubs a pencil
 /// line: what is left keeps its exact curves, a closed sub-path cut somewhere opens there, and a
 /// sub-path wholly inside goes. The path is read as lines, not as a filled area.
