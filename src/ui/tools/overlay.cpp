@@ -105,4 +105,11 @@ double constrained_angle(double radians) {
     return std::round(radians / step) * step;
 }
 
+domain::Point constrained(domain::Point start, domain::Point end) {
+    const domain::Vector offset = end - start;
+    const double angle = constrained_angle(std::atan2(offset.dy, offset.dx));
+    const double reach = domain::length(offset);
+    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
+}
+
 } // namespace borba::draw::ui::overlay

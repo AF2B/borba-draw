@@ -69,6 +69,22 @@ Path bent(const Path& path, Point grab, Vector pull, double reach);
 /// @param reach how far the bend spreads; nothing is within it when it is not positive
 bool within_bend(const Path& path, Point grab, double reach);
 
+/// One end of an open sub-path.
+enum class PathEnd : std::uint8_t {
+    Start,  ///< Where the sub-path begins.
+    Finish, ///< Where the sub-path ends.
+};
+
+/// The path with one open sub-path drawn on from one of its ends, as a pen picks up a line
+/// where it stopped: `extension` starts at that end and its segments join the sub-path there.
+/// @param path the path continued
+/// @param subpath the position of the open sub-path in `path`
+/// @param end the end drawn on from
+/// @param extension the new stretch, starting at that end
+/// @return the path continued, or nothing when there is no such open sub-path
+std::optional<Path>
+continued(Path path, std::size_t subpath, PathEnd end, const SubPath& extension);
+
 /// The part of a picture that is not margin: transparent pixels and the border colour within
 /// `tolerance_percent` count as margin. Nothing when everything is margin.
 /// @param raster the picture

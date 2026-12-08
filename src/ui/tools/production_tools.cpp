@@ -37,14 +37,6 @@ constexpr int MEASURE_DECIMALS = 2;
 constexpr int ANGLE_DECIMALS = 1;
 constexpr QPointF READING_OFFSET{14.0, -14.0};
 
-/// The end moved onto the nearest 15° direction from the start.
-domain::Point constrained(domain::Point start, domain::Point end) {
-    const domain::Vector offset = end - start;
-    const double angle = overlay::constrained_angle(std::atan2(offset.dy, offset.dx));
-    const double reach = domain::length(offset);
-    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
-}
-
 } // namespace
 
 void MeasureTool::press(const PointerEvent& event) {
@@ -61,7 +53,7 @@ void MeasureTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, {});
-    to_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*from_, end) : end;
+    to_ = event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*from_, end) : end;
     host().controller().inform(reading());
     host().refresh();
 }

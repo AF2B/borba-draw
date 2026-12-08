@@ -29,13 +29,6 @@ std::vector<domain::ShapeId> no_ids() {
     return {};
 }
 
-domain::Point constrained(domain::Point start, domain::Point end) {
-    const domain::Vector offset = end - start;
-    const double angle = overlay::constrained_angle(std::atan2(offset.dy, offset.dx));
-    const double reach = domain::length(offset);
-    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
-}
-
 /// Selects what an area touches when nothing is selected, so knife and eraser work at once.
 void select_touched(DocumentController& controller, const domain::Rect& area) {
     auto& editor = controller.editor();
@@ -60,7 +53,8 @@ void DimensionTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*start_, end) : end;
+    current_ =
+        event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 
@@ -265,7 +259,8 @@ void KnifeTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*start_, end) : end;
+    current_ =
+        event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 

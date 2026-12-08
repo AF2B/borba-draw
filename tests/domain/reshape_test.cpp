@@ -145,3 +145,23 @@ TEST_CASE("only paths that come within reach of the grab are touched by a bend",
     // A path within_bend rules out is exactly what bent leaves it as.
     REQUIRE(bent(bar, {50, 30}, {0, 5}, 20) == bar);
 }
+
+TEST_CASE("a line is drawn on from either end", "[reshape][pen]") {
+    const Path line{{SubPath{{0, 0}, {LineSegment{{10, 0}}}, Closure::Open}}};
+    const SubPath onward{{10, 0}, {LineSegment{{10, 10}}}, Closure::Open};
+    const auto from_finish = continued(line, 0, PathEnd::Finish, onward);
+    REQUIRE(from_finish);
+    REQUIRE(from_finish->subpaths.front().start == Point{0, 0});
+    REQUIRE(end_of(from_finish->subpaths.front().segments.back()) == Point{10, 10});
+
+    const SubPath backward{{0, 0}, {LineSegment{{0, 10}}}, Closure::Open};
+    const auto from_start = continued(line, 0, PathEnd::Start, backward);
+    REQUIRE(from_start);
+    REQUIRE(from_start->subpaths.front().start == Point{0, 10});
+    REQUIRE(from_start->subpaths.front().segments.size() == 2);
+    REQUIRE(end_of(from_start->subpaths.front().segments.back()) == Point{10, 0});
+
+    const Path closed{{square({0, 0}, 10, false)}};
+    REQUIRE_FALSE(continued(closed, 0, PathEnd::Finish, onward));
+    REQUIRE_FALSE(continued(line, 3, PathEnd::Finish, onward));
+}

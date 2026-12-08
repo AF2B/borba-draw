@@ -81,4 +81,9 @@ bool near(QPointF first, QPointF second);
 /// @param radians the angle
 double constrained_angle(double radians);
 
+/// The end moved onto the nearest ANGLE_STEP_DEGREES direction from the start, as far away.
+/// @param start where the line starts
+/// @param end where the pointer is
+domain::Point constrained(domain::Point start, domain::Point end);
+
 } // namespace borba::draw::ui::overlay
