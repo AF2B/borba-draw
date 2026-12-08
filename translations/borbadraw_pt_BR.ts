@@ -2619,8 +2619,8 @@ Total: %8</translation>
         <translation>Uma curva precisa de pelo menos dois nós.</translation>
     </message>
     <message>
-        <source>Shape: drag nodes and handles (Alt breaks a smooth node), Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
-        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
+        <source>Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
+        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), arraste um trecho para curvá-lo, Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
     </message>
     <message>
         <source>Select nodes first; double click a curve to add one.</source>

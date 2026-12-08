@@ -179,6 +179,15 @@ std::optional<PathLocation> nearest_location(const Path& path, Point point);
 /// @param location the segment and the parameter where the node goes
 std::expected<Path, PathError> with_node_inserted(Path path, const PathLocation& location);
 
+/// The path with one segment bent so that its point at `location.t` moves by `offset`, as a
+/// wire pulled at that point: a straight segment becomes a curve, the nodes at its ends stay
+/// put, and the pull goes mostly to the handle of the nearer end.
+/// @param path the path edited
+/// @param location the segment and the parameter held
+/// @param offset how far the held point moves
+std::expected<Path, PathError>
+with_segment_dragged(Path path, const PathLocation& location, Vector offset);
+
 /// Whether a segment is straight or curved.
 enum class SegmentShape : std::uint8_t {
     Line,

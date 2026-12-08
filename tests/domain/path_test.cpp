@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -120,4 +122,22 @@ TEST_CASE("group bounds include the group transform", "[shape]") {
     group.geometry = GroupGeometry{{child}, ClipMode::None, std::nullopt};
     group.transform = Transform::scaling({2, 2}, {});
     REQUIRE(bounds(group)->max == Point{20, 20});
+}
+
+TEST_CASE("a held segment bends so the held point follows the pull", "[path][drag]") {
+    const Path line{{SubPath{{0, 0}, {LineSegment{{30, 0}}}, Closure::Open}}};
+    for (const double t : {0.2, 0.5, 0.8}) {
+        const PathLocation held{0, 0, t, 0.0};
+        const Vector pull{0, 10};
+        const auto bent = with_segment_dragged(line, held, pull);
+        REQUIRE(bent);
+        const auto* curve = std::get_if<CubicSegment>(&bent->subpaths.front().segments.front());
+        REQUIRE(curve != nullptr);
+        const Point moved = cubic_point({0, 0}, *curve, t);
+        REQUIRE(std::abs(moved.x - (30.0 * t)) < 1e-9);
+        REQUIRE(std::abs(moved.y - 10.0) < 1e-9);
+        REQUIRE(curve->to == Point{30, 0});
+        REQUIRE(bent->subpaths.front().start == Point{0, 0});
+    }
+    REQUIRE_FALSE(with_segment_dragged(line, PathLocation{0, 4, 0.5, 0.0}, {0, 1}));
 }

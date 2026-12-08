@@ -76,6 +76,13 @@ void NodeTool::press(const PointerEvent& event) {
                 return;
             }
         }
+        if (auto held = segment_at(*current, event.document)) {
+            selected_.clear();
+            edited_ = held->before;
+            held_segment_ = std::move(held);
+            host().refresh();
+            return;
+        }
     }
     selected_.clear();
     auto& editor = host().controller().editor();
@@ -115,6 +122,12 @@ void NodeTool::move(const PointerEvent& event) {
             edited_ = domain::with_node_moved(*edited_, node, offset);
         }
         last_local_ = *point;
+    } else if (held_segment_) {
+        const auto bent = domain::with_segment_dragged(
+            held_segment_->before, held_segment_->location, *point - held_segment_->grab);
+        if (bent) {
+            edited_ = *bent;
+        }
     }
     preview_path(*edited_);
 }
@@ -128,6 +141,7 @@ void NodeTool::release(const PointerEvent& /*event*/) {
     }
     dragged_node_.reset();
     dragged_handle_.reset();
+    held_segment_.reset();
     edited_.reset();
 }
 
@@ -239,6 +253,7 @@ void NodeTool::cancel() {
     host().clear_preview();
     dragged_node_.reset();
     dragged_handle_.reset();
+    held_segment_.reset();
     edited_.reset();
     selected_.clear();
 }
@@ -246,9 +261,23 @@ void NodeTool::cancel() {
 QString NodeTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
-        "Shape: drag nodes and handles (Alt breaks a smooth node), Shift adds nodes to the "
-        "selection, double click adds a node, right click converts nodes and segments, Delete "
-        "removes nodes.");
+        "Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, "
+        "Shift adds nodes to the selection, double click adds a node, right click converts "
+        "nodes and segments, Delete removes nodes.");
+}
+
+std::optional<NodeTool::HeldSegment>
+NodeTool::segment_at(const Target& current, domain::Point document) const {
+    const domain::Shape& shape = current.shape.get();
+    const domain::Path& path = current.path.get();
+    const auto point = local(shape, document);
+    const auto location = point ? domain::nearest_location(path, *point) : std::nullopt;
+    const double reach =
+        host().pick_tolerance() / std::max(shape.transform.mean_scale(), domain::LENGTH_EPSILON);
+    if (!location || location->distance > reach) {
+        return std::nullopt;
+    }
+    return HeldSegment{*location, *point, path};
 }
 
 void NodeTool::double_click(const PointerEvent& event) {
