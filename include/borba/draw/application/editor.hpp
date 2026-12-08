@@ -249,6 +249,17 @@ public:
     /// @param width the eraser width, in millimetres
     EditResult<> erase(const domain::Path& stroke, double width);
 
+    /// The area a round pen sweeps along a line: what `erase` rubs out.
+    /// @param stroke the line the eraser followed, in page coordinates
+    /// @param width the eraser width, in millimetres
+    [[nodiscard]] domain::Path eraser_area(const domain::Path& stroke, double width) const;
+
+    /// The pictures on the page that an eraser sweeping `area` reaches, by the same rule as
+    /// `erase`: their pixels are for the caller to rub out, since the editor holds no decoder.
+    /// @param area the area swept, as `eraser_area` gives it
+    [[nodiscard]] std::vector<domain::ShapeId>
+    pictures_under_eraser(const domain::Path& area) const;
+
     /// Puts shapes just above another one as one step and selects them; the other shape goes
     /// away when `fate` says so (a traced image replaced by its tracing).
     /// @param anchor the shape the new ones are stacked above
@@ -516,6 +527,9 @@ private:
         const std::function<domain::Path(const domain::Path&)>& reshape) const;
     [[nodiscard]] domain::Shape as_curves(domain::Shape shape) const;
 
+    /// The shapes an eraser sweeping `area` reaches: the selected ones it crosses or, when it
+    /// crosses none of them, every one it crosses.
+    [[nodiscard]] std::vector<domain::ShapeId> eraser_targets(const domain::Path& area) const;
     /// Nothing of the shape was rubbed out.
     struct Untouched {};
     /// The whole shape was rubbed out.

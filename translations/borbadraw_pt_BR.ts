@@ -2691,8 +2691,8 @@ Total: %8</translation>
         <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Shift mantém passos de 15°.</translation>
     </message>
     <message>
-        <source>Eraser: drag over shapes to rub out what the pen covers.</source>
-        <translation>Borracha: arraste sobre as formas para apagar o que a ponta cobre.</translation>
+        <source>Eraser: drag over shapes and pictures to rub out what the pen covers.</source>
+        <translation>Borracha: arraste sobre objetos e imagens para apagar o que a ponta cobre.</translation>
     </message>
     <message>
         <source>Click to place %1 (%2 left). Enter puts it in the middle of the page; Escape cancels the rest.</source>

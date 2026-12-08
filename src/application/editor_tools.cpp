@@ -254,22 +254,8 @@ EditResult<> Editor::cut_selection(domain::Point from, domain::Point to) {
 }
 
 EditResult<> Editor::erase(const domain::Path& stroke, double width) {
-    const domain::Path cutter = algebra_.stroked(stroke, round_pen(width));
-    const std::optional<domain::Rect> reach = domain::bounds(cutter);
-    if (!reach) {
-        return fail(EditFailure::NothingToErase);
-    }
-    std::vector<ShapeId> targets;
-    for (const ShapeId id : ids_of(selection_)) {
-        const auto found = document().find(id);
-        const std::optional<domain::Rect> box = found ? domain::bounds(found->get()) : std::nullopt;
-        if (box && box->intersects(*reach)) {
-            targets.push_back(id);
-        }
-    }
-    if (targets.empty()) {
-        targets = index().shapes_in(*reach, domain::AreaSelection::Touching);
-    }
+    const domain::Path cutter = eraser_area(stroke, width);
+    const std::vector<ShapeId> targets = eraser_targets(cutter);
     const double step = width * RUB_STEP_SHARE;
     return commit(EditAction::Erase, [&](Document& next) -> EditResult<> {
         bool changed = false;
@@ -301,6 +287,40 @@ EditResult<> Editor::erase(const domain::Path& stroke, double width) {
         }
         return {};
     });
+}
+
+domain::Path Editor::eraser_area(const domain::Path& stroke, double width) const {
+    return algebra_.stroked(stroke, round_pen(width));
+}
+
+std::vector<ShapeId> Editor::eraser_targets(const domain::Path& area) const {
+    const std::optional<domain::Rect> reach = domain::bounds(area);
+    if (!reach) {
+        return {};
+    }
+    std::vector<ShapeId> targets;
+    for (const ShapeId id : ids_of(selection_)) {
+        const auto found = document().find(id);
+        const std::optional<domain::Rect> box = found ? domain::bounds(found->get()) : std::nullopt;
+        if (box && box->intersects(*reach)) {
+            targets.push_back(id);
+        }
+    }
+    if (targets.empty()) {
+        targets = index().shapes_in(*reach, domain::AreaSelection::Touching);
+    }
+    return targets;
+}
+
+std::vector<ShapeId> Editor::pictures_under_eraser(const domain::Path& area) const {
+    std::vector<ShapeId> pictures;
+    for (const ShapeId id : eraser_targets(area)) {
+        const auto found = document().find(id);
+        if (found && domain::kind_of(found->get().geometry) == domain::ShapeKind::Image) {
+            pictures.push_back(id);
+        }
+    }
+    return pictures;
 }
 
 Editor::Rubbed Editor::rubbed(const Shape& shape, const domain::Path& cutter, double step) const {
