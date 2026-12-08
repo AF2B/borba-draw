@@ -659,4 +659,183 @@ continued(Path path, std::size_t subpath, PathEnd end, const SubPath& extension)
     return path;
 }
 
+namespace {
+
+// A stretch never takes fewer samples than this, so a short one is still looked at closely.
+constexpr int MIN_RUB_SAMPLES = 4;
+// Bounds the work on a very long stretch rubbed with a very fine eraser.
+constexpr int MAX_RUB_SAMPLES = 4096;
+// Halvings that pin down where a line crosses the eraser's edge: far below a pixel.
+constexpr int RUB_BISECTIONS = 30;
+
+/// Where a segment is at parameter `t`.
+Point point_on(Point from, const Segment& segment, double t) {
+    return std::visit(
+        Overloaded{
+            [&](const LineSegment& line) { return from + ((line.to - from) * t); },
+            [&](const CubicSegment& cubic) { return cubic_point(from, cubic, t); }},
+        segment);
+}
+
+/// The part of a segment between parameters `first` and `last`, which starts at
+/// `point_on(from, segment, first)`.
+Segment stretch_of(Point from, const Segment& segment, double first, double last) {
+    return std::visit(
+        Overloaded{
+            [&](const LineSegment& line) -> Segment {
+                return LineSegment{point_on(from, line, last)};
+            },
+            [&](const CubicSegment& cubic) -> Segment {
+                const CubicSegment head = last >= 1.0 ? cubic : split_at(from, cubic, last).first;
+                if (first <= 0.0) {
+                    return head;
+                }
+                return split_at(from, head, first / last).second;
+            }},
+        segment);
+}
+
+/// How many samples a segment needs so that no two lie more than `step` apart along it.
+int samples_for(Point from, const Segment& segment, double step) {
+    const double length = std::visit(
+        Overloaded{
+            [&](const LineSegment& line) { return distance(from, line.to); },
+            [&](const CubicSegment& cubic) {
+                return distance(from, cubic.control1) + distance(cubic.control1, cubic.control2) +
+                       distance(cubic.control2, cubic.to);
+            }},
+        segment);
+    return std::clamp(static_cast<int>(std::ceil(length / step)), MIN_RUB_SAMPLES, MAX_RUB_SAMPLES);
+}
+
+/// The parameter between `inside_at` and `outside_at` where the segment crosses the edge.
+double crossing(
+    const Region& cutter, Point from, const Segment& segment, double inside_at, double outside_at) {
+    for (int halving = 0; halving < RUB_BISECTIONS; ++halving) {
+        const double middle = (inside_at + outside_at) * HALFWAY;
+        if (cutter.encloses(point_on(from, segment, middle))) {
+            inside_at = middle;
+        } else {
+            outside_at = middle;
+        }
+    }
+    return outside_at;
+}
+
+/// A stretch of a segment left outside the cutter, by parameter.
+struct Kept {
+    double first;
+    double last;
+};
+
+/// The stretches of a segment that lie outside the cutter, in order.
+std::vector<Kept> kept_of(const Region& cutter, Point from, const Segment& segment, double step) {
+    const int samples = samples_for(from, segment, step);
+    std::vector<Kept> kept;
+    bool outside = !cutter.encloses(from);
+    double opened = 0.0;
+    double previous = 0.0;
+    for (int index = 1; index <= samples; ++index) {
+        const double t = static_cast<double>(index) / samples;
+        const bool now_outside = !cutter.encloses(point_on(from, segment, t));
+        if (now_outside && !outside) {
+            opened = crossing(cutter, from, segment, previous, t);
+        } else if (!now_outside && outside) {
+            kept.push_back({opened, crossing(cutter, from, segment, t, previous)});
+        }
+        outside = now_outside;
+        previous = t;
+    }
+    if (outside) {
+        kept.push_back({opened, 1.0});
+    }
+    return kept;
+}
+
+/// The segments of a sub-path, the closing line included when it has length.
+std::vector<Segment> segments_with_closing(const SubPath& subpath) {
+    std::vector<Segment> segments = subpath.segments;
+    const Point end = segments.empty() ? subpath.start : end_of(segments.back());
+    if (subpath.closure == Closure::Closed && end != subpath.start) {
+        segments.emplace_back(LineSegment{subpath.start});
+    }
+    return segments;
+}
+
+/// What is left of one sub-path, appended to `result`.
+void rub_subpath(const SubPath& subpath, const Region& cutter, double step, Path& result) {
+    const std::vector<Segment> segments = segments_with_closing(subpath);
+    std::vector<SubPath> pieces;
+    std::optional<SubPath> piece;
+    bool cut = false;
+    bool kept_from_start = false;
+    Point from = subpath.start;
+    for (const Segment& segment : segments) {
+        const std::vector<Kept> kept = kept_of(cutter, from, segment, step);
+        if (pieces.empty() && !piece && !kept.empty() && kept.front().first <= 0.0 &&
+            from == subpath.start) {
+            kept_from_start = true;
+        }
+        if (kept.size() != 1 || kept.front().first > 0.0 || kept.front().last < 1.0) {
+            cut = true;
+        }
+        for (const Kept& stretch : kept) {
+            if (stretch.first > 0.0 && piece) {
+                pieces.push_back(std::move(*piece));
+                piece.reset();
+            }
+            if (!piece) {
+                piece = SubPath{point_on(from, segment, stretch.first), {}, Closure::Open};
+            }
+            piece->segments.push_back(stretch_of(from, segment, stretch.first, stretch.last));
+            if (stretch.last < 1.0) {
+                pieces.push_back(std::move(*piece));
+                piece.reset();
+            }
+        }
+        if (kept.empty() && piece) {
+            pieces.push_back(std::move(*piece));
+            piece.reset();
+        }
+        from = end_of(segment);
+    }
+    if (!cut) {
+        result.subpaths.push_back(subpath);
+        return;
+    }
+    if (piece) {
+        // A closed line cut somewhere and kept through its start runs on into its first piece.
+        const bool runs_on =
+            subpath.closure == Closure::Closed && kept_from_start && !pieces.empty();
+        if (runs_on) {
+            piece->segments.insert(
+                piece->segments.end(),
+                pieces.front().segments.begin(),
+                pieces.front().segments.end());
+            pieces.front() = std::move(*piece);
+        } else {
+            pieces.push_back(std::move(*piece));
+        }
+    }
+    for (SubPath& kept_piece : pieces) {
+        if (!kept_piece.segments.empty()) {
+            result.subpaths.push_back(std::move(kept_piece));
+        }
+    }
+}
+
+} // namespace
+
+Path rubbed_out(const Path& path, const Path& cutter, double step) {
+    if (step <= 0.0) {
+        return path;
+    }
+    const Region region{cutter};
+    Path result;
+    for (const SubPath& subpath : path.subpaths) {
+        rub_subpath(subpath, region, step, result);
+    }
+    return result;
+}
+
 } // namespace borba::draw::domain

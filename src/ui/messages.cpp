@@ -71,6 +71,9 @@ QString describe_failure(application::EditFailure failure) {
         return QCoreApplication::translate("Messages", "The array would make no copies.");
     case application::EditFailure::NothingToCut:
         return QCoreApplication::translate("Messages", "The line does not cross the selection.");
+    case application::EditFailure::NothingToErase:
+        return QCoreApplication::translate(
+            "Messages", "The eraser crossed nothing it could rub out.");
     case application::EditFailure::NotAnImage:
         return QCoreApplication::translate("Messages", "Select an image.");
     case application::EditFailure::NoHoles:

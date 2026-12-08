@@ -29,6 +29,9 @@ constexpr std::size_t MIN_BLENDED = 2;
 constexpr std::size_t MIN_POWERCLIP = 2;
 /// The knife cuts with two half-planes this far across, in millimetres.
 constexpr double KNIFE_REACH_MM = 100'000.0;
+// Lines are followed across the eraser's edge in steps of this share of its width, so a line
+// that only grazes the eraser still loses what it covers.
+constexpr double RUB_STEP_SHARE = 0.25;
 /// A contour band is twice the contour distance wide.
 constexpr double BAND_PER_DISTANCE = 2.0;
 
@@ -251,42 +254,125 @@ EditResult<> Editor::cut_selection(domain::Point from, domain::Point to) {
 }
 
 EditResult<> Editor::erase(const domain::Path& stroke, double width) {
-    const std::vector<ShapeId> ids = ids_of(selection_);
-    if (ids.empty()) {
-        return fail(EditFailure::NothingSelected);
-    }
     const domain::Path cutter = algebra_.stroked(stroke, round_pen(width));
     const std::optional<domain::Rect> reach = domain::bounds(cutter);
     if (!reach) {
-        return fail(EditFailure::NothingToCut);
+        return fail(EditFailure::NothingToErase);
     }
+    std::vector<ShapeId> targets;
+    for (const ShapeId id : ids_of(selection_)) {
+        const auto found = document().find(id);
+        const std::optional<domain::Rect> box = found ? domain::bounds(found->get()) : std::nullopt;
+        if (box && box->intersects(*reach)) {
+            targets.push_back(id);
+        }
+    }
+    if (targets.empty()) {
+        targets = index().shapes_in(*reach, domain::AreaSelection::Touching);
+    }
+    const double step = width * RUB_STEP_SHARE;
     return commit(EditAction::Erase, [&](Document& next) -> EditResult<> {
-        for (const ShapeId id : ids) {
+        bool changed = false;
+        for (const ShapeId id : targets) {
             const auto found = next.find(id);
-            const std::optional<domain::Rect> box =
-                found ? domain::bounds(found->get()) : std::nullopt;
-            const std::optional<domain::Path> outline =
-                box && box->intersects(*reach) ? outline_in_parent(found->get()) : std::nullopt;
-            if (!outline) {
+            if (!found) {
                 continue;
             }
-            domain::Path rest =
-                algebra_.combine(*outline, cutter, domain::BooleanOperation::Subtract);
-            if (rest.empty()) {
+            Rubbed rest = rubbed(found->get(), cutter, step);
+            if (std::holds_alternative<Untouched>(rest)) {
+                continue;
+            }
+            changed = true;
+            if (std::holds_alternative<RubbedAway>(rest)) {
                 const std::array gone{id};
                 if (const auto removed = next.remove(gone); !removed) {
                     return lift(removed);
                 }
                 continue;
             }
-            Shape erased = path_shape(std::move(rest), found->get());
-            erased.id = id;
-            if (const auto replaced = next.replace(id, std::move(erased)); !replaced) {
-                return lift(replaced);
+            if (auto* left = std::get_if<Shape>(&rest)) {
+                if (const auto replaced = next.replace(id, std::move(*left)); !replaced) {
+                    return lift(replaced);
+                }
             }
+        }
+        if (!changed) {
+            return fail(EditFailure::NothingToErase);
         }
         return {};
     });
+}
+
+Editor::Rubbed Editor::rubbed(const Shape& shape, const domain::Path& cutter, double step) const {
+    const std::optional<domain::Rect> box = domain::bounds(shape);
+    const std::optional<domain::Rect> reach = domain::bounds(cutter);
+    if (!box || !reach || !box->intersects(*reach)) {
+        return Untouched{};
+    }
+    if (domain::kind_of(shape.geometry) == domain::ShapeKind::Group) {
+        return rubbed_group(shape, cutter, step);
+    }
+    const std::optional<domain::Path> outline = outline_in_parent(shape);
+    if (!outline) {
+        return Untouched{};
+    }
+    domain::Path rest;
+    if (shape.style.fill) {
+        if (algebra_.combine(*outline, cutter, domain::BooleanOperation::Intersect).empty()) {
+            return Untouched{};
+        }
+        rest = algebra_.combine(*outline, cutter, domain::BooleanOperation::Subtract);
+    } else {
+        rest = domain::rubbed_out(*outline, cutter, step);
+        if (rest == *outline) {
+            return Untouched{};
+        }
+    }
+    if (rest.empty()) {
+        return RubbedAway{};
+    }
+    Shape left = path_shape(std::move(rest), shape);
+    left.id = shape.id;
+    return left;
+}
+
+Editor::Rubbed
+Editor::rubbed_group(const Shape& group, const domain::Path& cutter, double step) const {
+    const std::optional<domain::Transform> to_group = group.transform.inverted();
+    if (!to_group) {
+        return Untouched{};
+    }
+    const domain::Path local_cutter = domain::transformed(cutter, *to_group);
+    const double local_step = step / std::max(group.transform.mean_scale(), domain::LENGTH_EPSILON);
+    Shape result = group;
+    auto* geometry = std::get_if<domain::GroupGeometry>(&result.geometry);
+    if (geometry == nullptr) {
+        return Untouched{};
+    }
+    domain::Shapes& members = geometry->children;
+    std::vector<ShapeId> gone;
+    bool changed = false;
+    for (std::size_t index = 0; index < members.size(); ++index) {
+        Rubbed rest = rubbed(members[index], local_cutter, local_step);
+        if (std::holds_alternative<Untouched>(rest)) {
+            continue;
+        }
+        changed = true;
+        if (std::holds_alternative<RubbedAway>(rest)) {
+            gone.push_back(members[index].id);
+        } else if (auto* left = std::get_if<Shape>(&rest)) {
+            members.set(index, std::move(*left));
+        }
+    }
+    if (!changed) {
+        return Untouched{};
+    }
+    members.erase_if(
+        [&gone](const Shape& member) { return std::ranges::find(gone, member.id) != gone.end(); });
+    if (members.empty()) {
+        return RubbedAway{};
+    }
+    return result;
 }
 
 EditResult<>

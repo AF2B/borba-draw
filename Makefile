@@ -108,6 +108,16 @@ package-arch: ## Arch: the pacman package of this checkout (HEAD), built by make
 	cp packaging/arch/PKGBUILD dist/arch/
 	cd dist/arch && BORBADRAW_SOURCE=borba-draw.tar.gz makepkg --force --nodeps --cleanbuild
 
+WINDOWS_ICON_SIZES := 16 24 32 48 64 128 256
+
+.PHONY: windows-icon
+windows-icon: ## Redraw resources/windows/borbadraw.ico from the SVG mark, one picture per size (needs rsvg-convert, magick)
+	rm -rf build/windows-icon && mkdir -p build/windows-icon
+	for size in $(WINDOWS_ICON_SIZES); do \
+		rsvg-convert -w $$size -h $$size resources/linux/borbadraw.svg -o build/windows-icon/$$size.png; \
+	done
+	magick $(foreach size,$(WINDOWS_ICON_SIZES),build/windows-icon/$(size).png) resources/windows/borbadraw.ico
+
 .PHONY: aur
 aur: ## Refresh packaging/arch/.SRCINFO for the AUR (needs makepkg); you push it to the AUR
 	cd packaging/arch && makepkg --printsrcinfo > .SRCINFO

@@ -22,8 +22,10 @@
     <MajorUpgrade DowngradeErrorMessage="Uma vers&#227;o mais nova do BorbaDraw j&#225; est&#225; instalada." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="BorbaDrawIcon" SourceFile="$(var.ResourcesDir)\borbadraw.ico" />
-    <Property Id="ARPPRODUCTICON" Value="BorbaDrawIcon" />
+    <!-- The id keeps the .ico extension: Windows Installer stores the icon under this name, and
+         the shortcuts (and the taskbar button they open) show a blank page without it. -->
+    <Icon Id="BorbaDrawIcon.ico" SourceFile="$(var.ResourcesDir)\borbadraw.ico" />
+    <Property Id="ARPPRODUCTICON" Value="BorbaDrawIcon.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/AF2B/borba-draw" />
     <Property Id="ARPHELPLINK" Value="https://github.com/AF2B/borba-draw" />
 
@@ -48,13 +50,13 @@
                     Directory="ProgramMenuFolder"
                     Name="BorbaDraw"
                     WorkingDirectory="INSTALLFOLDER"
-                    Icon="BorbaDrawIcon"
+                    Icon="BorbaDrawIcon.ico"
                     Advertise="yes" />
           <Shortcut Id="DesktopShortcut"
                     Directory="DesktopFolder"
                     Name="BorbaDraw"
                     WorkingDirectory="INSTALLFOLDER"
-                    Icon="BorbaDrawIcon"
+                    Icon="BorbaDrawIcon.ico"
                     Advertise="yes" />
         </File>
         <ProgId Id="BorbaDraw.Drawing" Description="BorbaDraw drawing" Icon="BorbaDrawExe" IconIndex="0">

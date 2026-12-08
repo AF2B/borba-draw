@@ -85,6 +85,15 @@ enum class PathEnd : std::uint8_t {
 std::optional<Path>
 continued(Path path, std::size_t subpath, PathEnd end, const SubPath& extension);
 
+/// The lines of `path` with the stretches inside `cutter` taken out, as an eraser rubs a pencil
+/// line: what is left keeps its exact curves, a closed sub-path cut somewhere opens there, and a
+/// sub-path wholly inside goes. The path is read as lines, not as a filled area.
+/// @param path the lines rubbed, in the coordinates of `cutter`
+/// @param cutter the area rubbed out
+/// @param step the longest stretch of line that may dip into the cutter unnoticed: a fraction
+///   of the narrowest part of the cutter; nothing changes when it is not positive
+Path rubbed_out(const Path& path, const Path& cutter, double step);
+
 /// The part of a picture that is not margin: transparent pixels and the border colour within
 /// `tolerance_percent` count as margin. Nothing when everything is margin.
 /// @param raster the picture
