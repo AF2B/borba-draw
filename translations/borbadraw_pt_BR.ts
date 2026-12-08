@@ -1656,6 +1656,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>A linha não cruza a seleção.</translation>
     </message>
     <message>
+        <source>The eraser crossed nothing it could rub out.</source>
+        <translation>A borracha não passou por nada que possa apagar.</translation>
+    </message>
+    <message>
         <source>Select an image.</source>
         <translation>Selecione uma imagem.</translation>
     </message>

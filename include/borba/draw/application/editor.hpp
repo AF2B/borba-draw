@@ -34,6 +34,7 @@ enum class EditFailure : std::uint8_t {
     InvalidGradient,
     InvalidArray,
     NothingToCut,
+    NothingToErase, ///< The eraser crossed nothing it could rub out.
     NotAnImage,
     NoHoles,
     NotEditingSymbol,   ///< The page shown is not a symbol being edited.
@@ -240,7 +241,10 @@ public:
     /// @param to another point of the cut
     EditResult<> cut_selection(domain::Point from, domain::Point to);
 
-    /// Erases the area swept by a round pen from the selected shapes (eraser).
+    /// Erases what a round pen sweeps (eraser): from the selected shapes it crosses or, when it
+    /// crosses none of them, from every shape it crosses. A filled shape loses the area; a shape
+    /// with only an outline loses the stretches of line, as a pencil line rubbed out; a group,
+    /// each of its members. Fails with `NothingToErase` when nothing changes.
     /// @param stroke the line the eraser followed, in page coordinates
     /// @param width the eraser width, in millimetres
     EditResult<> erase(const domain::Path& stroke, double width);
@@ -511,6 +515,22 @@ private:
         const domain::Transform& parent_to_page,
         const std::function<domain::Path(const domain::Path&)>& reshape) const;
     [[nodiscard]] domain::Shape as_curves(domain::Shape shape) const;
+
+    /// Nothing of the shape was rubbed out.
+    struct Untouched {};
+    /// The whole shape was rubbed out.
+    struct RubbedAway {};
+    /// What rubbing out leaves of a shape: nothing changed, nothing left, or what is left.
+    using Rubbed = std::variant<Untouched, RubbedAway, domain::Shape>;
+    /// What the eraser leaves of a shape (see `erase`).
+    /// @param shape the shape rubbed
+    /// @param cutter the area rubbed out, in the coordinates of the shape's parent
+    /// @param step how finely lines are followed across the cutter's edge, in those coordinates
+    [[nodiscard]] Rubbed
+    rubbed(const domain::Shape& shape, const domain::Path& cutter, double step) const;
+    /// What the eraser leaves of a group: each member rubbed in the group's own coordinates.
+    [[nodiscard]] Rubbed
+    rubbed_group(const domain::Shape& group, const domain::Path& cutter, double step) const;
 
     const domain::PathAlgebra& algebra_;
     const domain::TextEngine& text_;

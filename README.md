@@ -173,6 +173,7 @@ Everything goes through the `Makefile`; `make` lists the targets.
 | `make showcase` | Redraw the poster above with the engine (`docs/examples/showcase.bdraw` and its PNG) |
 | `make package-windows` | On Windows with MSVC and Qt: build, test and gather the app with its Qt and Visual C++ runtime into `dist/BorbaDraw` |
 | `make installer-windows` | On Windows: the `.msi` installer (WiX 5) with `.bdraw` association, checked to install every file of `dist/BorbaDraw`, and a `.zip` holding it |
+| `make windows-icon` | Redraw `resources/windows/borbadraw.ico` from the SVG mark, one picture per size (needs `rsvg-convert` and `magick`) |
 | `make package-arch` | On Arch: the pacman package of the checkout, into `dist/arch` |
 | `make aur` | Refresh `packaging/arch/.SRCINFO` (needs `makepkg`) |
 
