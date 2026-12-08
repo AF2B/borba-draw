@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -98,6 +99,20 @@ private:
     /// @param edit the change, or nothing to leave an image alone
     void edit_selected_images(
         const std::function<std::optional<domain::Raster>(const domain::Raster&)>& edit);
+    /// A change of an image's pixels, which may depend on where the image shape lies.
+    using PictureChange =
+        std::function<std::optional<domain::Raster>(const domain::Raster&, const domain::Shape&)>;
+    /// Runs `change` over the pixels of each image shape on its own thread; each result lands
+    /// as a step of its own if its image is still there unchanged.
+    /// @param images the image shapes, as they are now
+    /// @param change the change, or nothing to leave an image alone
+    void run_picture_job(std::vector<domain::Shape> images, PictureChange change);
+    /// Queues the pixels an eraser swept for rubbing out, one sweep after the other.
+    /// @param pictures the image shapes reached
+    /// @param area the area swept, in page coordinates
+    void rub_pictures(std::vector<domain::ShapeId> pictures, domain::Path area);
+    /// Starts rubbing out the next queued sweep, once no picture edit is under way.
+    void rub_next_sweep();
     /// Puts the pixels a picture edit made into the drawing.
     /// @param results the image and its new pixels, by shape
     void land_picture_edits(std::vector<std::pair<domain::ShapeId, PictureEdit>> results);
@@ -242,6 +257,8 @@ private:
     SymbolsPanel* symbols_ = nullptr;
     /// The picture edit under way, if any: one at a time.
     std::optional<std::jthread> picture_job_;
+    /// Eraser sweeps over pictures waiting for the picture edit under way.
+    std::deque<std::pair<std::vector<domain::ShapeId>, domain::Path>> pending_sweeps_;
     /// The recent files the Open Recent menu lists.
     QStringList shown_recent_;
     UpdateChecker* updates_ = nullptr;

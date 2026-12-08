@@ -29,13 +29,6 @@ std::vector<domain::ShapeId> no_ids() {
     return {};
 }
 
-domain::Point constrained(domain::Point start, domain::Point end) {
-    const domain::Vector offset = end - start;
-    const double angle = overlay::constrained_angle(std::atan2(offset.dy, offset.dx));
-    const double reach = domain::length(offset);
-    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
-}
-
 /// Selects what an area touches when nothing is selected, so knife and eraser work at once.
 void select_touched(DocumentController& controller, const domain::Rect& area) {
     auto& editor = controller.editor();
@@ -60,7 +53,8 @@ void DimensionTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*start_, end) : end;
+    current_ =
+        event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 
@@ -265,7 +259,8 @@ void KnifeTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained(*start_, end) : end;
+    current_ =
+        event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 
@@ -333,10 +328,17 @@ void EraserTool::release(const PointerEvent& event) {
         }
         const domain::Path stroke{{line}};
         auto& controller = host().controller();
-        if (const auto area = domain::bounds(stroke)) {
-            select_touched(controller, area->inflated(width()));
+        auto& editor = controller.editor();
+        const domain::Path area = editor.eraser_area(stroke, width());
+        std::vector<domain::ShapeId> pictures = editor.pictures_under_eraser(area);
+        const auto erased = editor.erase(stroke, width());
+        // Pictures are rubbed out apart from the shapes: their pixels alone are no failure.
+        if (erased || pictures.empty()) {
+            controller.apply(erased);
         }
-        controller.apply(controller.editor().erase(stroke, width()));
+        if (!pictures.empty()) {
+            host().rub_pictures(std::move(pictures), area);
+        }
     }
     points_.clear();
     host().refresh();
@@ -372,7 +374,7 @@ void EraserTool::cancel() {
 
 QString EraserTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "Eraser: drag over shapes to rub out what the pen covers.");
+        "Tools", "Eraser: drag over shapes and pictures to rub out what the pen covers.");
 }
 
 double EraserTool::width() const {

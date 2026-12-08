@@ -175,6 +175,7 @@ MainWindow::MainWindow(QWidget* parent)
         message_->setStyleSheet({});
         message_->setText(text);
     });
+    connect(canvas_, &Canvas::pictures_rubbed, this, &MainWindow::rub_pictures);
     connect(canvas_, &Canvas::tool_changed, this, [this](ToolKind kind) {
         tool_actions_.at(index_of(kind))->setChecked(true);
     });

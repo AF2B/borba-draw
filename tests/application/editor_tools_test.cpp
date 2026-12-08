@@ -143,6 +143,95 @@ TEST_CASE("switching pages is not an undoable step", "[editor][pages]") {
     REQUIRE_FALSE(fixture.editor.activate_sheet(7).has_value());
 }
 
+namespace {
+
+/// An unfilled straight line from `from` to `to`, as the pen draws one.
+domain::Shape line(domain::Point from, domain::Point to) {
+    domain::Shape shape;
+    shape.geometry = domain::PathGeometry{
+        domain::Path{{domain::SubPath{from, {domain::LineSegment{to}}, domain::Closure::Open}}}};
+    shape.style.fill.reset();
+    return shape;
+}
+
+/// A closed box the fake algebra takes as the area the eraser sweeps.
+domain::Path sweep(domain::Point min, domain::Point max) {
+    return domain::Path{{domain::SubPath{
+        min,
+        {domain::LineSegment{{max.x, min.y}},
+         domain::LineSegment{max},
+         domain::LineSegment{{min.x, max.y}}},
+        domain::Closure::Closed}}};
+}
+
+std::size_t pieces_of_line(const domain::Shape& shape) {
+    const auto* path = std::get_if<domain::PathGeometry>(&shape.geometry);
+    return path == nullptr ? 0 : path->path.subpaths.size();
+}
+
+} // namespace
+
+TEST_CASE("the eraser leaves a gap in a line instead of a hole", "[editor][erase]") {
+    Fixture fixture;
+    const auto added = fixture.editor.add(line({0, 50}, {100, 50}));
+    REQUIRE(added);
+    fixture.editor.clear_selection();
+    REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
+    REQUIRE(pieces_of_line(fixture.shape(*added)) == 2);
+}
+
+TEST_CASE("the eraser reaches what it crosses when the selection is elsewhere", "[editor][erase]") {
+    Fixture fixture;
+    const auto away = fixture.draw({150, 150}, {160, 160});
+    const auto crossed = fixture.editor.add(line({0, 50}, {100, 50}));
+    REQUIRE(crossed);
+    fixture.editor.select({away});
+    REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
+    REQUIRE(pieces_of_line(fixture.shape(*crossed)) == 2);
+    REQUIRE(domain::kind_of(fixture.shape(away).geometry) == domain::ShapeKind::Rectangle);
+}
+
+TEST_CASE("the eraser rubs out the members of a group", "[editor][erase]") {
+    Fixture fixture;
+    const auto first = fixture.editor.add(line({0, 50}, {100, 50}));
+    const auto second = fixture.editor.add(line({0, 80}, {100, 80}));
+    REQUIRE(first);
+    REQUIRE(second);
+    fixture.editor.select({*first, *second});
+    REQUIRE(fixture.editor.group_selection());
+    fixture.editor.clear_selection();
+    REQUIRE(fixture.count() == 1);
+    REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
+    const domain::Shape& group = fixture.editor.document().layers().front().shapes.front();
+    const auto* members = std::get_if<domain::GroupGeometry>(&group.geometry);
+    REQUIRE(members != nullptr);
+    REQUIRE(members->children.size() == 2);
+    REQUIRE(pieces_of_line(members->children[0]) == 2);
+    REQUIRE(pieces_of_line(members->children[1]) == 1);
+}
+
+TEST_CASE("the eraser names the pictures it reaches for their pixels", "[editor][erase]") {
+    Fixture fixture;
+    domain::Shape picture;
+    picture.geometry = domain::ImageGeometry{{{0, 40}, {100, 60}}, nullptr};
+    const auto image = fixture.editor.add(picture);
+    const auto beside = fixture.editor.add(line({0, 50}, {100, 50}));
+    REQUIRE(image);
+    REQUIRE(beside);
+    fixture.editor.clear_selection();
+    const domain::Path area = fixture.editor.eraser_area(sweep({40, 45}, {60, 55}), 4.0);
+    REQUIRE(fixture.editor.pictures_under_eraser(area) == std::vector{*image});
+    REQUIRE(fixture.editor.pictures_under_eraser(sweep({150, 150}, {160, 160})).empty());
+}
+
+TEST_CASE("an eraser crossing nothing says so", "[editor][erase]") {
+    Fixture fixture;
+    fixture.draw({0, 0}, {10, 10});
+    const auto outcome = fixture.editor.erase(sweep({150, 150}, {160, 160}), 4.0);
+    REQUIRE_FALSE(outcome);
+    REQUIRE(is_failure(outcome.error(), EditFailure::NothingToErase));
+}
+
 TEST_CASE("the eraser removes shapes it covers entirely", "[editor][erase]") {
     Fixture fixture;
     fixture.draw({0, 0}, {10, 10});

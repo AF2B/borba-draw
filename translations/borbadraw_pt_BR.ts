@@ -1656,6 +1656,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>A linha não cruza a seleção.</translation>
     </message>
     <message>
+        <source>The eraser crossed nothing it could rub out.</source>
+        <translation>A borracha não passou por nada que possa apagar.</translation>
+    </message>
+    <message>
         <source>Select an image.</source>
         <translation>Selecione uma imagem.</translation>
     </message>
@@ -2591,8 +2595,8 @@ Total: %8</translation>
         <translation>Linha de 2 pontos: arraste do início ao fim. Shift mantém passos de 15°.</translation>
     </message>
     <message>
-        <source>Bézier: click for corners, drag for smooth nodes. Click the first node to close; Enter, double click or right click to finish; Backspace removes the last node; Esc cancels.</source>
-        <translation>Bézier: clique para cantos, arraste para nós suaves. Clique no primeiro nó para fechar; Enter, clique duplo ou clique direito para terminar; Backspace remove o último nó; Esc cancela.</translation>
+        <source>Bézier: click for corners, drag for smooth nodes; Alt while dragging breaks the node, Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the first node to close; Enter, double click or right click to finish; Backspace removes the last node; Esc cancels.</source>
+        <translation>Bézier: clique para cantos, arraste para nós suaves; Alt durante o arraste quebra o nó, Shift trava em passos de 15°. Comece na ponta de uma linha aberta para continuá-la. Clique no primeiro nó para fechar; Enter, clique duplo ou clique direito para terminar; Backspace remove o último nó; Esc cancela.</translation>
     </message>
     <message>
         <source>Freehand: drag to draw; ending where you started closes the shape.</source>
@@ -2687,8 +2691,8 @@ Total: %8</translation>
         <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Shift mantém passos de 15°.</translation>
     </message>
     <message>
-        <source>Eraser: drag over shapes to rub out what the pen covers.</source>
-        <translation>Borracha: arraste sobre as formas para apagar o que a ponta cobre.</translation>
+        <source>Eraser: drag over shapes and pictures to rub out what the pen covers.</source>
+        <translation>Borracha: arraste sobre objetos e imagens para apagar o que a ponta cobre.</translation>
     </message>
     <message>
         <source>Click to place %1 (%2 left). Enter puts it in the middle of the page; Escape cancels the rest.</source>

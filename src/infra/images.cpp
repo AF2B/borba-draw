@@ -10,7 +10,9 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <span>
 
+#include "borba/draw/infra/qt_geometry.hpp"
 #include "borba/draw/infra/renderer.hpp"
 
 namespace borba::draw::infra {
@@ -200,6 +202,34 @@ domain::Transform pixels_to_parent(const domain::Shape& shape, const domain::Ima
                {image.bounds.width() / columns, image.bounds.height() / rows}, {})
         .then(domain::Transform::translation(image.bounds.min - domain::Point{}))
         .then(shape.transform);
+}
+
+domain::Bitmap covered_pixels(
+    const domain::Shape& shape, const domain::ImageGeometry& image, const domain::Path& area) {
+    const int columns = image.data ? image.data->width : 0;
+    const int rows = image.data ? image.data->height : 0;
+    domain::Bitmap mask = domain::Bitmap::blank(std::max(columns, 0), std::max(rows, 0));
+    const std::optional<domain::Transform> to_pixels = pixels_to_parent(shape, image).inverted();
+    if (columns <= 0 || rows <= 0 || !to_pixels) {
+        return mask;
+    }
+    QImage coverage{columns, rows, QImage::Format_Grayscale8};
+    coverage.fill(0);
+    {
+        // Without antialiasing a pixel is painted exactly when the area holds its centre.
+        QPainter painter{&coverage};
+        painter.fillPath(to_qt(domain::transformed(area, *to_pixels)), Qt::white);
+    }
+    for (int y = 0; y < rows; ++y) {
+        const std::span<const uchar> line{
+            coverage.constScanLine(y), static_cast<std::size_t>(columns)};
+        for (int x = 0; x < columns; ++x) {
+            if (line[static_cast<std::size_t>(x)] != 0) {
+                mask.set(x, y, true);
+            }
+        }
+    }
+    return mask;
 }
 
 domain::Bitmap bitmap_of(const std::shared_ptr<const domain::ImageData>& data, int threshold) {

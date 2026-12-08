@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QLineF>
+#include <array>
 #include <cmath>
 
 #include "borba/draw/infra/qt_geometry.hpp"
@@ -23,6 +24,9 @@ constexpr double CATMULL_ROM_DIVISOR = 6.0;
 /// Fewest points that make a closed freehand shape.
 constexpr std::size_t MIN_CLOSED_POINTS = 3;
 constexpr std::size_t MIN_PATH_NODES = 2;
+/// A dragged Bézier handle reaches this share of the drag: the full drag, mirrored on both
+/// sides of the node, bends the curve much further than the hand meant.
+constexpr double PEN_HANDLE_SHARE = 0.5;
 
 domain::Style outline_style(const domain::Style& defaults) {
     domain::Style style = defaults;
@@ -289,25 +293,39 @@ void PenTool::press(const PointerEvent& event) {
     if (event.button != Qt::LeftButton) {
         return;
     }
-    if (nodes_.size() >= MIN_PATH_NODES &&
+    if (nodes_.size() >= MIN_PATH_NODES && !continuation_ &&
         overlay::near(host().view().to_screen(nodes_.front().anchor), event.screen)) {
         finish(domain::Closure::Closed);
         return;
     }
-    const domain::Point anchor = host().snapped(event.document, no_ids());
-    nodes_.push_back({anchor, anchor});
+    domain::Point anchor = anchor_for(event);
+    if (nodes_.empty()) {
+        if (const auto open_end = open_end_at(event.screen)) {
+            continuation_ = open_end->first;
+            anchor = open_end->second;
+        }
+    }
+    nodes_.push_back({anchor, anchor, anchor});
     dragging_ = true;
     hover_ = anchor;
     host().refresh();
 }
 
 void PenTool::move(const PointerEvent& event) {
-    hover_ = host().snapped(event.document, no_ids());
+    hover_ = anchor_for(event);
     if (dragging_ && !nodes_.empty() && event.buttons.testFlag(Qt::LeftButton)) {
-        const bool dragged =
-            QLineF{host().view().to_screen(nodes_.back().anchor), event.screen}.length() >=
-            overlay::CLICK_SLOP_PX;
-        nodes_.back().handle = dragged ? event.document : nodes_.back().anchor;
+        Node& node = nodes_.back();
+        const bool dragged = QLineF{host().view().to_screen(node.anchor), event.screen}.length() >=
+                             overlay::CLICK_SLOP_PX;
+        const domain::Point pulled = event.modifiers.testFlag(Qt::ShiftModifier)
+                                         ? overlay::constrained(node.anchor, event.document)
+                                         : event.document;
+        node.out =
+            dragged ? node.anchor + ((pulled - node.anchor) * PEN_HANDLE_SHARE) : node.anchor;
+        // Alt breaks the node: the handle toward the previous node stays where it was.
+        if (!event.modifiers.testFlag(Qt::AltModifier)) {
+            node.in = node.anchor - (node.out - node.anchor);
+        }
     }
     host().refresh();
 }
@@ -333,6 +351,9 @@ bool PenTool::key(const QKeyEvent& event) {
     case Qt::Key_Backspace:
         if (!nodes_.empty()) {
             nodes_.pop_back();
+            if (nodes_.empty()) {
+                continuation_.reset();
+            }
             host().refresh();
         }
         return true;
@@ -346,31 +367,32 @@ void PenTool::paint(QPainter& painter) const {
         return;
     }
     const ViewTransform& view = host().view();
-    if (nodes_.size() >= MIN_PATH_NODES) {
+    // While the pointer roams, the next stretch shows as it will be drawn, curve included.
+    std::vector<Node> shown = nodes_;
+    if (!dragging_) {
+        shown.push_back({hover_, hover_, hover_});
+    }
+    if (shown.size() >= MIN_PATH_NODES) {
         overlay::draft(
             painter,
             view,
             path_shape(
-                path(domain::Closure::Open),
+                path(shown, domain::Closure::Open),
                 style_for(host().controller().defaults().style, domain::Closure::Open)));
     }
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
-    if (!dragging_) {
-        painter.setPen(overlay::dashed_pen());
-        painter.drawLine(view.to_screen(nodes_.back().anchor), view.to_screen(hover_));
-    }
     for (const Node& node : nodes_) {
         const QPointF anchor = view.to_screen(node.anchor);
-        if (node.handle != node.anchor) {
-            const QPointF out = view.to_screen(node.handle);
-            const QPointF in = anchor - (out - anchor);
+        for (const domain::Point handle : {node.in, node.out}) {
+            if (handle == node.anchor) {
+                continue;
+            }
+            const QPointF tip = view.to_screen(handle);
             painter.setPen(overlay::accent_pen());
-            painter.drawLine(in, out);
+            painter.drawLine(anchor, tip);
             overlay::diamond(
-                painter, out, overlay::CONTROL_SIZE_PX, theme::qt(domain::brand::MIDNIGHT));
-            overlay::diamond(
-                painter, in, overlay::CONTROL_SIZE_PX, theme::qt(domain::brand::MIDNIGHT));
+                painter, tip, overlay::CONTROL_SIZE_PX, theme::qt(domain::brand::MIDNIGHT));
         }
         overlay::square(painter, anchor, overlay::NODE_SIZE_PX, theme::qt(domain::brand::WHITE));
     }
@@ -379,30 +401,74 @@ void PenTool::paint(QPainter& painter) const {
 
 void PenTool::cancel() {
     nodes_.clear();
+    continuation_.reset();
     dragging_ = false;
 }
 
 QString PenTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
-        "Bézier: click for corners, drag for smooth nodes. Click the first node to close; Enter, "
-        "double click or right click to finish; Backspace removes the last node; Esc cancels.");
+        "Bézier: click for corners, drag for smooth nodes; Alt while dragging breaks the node, "
+        "Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the first "
+        "node to close; Enter, double click or right click to finish; Backspace removes the last "
+        "node; Esc cancels.");
 }
 
-domain::Path PenTool::path(domain::Closure closure) const {
+domain::Point PenTool::anchor_for(const PointerEvent& event) const {
+    const domain::Point snapped = host().snapped(event.document, no_ids());
+    if (event.modifiers.testFlag(Qt::ShiftModifier) && !nodes_.empty() && !dragging_) {
+        return overlay::constrained(nodes_.back().anchor, snapped);
+    }
+    return snapped;
+}
+
+std::optional<std::pair<PenTool::Continuation, domain::Point>>
+PenTool::open_end_at(QPointF screen) const {
+    const auto& editor = host().controller().editor();
+    const domain::Point at = host().view().to_document(screen);
+    const auto hit = editor.index().shape_at(at, host().pick_tolerance());
+    const auto found = hit ? editor.document().find(*hit) : std::nullopt;
+    if (!found) {
+        return std::nullopt;
+    }
+    const domain::Shape& shape = found->get();
+    const auto* geometry = std::get_if<domain::PathGeometry>(&shape.geometry);
+    const std::optional<domain::Transform> to_local = shape.transform.inverted();
+    if (geometry == nullptr || !to_local) {
+        return std::nullopt;
+    }
+    const auto& subpaths = geometry->path.subpaths;
+    for (std::size_t index = 0; index < subpaths.size(); ++index) {
+        const domain::SubPath& line = subpaths[index];
+        if (line.closure != domain::Closure::Open || line.segments.empty()) {
+            continue;
+        }
+        const std::array ends{
+            std::pair{domain::PathEnd::Start, line.start},
+            std::pair{domain::PathEnd::Finish, domain::end_of(line.segments.back())}};
+        for (const auto& [end, local_point] : ends) {
+            const domain::Point on_page = shape.transform.apply(local_point);
+            if (overlay::near(host().view().to_screen(on_page), screen)) {
+                return std::pair{Continuation{shape.id, index, end, *to_local}, on_page};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+domain::Path PenTool::path(const std::vector<Node>& nodes, domain::Closure closure) {
     const auto segment = [](const Node& from, const Node& to) -> domain::Segment {
-        const domain::Point incoming = to.anchor - (to.handle - to.anchor);
-        if (from.handle == from.anchor && to.handle == to.anchor) {
+        if (from.out == from.anchor && to.in == to.anchor) {
             return domain::LineSegment{to.anchor};
         }
-        return domain::CubicSegment{from.handle, incoming, to.anchor};
+        return domain::CubicSegment{from.out, to.in, to.anchor};
     };
-    domain::SubPath subpath{nodes_.front().anchor, {}, closure};
-    for (std::size_t index = 1; index < nodes_.size(); ++index) {
-        subpath.segments.push_back(segment(nodes_[index - 1], nodes_[index]));
+    domain::SubPath subpath{nodes.front().anchor, {}, closure};
+    for (std::size_t index = 1; index < nodes.size(); ++index) {
+        subpath.segments.push_back(segment(nodes[index - 1], nodes[index]));
     }
     if (closure == domain::Closure::Closed) {
-        subpath.segments.push_back(segment(nodes_.back(), nodes_.front()));
+        subpath.segments.push_back(segment(nodes.back(), nodes.front()));
     }
     return domain::Path{{subpath}};
 }
@@ -410,11 +476,31 @@ domain::Path PenTool::path(domain::Closure closure) const {
 void PenTool::finish(domain::Closure closure) {
     if (nodes_.size() >= MIN_PATH_NODES) {
         auto& controller = host().controller();
-        controller.apply(controller.editor().add(
-            path_shape(path(closure), style_for(controller.defaults().style, closure))));
+        if (continuation_) {
+            draw_on(controller, *continuation_);
+        } else {
+            controller.apply(controller.editor().add(path_shape(
+                path(nodes_, closure), style_for(controller.defaults().style, closure))));
+        }
     }
     cancel();
     host().refresh();
+}
+
+void PenTool::draw_on(DocumentController& controller, const Continuation& continuation) const {
+    const auto found = controller.editor().document().find(continuation.shape);
+    const auto* geometry =
+        found ? std::get_if<domain::PathGeometry>(&found->get().geometry) : nullptr;
+    if (geometry == nullptr) {
+        return;
+    }
+    const domain::Path drawn =
+        domain::transformed(path(nodes_, domain::Closure::Open), continuation.to_local);
+    const std::optional<domain::Path> joined = domain::continued(
+        geometry->path, continuation.subpath, continuation.end, drawn.subpaths.front());
+    if (joined) {
+        controller.apply(controller.editor().set_path(continuation.shape, *joined));
+    }
 }
 
 // ------------------------------------------------------------------ PencilTool

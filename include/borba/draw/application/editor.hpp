@@ -34,6 +34,7 @@ enum class EditFailure : std::uint8_t {
     InvalidGradient,
     InvalidArray,
     NothingToCut,
+    NothingToErase, ///< The eraser crossed nothing it could rub out.
     NotAnImage,
     NoHoles,
     NotEditingSymbol,   ///< The page shown is not a symbol being edited.
@@ -240,10 +241,24 @@ public:
     /// @param to another point of the cut
     EditResult<> cut_selection(domain::Point from, domain::Point to);
 
-    /// Erases the area swept by a round pen from the selected shapes (eraser).
+    /// Erases what a round pen sweeps (eraser): from the selected shapes it crosses or, when it
+    /// crosses none of them, from every shape it crosses. A filled shape loses the area; a shape
+    /// with only an outline loses the stretches of line, as a pencil line rubbed out; a group,
+    /// each of its members. Fails with `NothingToErase` when nothing changes.
     /// @param stroke the line the eraser followed, in page coordinates
     /// @param width the eraser width, in millimetres
     EditResult<> erase(const domain::Path& stroke, double width);
+
+    /// The area a round pen sweeps along a line: what `erase` rubs out.
+    /// @param stroke the line the eraser followed, in page coordinates
+    /// @param width the eraser width, in millimetres
+    [[nodiscard]] domain::Path eraser_area(const domain::Path& stroke, double width) const;
+
+    /// The pictures on the page that an eraser sweeping `area` reaches, by the same rule as
+    /// `erase`: their pixels are for the caller to rub out, since the editor holds no decoder.
+    /// @param area the area swept, as `eraser_area` gives it
+    [[nodiscard]] std::vector<domain::ShapeId>
+    pictures_under_eraser(const domain::Path& area) const;
 
     /// Puts shapes just above another one as one step and selects them; the other shape goes
     /// away when `fate` says so (a traced image replaced by its tracing).
@@ -511,6 +526,25 @@ private:
         const domain::Transform& parent_to_page,
         const std::function<domain::Path(const domain::Path&)>& reshape) const;
     [[nodiscard]] domain::Shape as_curves(domain::Shape shape) const;
+
+    /// The shapes an eraser sweeping `area` reaches: the selected ones it crosses or, when it
+    /// crosses none of them, every one it crosses.
+    [[nodiscard]] std::vector<domain::ShapeId> eraser_targets(const domain::Path& area) const;
+    /// Nothing of the shape was rubbed out.
+    struct Untouched {};
+    /// The whole shape was rubbed out.
+    struct RubbedAway {};
+    /// What rubbing out leaves of a shape: nothing changed, nothing left, or what is left.
+    using Rubbed = std::variant<Untouched, RubbedAway, domain::Shape>;
+    /// What the eraser leaves of a shape (see `erase`).
+    /// @param shape the shape rubbed
+    /// @param cutter the area rubbed out, in the coordinates of the shape's parent
+    /// @param step how finely lines are followed across the cutter's edge, in those coordinates
+    [[nodiscard]] Rubbed
+    rubbed(const domain::Shape& shape, const domain::Path& cutter, double step) const;
+    /// What the eraser leaves of a group: each member rubbed in the group's own coordinates.
+    [[nodiscard]] Rubbed
+    rubbed_group(const domain::Shape& group, const domain::Path& cutter, double step) const;
 
     const domain::PathAlgebra& algebra_;
     const domain::TextEngine& text_;

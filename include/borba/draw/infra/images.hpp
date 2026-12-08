@@ -87,6 +87,15 @@ std::shared_ptr<const domain::ImageData> recompressed(
 /// @param image its geometry
 domain::Transform pixels_to_parent(const domain::Shape& shape, const domain::ImageGeometry& image);
 
+/// The pixels of an image shape that an area covers: a pixel counts when the area holds its
+/// centre. Paper only when the shape squashes its picture flat or has none.
+/// @param shape an image shape
+/// @param image its geometry
+/// @param area the area, in the coordinates of the shape's parent
+/// @return one entry per pixel of the picture, rows top to bottom
+domain::Bitmap covered_pixels(
+    const domain::Shape& shape, const domain::ImageGeometry& image, const domain::Path& area);
+
 /// The ink of an image: pixels darker than `threshold` and not transparent.
 /// @param data the encoded image
 /// @param threshold luminance limit, 0 to 255

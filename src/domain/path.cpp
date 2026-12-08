@@ -212,8 +212,19 @@ std::optional<Rect> bounds(const Path& path) {
 }
 
 bool encloses(const Path& path, Point point) {
+    return Region{path}.encloses(point);
+}
+
+Region::Region(const Path& outline)
+    : polylines_(flatten(outline))
+    , bounds_(domain::bounds(outline)) {}
+
+bool Region::encloses(Point point) const {
+    if (!bounds_ || !bounds_->contains(point)) {
+        return false;
+    }
     int winding = 0;
-    for (const Polyline& polyline : flatten(path)) {
+    for (const Polyline& polyline : polylines_) {
         winding += winding_number(polyline.points, point);
     }
     return winding != 0;

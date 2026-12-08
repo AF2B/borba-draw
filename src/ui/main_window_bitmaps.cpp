@@ -193,7 +193,7 @@ void MainWindow::build_bitmap_menu() {
 
 void MainWindow::edit_selected_images(
     const std::function<std::optional<domain::Raster>(const domain::Raster&)>& edit) {
-    const std::vector<domain::Shape> images = selected_images(controller_.editor());
+    std::vector<domain::Shape> images = selected_images(controller_.editor());
     if (images.empty()) {
         show_failure(tr("Select an image."));
         return;
@@ -202,26 +202,28 @@ void MainWindow::edit_selected_images(
         controller_.inform(tr("Wait until the picture being edited is done."));
         return;
     }
-    std::vector<std::pair<domain::ShapeId, domain::ImageGeometry>> work;
-    work.reserve(images.size());
-    for (const domain::Shape& shape : images) {
-        work.emplace_back(shape.id, std::get<domain::ImageGeometry>(shape.geometry));
-    }
+    run_picture_job(std::move(images), [edit](const domain::Raster& raster, const domain::Shape&) {
+        return edit(raster);
+    });
+}
+
+void MainWindow::run_picture_job(std::vector<domain::Shape> images, PictureChange change) {
     QApplication::setOverrideCursor(Qt::BusyCursor);
-    picture_job_.emplace([this, work = std::move(work), edit] {
+    picture_job_.emplace([this, images = std::move(images), change = std::move(change)] {
         std::vector<std::pair<domain::ShapeId, PictureEdit>> results;
-        for (const auto& [id, image] : work) {
-            if (!image.data) {
+        for (const domain::Shape& shape : images) {
+            const auto* image = std::get_if<domain::ImageGeometry>(&shape.geometry);
+            if (image == nullptr || !image->data) {
                 continue;
             }
-            const auto changed = edit(infra::decoded_raster(*image.data));
+            const auto changed = change(infra::decoded_raster(*image->data), shape);
             if (changed && !changed->empty()) {
                 results.emplace_back(
-                    id,
+                    shape.id,
                     PictureEdit{
-                        image.data,
+                        image->data,
                         domain::ImageGeometry{
-                            image.bounds, infra::encoded_like(*changed, image.data)}});
+                            image->bounds, infra::encoded_like(*changed, image->data)}});
             }
         }
         QMetaObject::invokeMethod(
@@ -231,6 +233,42 @@ void MainWindow::edit_selected_images(
             },
             Qt::QueuedConnection);
     });
+}
+
+void MainWindow::rub_pictures(std::vector<domain::ShapeId> pictures, domain::Path area) {
+    pending_sweeps_.emplace_back(std::move(pictures), std::move(area));
+    rub_next_sweep();
+}
+
+void MainWindow::rub_next_sweep() {
+    while (!picture_job_ && !pending_sweeps_.empty()) {
+        auto [ids, area] = std::move(pending_sweeps_.front());
+        pending_sweeps_.pop_front();
+        std::vector<domain::Shape> images;
+        for (const domain::ShapeId id : ids) {
+            if (const auto found = controller_.document().find(id)) {
+                images.push_back(found->get());
+            }
+        }
+        if (images.empty()) {
+            continue;
+        }
+        run_picture_job(
+            std::move(images),
+            [area = std::move(area)](const domain::Raster& raster, const domain::Shape& shape)
+                -> std::optional<domain::Raster> {
+                const auto* image = std::get_if<domain::ImageGeometry>(&shape.geometry);
+                if (image == nullptr) {
+                    return std::nullopt;
+                }
+                const domain::Bitmap mask = infra::covered_pixels(shape, *image, area);
+                const bool fits = mask.width == raster.width && mask.height == raster.height;
+                if (!fits || mask.ink_count() == 0) {
+                    return std::nullopt;
+                }
+                return domain::erased(raster, mask);
+            });
+    }
 }
 
 void MainWindow::land_picture_edits(std::vector<std::pair<domain::ShapeId, PictureEdit>> results) {
@@ -249,6 +287,7 @@ void MainWindow::land_picture_edits(std::vector<std::pair<domain::ShapeId, Pictu
         }
         controller_.apply(controller_.editor().set_image(id, std::move(edit.after)));
     }
+    rub_next_sweep();
 }
 
 void MainWindow::crop_image() {

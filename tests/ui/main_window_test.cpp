@@ -3,6 +3,7 @@
 #include <QPlainTextEdit>
 #include <QTabBar>
 #include <QTest>
+#include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -87,6 +88,52 @@ TEST_CASE("the pen tool draws a closed Bezier shape", "[ui][canvas]") {
     const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
     REQUIRE(path.subpaths.front().closure == domain::Closure::Closed);
     REQUIRE(std::holds_alternative<domain::CubicSegment>(path.subpaths.front().segments.front()));
+}
+
+TEST_CASE("a dragged pen handle reaches half the drag", "[ui][canvas][pen]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Pen);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {200, 200});
+    const QPoint drag_end{480, 200};
+    drag(canvas, {400, 200}, drag_end);
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    const auto layers = canvas.controller().document().layers();
+    const auto& shapes = layers.front().shapes;
+    REQUIRE(shapes.size() == 1);
+    const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
+    const auto& curve = std::get<domain::CubicSegment>(path.subpaths.front().segments.front());
+    const double drag_length =
+        domain::distance(canvas.view().to_document(QPointF{drag_end}), curve.to);
+    constexpr double HALF = 0.5;
+    constexpr double TOLERANCE = 1e-6;
+    REQUIRE(
+        std::abs(domain::distance(curve.control2, curve.to) - (drag_length * HALF)) < TOLERANCE);
+}
+
+TEST_CASE("the pen draws on from the end of an open line", "[ui][canvas][pen]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Pen);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {200, 200});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {320, 200});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {320, 200});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {420, 300});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    const auto layers = canvas.controller().document().layers();
+    const auto& shapes = layers.front().shapes;
+    REQUIRE(shapes.size() == 1);
+    const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
+    REQUIRE(path.subpaths.size() == 1);
+    REQUIRE(path.subpaths.front().segments.size() == 2);
+    REQUIRE(path.subpaths.front().closure == domain::Closure::Open);
 }
 
 TEST_CASE("dragging a straight segment with the shape tool bends it", "[ui][canvas][nodes]") {
