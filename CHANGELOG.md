@@ -1,5 +1,18 @@
 # Changelog
 
+## v8
+
+- The BorbaDraw mark shows on the Windows taskbar and on the desktop and Start menu shortcuts,
+  where a blank page stood before; the icon carries sizes from 16 to 256 pixels.
+- The eraser rubs out what it crosses, selected or not: open lines lose the stretch it passes
+  over, filled shapes lose the area, group members are rubbed one by one, and the pixels of
+  imported pictures turn transparent. Every sweep is one step to undo.
+- The pen draws gentler curves: a dragged handle reaches half the drag, the curve to the next
+  node is previewed before the click, Alt breaks a node, Shift keeps lines and handles to steps
+  of 15 degrees, and a click on the end of an open line draws on from it.
+- In the Shape tool a segment can be dragged: it bends so the point held follows the pointer,
+  turning a straight line into an arc.
+
 ## v7
 
 - The Windows installer puts the Qt libraries and the Visual C++ runtime beside BorbaDraw: up to
