@@ -114,6 +114,7 @@ public:
     void show_preview(domain::Document preview) override;
     void show_shapes_preview(std::vector<domain::Shape> replacements) override;
     void show_guide_preview(std::size_t index, domain::Guide guide) override;
+    void rub_pictures(std::vector<domain::ShapeId> pictures, domain::Path area) override;
     void clear_preview() override;
     void refresh() override;
     [[nodiscard]] domain::Point
@@ -147,6 +148,10 @@ Q_SIGNALS:
     void cursor_moved();
     /// Another tool took over.
     void tool_changed(ToolKind kind);
+    /// The eraser swept pictures, whose pixels are to be rubbed out.
+    /// @param pictures the image shapes reached
+    /// @param area the area swept, in page coordinates
+    void pictures_rubbed(std::vector<domain::ShapeId> pictures, domain::Path area);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
