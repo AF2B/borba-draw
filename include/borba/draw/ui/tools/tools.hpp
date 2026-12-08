@@ -103,8 +103,20 @@ private:
     void apply_to_selected(
         const std::function<std::optional<domain::Path>(domain::Path, domain::NodeRef)>& change);
 
+    /// A segment held between its nodes, bent as the pointer pulls it.
+    struct HeldSegment {
+        domain::PathLocation location;
+        domain::Point grab;  ///< Where it was held, in the shape's own coordinates.
+        domain::Path before; ///< The path as it was when held.
+    };
+
+    /// The segment under a screen point, when no node or handle is there.
+    [[nodiscard]] std::optional<HeldSegment>
+    segment_at(const Target& current, domain::Point document) const;
+
     std::optional<domain::NodeRef> dragged_node_;
     std::optional<domain::HandleRef> dragged_handle_;
+    std::optional<HeldSegment> held_segment_;
     std::vector<domain::NodeRef> selected_;
     std::optional<domain::Path> edited_;
     domain::Point last_local_;

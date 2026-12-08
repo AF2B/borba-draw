@@ -136,6 +136,27 @@ TEST_CASE("the pen draws on from the end of an open line", "[ui][canvas][pen]") 
     REQUIRE(path.subpaths.front().closure == domain::Closure::Open);
 }
 
+TEST_CASE("dragging a straight segment with the shape tool bends it", "[ui][canvas][nodes]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Pen);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {200, 300});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {400, 300});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    canvas.set_tool(ui::ToolKind::Node);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {300, 300});
+    drag(canvas, {300, 300}, {300, 220});
+    const auto layers = canvas.controller().document().layers();
+    const auto& shapes = layers.front().shapes;
+    REQUIRE(shapes.size() == 1);
+    const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
+    REQUIRE(path.subpaths.front().segments.size() == 1);
+    REQUIRE(std::holds_alternative<domain::CubicSegment>(path.subpaths.front().segments.front()));
+}
+
 TEST_CASE("a screenshot of a sample drawing can be taken", "[ui][screenshot]") {
     const QByteArray target = qgetenv(SCREENSHOT_VARIABLE);
     if (target.isEmpty()) {

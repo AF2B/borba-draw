@@ -19,6 +19,15 @@ constexpr double ALIGNED_SINE = 0.035;
 constexpr double EQUAL_LENGTH_SHARE = 0.01;
 constexpr double ONE_THIRD = 1.0 / 3.0;
 constexpr double TWO_THIRDS = 2.0 / 3.0;
+// A segment held this close to an end bends as if held here: nearer still, the handle at that
+// end would have to move without bound.
+constexpr double DRAG_END_MARGIN = 0.05;
+// Below a sixth of the way the pull goes wholly to the near handle, above five sixths wholly to
+// the far one, and in between it blends smoothly (the curve drag of Inkscape).
+constexpr double ONE_SIXTH = 1.0 / 6.0;
+constexpr double FIVE_SIXTHS = 5.0 / 6.0;
+constexpr double SIXTHS = 6.0;
+constexpr double CUBE = 3.0;
 
 Point segment_start(const SubPath& subpath, std::size_t segment) {
     return segment == 0 ? subpath.start : end_of(subpath.segments[segment - 1]);
@@ -124,6 +133,41 @@ std::expected<Path, PathError> with_node_inserted(Path path, const PathLocation&
                 subpath.segments.insert(position, CubicSegment{p01, p012, split});
             }},
         Segment{*position});
+    return path;
+}
+
+std::expected<Path, PathError>
+with_segment_dragged(Path path, const PathLocation& location, Vector offset) {
+    if (location.subpath >= path.subpaths.size() ||
+        location.segment >= path.subpaths[location.subpath].segments.size()) {
+        return std::unexpected(PathError::NodeNotFound);
+    }
+    SubPath& subpath = path.subpaths[location.subpath];
+    const Point start = segment_start(subpath, location.segment);
+    Segment& segment = subpath.segments[location.segment];
+    CubicSegment curve = std::visit(
+        Overloaded{
+            [&](const LineSegment& line) {
+                return CubicSegment{
+                    lerp(start, line.to, ONE_THIRD), lerp(start, line.to, TWO_THIRDS), line.to};
+            },
+            [](const CubicSegment& cubic) { return cubic; }},
+        segment);
+    const double t = std::clamp(location.t, DRAG_END_MARGIN, 1.0 - DRAG_END_MARGIN);
+    double far_share = 1.0;
+    if (t <= ONE_SIXTH) {
+        far_share = 0.0;
+    } else if (t <= HALFWAY) {
+        far_share = std::pow(((SIXTHS * t) - 1.0) * HALFWAY, CUBE) * HALFWAY;
+    } else if (t <= FIVE_SIXTHS) {
+        far_share =
+            ((1.0 - std::pow(((SIXTHS * (1.0 - t)) - 1.0) * HALFWAY, CUBE)) * HALFWAY) + HALFWAY;
+    }
+    // The point at t moves by 3(1-t)²t·first + 3(1-t)t²·second, which these make the offset.
+    const double rest = 1.0 - t;
+    curve.control1 = curve.control1 + (offset * ((1.0 - far_share) / (CUBE * t * rest * rest)));
+    curve.control2 = curve.control2 + (offset * (far_share / (CUBE * t * t * rest)));
+    segment = curve;
     return path;
 }
 
