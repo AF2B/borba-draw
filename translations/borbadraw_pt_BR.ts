@@ -1513,16 +1513,20 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>%1 folhas gravadas em %2 — imprima em 100%, sem ajustar à página.</translation>
     </message>
     <message>
-        <source>BorbaDraw is up to date.</source>
-        <translation>O BorbaDraw está atualizado.</translation>
-    </message>
-    <message>
         <source>Update to %1</source>
         <translation>Atualizar para %1</translation>
     </message>
     <message>
-        <source>BorbaDraw %1 is out. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
-        <translation>O BorbaDraw %1 saiu. Clique para instalar: seu desenho é guardado e o BorbaDraw abre de novo.</translation>
+        <source>BorbaDraw %1 is out: the button at the top right installs it.</source>
+        <translation>O BorbaDraw %1 saiu: o botão no canto superior direito o instala.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is up to date.</source>
+        <translation>O BorbaDraw %1 está atualizado.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is out; this is BorbaDraw %2. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
+        <translation>O BorbaDraw %1 saiu; este é o BorbaDraw %2. Clique para instalá-lo: seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
         <source>Downloading %1...</source>
@@ -1545,8 +1549,16 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Não foi possível guardar o desenho para a atualização; salve-o e tente de novo.</translation>
     </message>
     <message>
+        <source>The update to v%1 did not finish: this is still BorbaDraw %2. Try again, or install it from the release page.</source>
+        <translation>A atualização para a v%1 não terminou: este ainda é o BorbaDraw %2. Tente de novo ou instale pela página da versão.</translation>
+    </message>
+    <message>
         <source>BorbaDraw %1 is installed; your drawing is back as you left it.</source>
         <translation>BorbaDraw %1 instalado; seu desenho voltou como você deixou.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is installed.</source>
+        <translation>O BorbaDraw %1 está instalado.</translation>
     </message>
 </context>
 <context>
@@ -4146,16 +4158,20 @@ Total: %8</translation>
         <translation>%1 folhas gravadas em %2 — imprima em 100%, sem ajustar à página.</translation>
     </message>
     <message>
-        <source>BorbaDraw is up to date.</source>
-        <translation>O BorbaDraw está atualizado.</translation>
-    </message>
-    <message>
         <source>Update to %1</source>
         <translation>Atualizar para %1</translation>
     </message>
     <message>
-        <source>BorbaDraw %1 is out. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
-        <translation>O BorbaDraw %1 saiu. Clique para instalar: seu desenho é guardado e o BorbaDraw abre de novo.</translation>
+        <source>BorbaDraw %1 is out: the button at the top right installs it.</source>
+        <translation>O BorbaDraw %1 saiu: o botão no canto superior direito o instala.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is up to date.</source>
+        <translation>O BorbaDraw %1 está atualizado.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is out; this is BorbaDraw %2. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
+        <translation>O BorbaDraw %1 saiu; este é o BorbaDraw %2. Clique para instalá-lo: seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
         <source>Downloading %1...</source>
@@ -4178,8 +4194,16 @@ Total: %8</translation>
         <translation>Não foi possível guardar o desenho para a atualização; salve-o e tente de novo.</translation>
     </message>
     <message>
+        <source>The update to v%1 did not finish: this is still BorbaDraw %2. Try again, or install it from the release page.</source>
+        <translation>A atualização para a v%1 não terminou: este ainda é o BorbaDraw %2. Tente de novo ou instale pela página da versão.</translation>
+    </message>
+    <message>
         <source>BorbaDraw %1 is installed; your drawing is back as you left it.</source>
         <translation>BorbaDraw %1 instalado; seu desenho voltou como você deixou.</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is installed.</source>
+        <translation>O BorbaDraw %1 está instalado.</translation>
     </message>
 </context>
 <context>

@@ -21,6 +21,11 @@ constexpr auto DOWNLOAD_FOLDER = "BorbaDraw-update";
 constexpr auto ACCEPT_HEADER = "Accept";
 constexpr auto GITHUB_JSON = "application/vnd.github+json";
 
+QDir download_folder() {
+    return QDir{QDir{QStandardPaths::writableLocation(QStandardPaths::TempLocation)}.filePath(
+        QString::fromLatin1(DOWNLOAD_FOLDER))};
+}
+
 QNetworkRequest request_to(const QUrl& url, int timeout_ms) {
     QNetworkRequest request{url};
     request.setRawHeader(ACCEPT_HEADER, GITHUB_JSON);
@@ -32,6 +37,13 @@ QNetworkRequest request_to(const QUrl& url, int timeout_ms) {
 }
 
 } // namespace
+
+void forget_downloaded_updates() {
+    QDir folder = download_folder();
+    if (folder.exists()) {
+        folder.removeRecursively();
+    }
+}
 
 infra::InstallKind built_install_kind() {
 #ifdef BORBADRAW_UPDATE_CHANNEL_MSI
@@ -55,7 +67,7 @@ void UpdateChecker::set_endpoint(QUrl endpoint) {
 }
 
 void UpdateChecker::check() {
-    if (checking_) {
+    if (checking_ || downloading_) {
         return;
     }
     checking_ = true;
@@ -119,8 +131,7 @@ void UpdateChecker::store_package(QNetworkReply* reply, const infra::ReleaseAsse
     }
     // Only the file name of the asset is used: it never picks the folder.
     const QString name = QFileInfo{asset.name}.fileName();
-    const QDir folder{QDir{QStandardPaths::writableLocation(QStandardPaths::TempLocation)}.filePath(
-        QString::fromLatin1(DOWNLOAD_FOLDER))};
+    const QDir folder = download_folder();
     QSaveFile file{folder.filePath(name)};
     const bool saved = !name.isEmpty() && folder.mkpath(QStringLiteral(".")) &&
                        file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size() &&

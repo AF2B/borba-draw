@@ -10,7 +10,8 @@
   absolute path: <Files> resolves a relative one against this file's folder, not the current one.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
-     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="BorbaDraw"
            Manufacturer="BORBA"
            Version="$(var.Version)"
@@ -21,6 +22,18 @@
     <!-- Installing a newer version replaces the older one: what the in-app update relies on. -->
     <MajorUpgrade DowngradeErrorMessage="Uma vers&#227;o mais nova do BorbaDraw j&#225; est&#225; instalada." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- An update started from BorbaDraw waits until every BorbaDraw has quit: while one still
+         holds borbadraw.exe, Windows postpones replacing it to the next restart, and the old
+         program opens again in its place. One still open after a minute is ended; the drawing
+         of the one that updated was kept, and any other leaves its recovery copy. -->
+    <util:CloseApplication Id="CloseBorbaDraw"
+                           Target="borbadraw.exe"
+                           CloseMessage="yes"
+                           RebootPrompt="no"
+                           TerminateProcess="1"
+                           Timeout="60"
+                           Condition="LAUNCHAFTERINSTALL = 1" />
 
     <!-- The id keeps the .ico extension: Windows Installer stores the icon under this name, and
          the shortcuts (and the taskbar button they open) show a blank page without it. -->

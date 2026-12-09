@@ -506,7 +506,13 @@ void MainWindow::build_help_menu() {
     QAction* automatic = help->addAction(tr("Look for Updates &Automatically"));
     automatic->setCheckable(true);
     automatic->setChecked(automatic_update_checks());
-    connect(automatic, &QAction::toggled, this, &set_automatic_update_checks);
+    connect(automatic, &QAction::toggled, this, [this](bool allowed) {
+        set_automatic_update_checks(allowed);
+        // Turned on: look now rather than at the next round, hours away.
+        if (allowed) {
+            updates_->check();
+        }
+    });
     help->addSeparator();
     help->addAction(tr("&About BorbaDraw"), this, [this] { AboutDialog::show(this); });
 }
@@ -597,6 +603,7 @@ void MainWindow::build_docks() {
 
 void MainWindow::build_status() {
     message_ = new QLabel{this};
+    message_->setObjectName(QString::fromLatin1(MESSAGE_LABEL_NAME));
     position_ = new QLabel{this};
     zoom_ = new QLabel{this};
     statusBar()->addWidget(message_, 1);

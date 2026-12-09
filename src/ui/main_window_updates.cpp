@@ -10,6 +10,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <optional>
 
 #include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/updates.hpp"
@@ -29,6 +30,7 @@ constexpr auto RESUME_GROUP = "update";
 constexpr auto RESUME_FILE_KEY = "update/resumeFile";
 constexpr auto RESUME_PATH_KEY = "update/resumePath";
 constexpr auto RESUME_MODIFIED_KEY = "update/resumeModified";
+constexpr auto RESUME_TARGET_KEY = "update/targetMajor";
 constexpr auto RESUME_FOLDER = "update";
 constexpr auto RESUME_FILE = "drawing.bdraw";
 
@@ -39,6 +41,33 @@ int running_major() {
 QString resume_folder() {
     return QDir{QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)}.filePath(
         QString::fromLatin1(RESUME_FOLDER));
+}
+
+/// What a BorbaDraw that started an update left for the one opening after it.
+struct KeptUpdate {
+    QString file;  ///< The drawing to open; empty when none was open.
+    QString path;  ///< The file the drawing belongs to; empty for a new drawing.
+    bool modified; ///< Whether `file` is a copy holding unsaved work.
+    /// The major version being installed; absent when an older BorbaDraw started the update.
+    std::optional<int> target_major;
+};
+
+/// Takes what the last update left, so that it is acted on once.
+std::optional<KeptUpdate> take_kept_update() {
+    QSettings settings;
+    if (!settings.contains(QString::fromLatin1(RESUME_PATH_KEY)) &&
+        !settings.contains(QString::fromLatin1(RESUME_TARGET_KEY))) {
+        return std::nullopt;
+    }
+    bool read = false;
+    const int target = settings.value(QString::fromLatin1(RESUME_TARGET_KEY)).toInt(&read);
+    KeptUpdate kept{
+        settings.value(QString::fromLatin1(RESUME_FILE_KEY)).toString(),
+        settings.value(QString::fromLatin1(RESUME_PATH_KEY)).toString(),
+        settings.value(QString::fromLatin1(RESUME_MODIFIED_KEY)).toBool(),
+        read ? std::optional{target} : std::nullopt};
+    settings.remove(QString::fromLatin1(RESUME_GROUP));
+    return kept;
 }
 
 /// Drops the drawing kept for an update that did not happen.
@@ -67,11 +96,21 @@ void MainWindow::build_updates() {
     update_button_->hide();
     menuBar()->setCornerWidget(update_button_, Qt::TopRightCorner);
     connect(update_button_, &QPushButton::clicked, this, &MainWindow::start_update);
-    connect(updates_, &UpdateChecker::found, this, &MainWindow::show_update);
+    connect(updates_, &UpdateChecker::found, this, [this] {
+        show_update();
+        const auto& release = updates_->available();
+        if (std::exchange(update_requested_, false) && release) {
+            controller_.inform(tr("BorbaDraw %1 is out: the button at the top right installs it.")
+                                   .arg(release->tag));
+        }
+    });
     connect(updates_, &UpdateChecker::downloaded, this, &MainWindow::install_update);
+    // The latest release is the one running: nothing to install, so no button.
     connect(updates_, &UpdateChecker::up_to_date, this, [this] {
+        update_button_->hide();
         if (std::exchange(update_requested_, false)) {
-            controller_.inform(tr("BorbaDraw is up to date."));
+            controller_.inform(
+                tr("BorbaDraw %1 is up to date.").arg(QCoreApplication::applicationVersion()));
         }
     });
     // A check of its own that fails (no internet) stays quiet: the button just does not show.
@@ -102,9 +141,9 @@ void MainWindow::show_update() {
     }
     update_button_->setText(tr("Update to %1").arg(release->tag));
     update_button_->setToolTip(
-        tr("BorbaDraw %1 is out. Click to install it: your drawing is kept and BorbaDraw opens "
-           "again.")
-            .arg(release->tag));
+        tr("BorbaDraw %1 is out; this is BorbaDraw %2. Click to install it: your drawing is "
+           "kept and BorbaDraw opens again.")
+            .arg(release->tag, QCoreApplication::applicationVersion()));
     update_button_->setEnabled(true);
     update_button_->show();
 }
@@ -127,7 +166,8 @@ void MainWindow::start_update() {
 void MainWindow::install_update(const QString& package) {
     const infra::InstallKind kind = updates_->install_kind();
     const auto command = infra::install_command(kind, package);
-    if (!command || !keep_drawing_for_update()) {
+    const auto& release = updates_->available();
+    if (!command || !release || !keep_drawing_for_update(release->major)) {
         update_requested_ = false;
         show_update();
         return;
@@ -142,8 +182,7 @@ void MainWindow::install_update(const QString& package) {
         }
         break;
     case infra::InstallKind::PacmanPackage: {
-        const auto& release = updates_->available();
-        update_button_->setText(tr("Installing %1...").arg(release ? release->tag : QString{}));
+        update_button_->setText(tr("Installing %1...").arg(release->tag));
         auto* installer = new QProcess{this};
         const auto settle = [this, installer](bool installed) {
             installer->deleteLater();
@@ -177,9 +216,10 @@ void MainWindow::install_update(const QString& package) {
     show_update();
 }
 
-bool MainWindow::keep_drawing_for_update() {
+bool MainWindow::keep_drawing_for_update(int target_major) {
     QSettings settings;
     settings.remove(QString::fromLatin1(RESUME_GROUP));
+    settings.setValue(QString::fromLatin1(RESUME_TARGET_KEY), target_major);
     const QString path = controller_.file_path();
     if (controller_.editor().modified()) {
         // Unsaved work goes to a copy of its own; the person's file is left as they saved it.
@@ -203,31 +243,43 @@ bool MainWindow::keep_drawing_for_update() {
 }
 
 void MainWindow::resume_after_update() {
-    QSettings settings;
-    const QString file = settings.value(QString::fromLatin1(RESUME_FILE_KEY)).toString();
-    const QString path = settings.value(QString::fromLatin1(RESUME_PATH_KEY)).toString();
-    const bool modified = settings.value(QString::fromLatin1(RESUME_MODIFIED_KEY)).toBool();
-    settings.remove(QString::fromLatin1(RESUME_GROUP));
+    const auto kept = take_kept_update();
+    if (!kept) {
+        return;
+    }
+    forget_downloaded_updates();
     // A drawing opened meanwhile (a file double-clicked) wins over the one kept.
-    if (file.isEmpty() || !controller_.file_path().isEmpty() || controller_.editor().modified()) {
+    const bool reopen = !kept->file.isEmpty() && controller_.file_path().isEmpty() &&
+                        !controller_.editor().modified();
+    if (reopen) {
+        auto document = infra::load_document(kept->file);
+        if (kept->modified) {
+            QFile::remove(kept->file);
+        }
+        if (!document) {
+            show_failure(messages::describe(document.error()));
+            return;
+        }
+        controller_.open(std::move(*document), kept->path);
+        if (kept->modified) {
+            controller_.editor().mark_unsaved();
+            controller_.touch();
+        }
+        canvas_->fit_page();
+    }
+    // The installer may have been cancelled, or left the old program in place: say so rather
+    // than announce a version that is not the one running.
+    if (kept->target_major && running_major() < *kept->target_major) {
+        show_failure(tr("The update to v%1 did not finish: this is still BorbaDraw %2. Try "
+                        "again, or install it from the release page.")
+                         .arg(*kept->target_major)
+                         .arg(QCoreApplication::applicationVersion()));
         return;
     }
-    auto document = infra::load_document(file);
-    if (modified) {
-        QFile::remove(file);
-    }
-    if (!document) {
-        show_failure(messages::describe(document.error()));
-        return;
-    }
-    controller_.open(std::move(*document), path);
-    if (modified) {
-        controller_.editor().mark_unsaved();
-        controller_.touch();
-    }
-    canvas_->fit_page();
-    controller_.inform(tr("BorbaDraw %1 is installed; your drawing is back as you left it.")
-                           .arg(QCoreApplication::applicationVersion()));
+    controller_.inform(
+        reopen ? tr("BorbaDraw %1 is installed; your drawing is back as you left it.")
+                     .arg(QCoreApplication::applicationVersion())
+               : tr("BorbaDraw %1 is installed.").arg(QCoreApplication::applicationVersion()));
 }
 
 void MainWindow::quit_for_update() {
