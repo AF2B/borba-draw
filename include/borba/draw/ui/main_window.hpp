@@ -57,6 +57,8 @@ class SymbolsPanel;
 inline constexpr auto AUTOSAVE_TIMER_NAME = "autosave";
 /// Object name of the button that installs a newer release, for tests.
 inline constexpr auto UPDATE_BUTTON_NAME = "update";
+/// Object name of the status bar message, for tests.
+inline constexpr auto MESSAGE_LABEL_NAME = "message";
 
 struct PictureEdit {
     std::shared_ptr<const domain::ImageData> before;
@@ -176,10 +178,12 @@ private:
     /// Installs the downloaded package and opens BorbaDraw again with the drawing as it was.
     /// @param package the downloaded package
     void install_update(const QString& package);
-    /// Puts the drawing where the next BorbaDraw finds it.
+    /// Puts the drawing, and the release being installed, where the next BorbaDraw finds them.
+    /// @param target_major the major version being installed
     /// @return false when it could not be written (the update then stops)
-    bool keep_drawing_for_update();
-    /// Opens the drawing kept by the BorbaDraw that updated, if any.
+    bool keep_drawing_for_update(int target_major);
+    /// After an update: tells whether the release really took over, then opens the drawing
+    /// kept by the BorbaDraw that updated, if any.
     void resume_after_update();
     /// Closes without asking: the drawing was kept for the BorbaDraw opening next.
     void quit_for_update();

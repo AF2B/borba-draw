@@ -36,7 +36,7 @@ public:
     }
 
     /// Asks for the latest release; `found` follows when it is newer, `up_to_date` otherwise.
-    /// A check already under way is not repeated.
+    /// A check already under way is not repeated, and none starts while a package downloads.
     void check();
 
     /// The newer release found by the last check, if any.
@@ -72,6 +72,9 @@ private:
     bool checking_ = false;
     bool downloading_ = false;
 };
+
+/// Removes the packages downloaded by earlier updates, which have done their work.
+void forget_downloaded_updates();
 
 /// How this build was installed, as the build was configured (BORBADRAW_UPDATE_CHANNEL).
 infra::InstallKind built_install_kind();

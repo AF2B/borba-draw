@@ -2,6 +2,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QLabel>
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
@@ -56,6 +57,41 @@ struct FakeRelease {
 
 QByteArray digest_of(const QByteArray& bytes) {
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+}
+
+/// Settings, name and version of their own for one test: windows of the suites running
+/// alongside would otherwise take what an update kept.
+class UpdatedApplication {
+public:
+    /// @param version the version the application runs as
+    explicit UpdatedApplication(const QString& version)
+        : name_(QApplication::applicationName())
+        , version_(QApplication::applicationVersion()) {
+        QApplication::setApplicationName(
+            name_ + QStringLiteral("-updated-") + QString::number(QApplication::applicationPid()));
+        QApplication::setApplicationVersion(version);
+        QSettings{}.setValue(QStringLiteral("updates/automatic"), false);
+    }
+    UpdatedApplication(const UpdatedApplication&) = delete;
+    UpdatedApplication& operator=(const UpdatedApplication&) = delete;
+    UpdatedApplication(UpdatedApplication&&) = delete;
+    UpdatedApplication& operator=(UpdatedApplication&&) = delete;
+    ~UpdatedApplication() {
+        QSettings{}.clear();
+        QApplication::setApplicationName(name_);
+        QApplication::setApplicationVersion(version_);
+    }
+
+private:
+    QString name_;
+    QString version_;
+};
+
+/// The text of the window's status bar message.
+QString message_of(ui::MainWindow& window) {
+    auto* label = window.findChild<QLabel*>(QString::fromLatin1(ui::MESSAGE_LABEL_NAME));
+    REQUIRE(label != nullptr);
+    return label->text();
 }
 
 ui::Canvas& canvas_of(ui::MainWindow& window) {
@@ -150,4 +186,60 @@ TEST_CASE("a drawing kept by an update opens again as it was", "[ui][updates]") 
     canvas.controller().editor().mark_saved();
     QSettings{}.clear();
     QApplication::setApplicationName(suite_name);
+}
+
+TEST_CASE("a check that finds the running release hides the update button", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    ui::MainWindow window;
+    auto* button = window.findChild<QPushButton*>(QString::fromLatin1(ui::UPDATE_BUTTON_NAME));
+    auto* checker = window.findChild<ui::UpdateChecker*>();
+    REQUIRE(button != nullptr);
+    REQUIRE(checker != nullptr);
+
+    const FakeRelease newer{QStringLiteral("v9"), digest_of(PACKAGE_BYTES)};
+    checker->set_endpoint(newer.endpoint);
+    QSignalSpy found{checker, &ui::UpdateChecker::found};
+    checker->check();
+    REQUIRE(found.wait(WAIT_MS));
+    REQUIRE_FALSE(button->isHidden());
+    REQUIRE(button->toolTip().contains(QStringLiteral("4.0.0")));
+
+    const FakeRelease same{QStringLiteral("v4"), digest_of(PACKAGE_BYTES)};
+    checker->set_endpoint(same.endpoint);
+    QSignalSpy up_to_date{checker, &ui::UpdateChecker::up_to_date};
+    checker->check();
+    REQUIRE(up_to_date.wait(WAIT_MS));
+    REQUIRE(button->isHidden());
+}
+
+TEST_CASE("an update that did not take over is not announced as installed", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("update/resumePath"), QString{});
+        settings.setValue(QStringLiteral("update/targetMajor"), RUNNING_MAJOR + 1);
+    }
+    ui::MainWindow window;
+    REQUIRE(
+        QTest::qWaitFor(
+            [&window] { return message_of(window).contains(QStringLiteral("did not finish")); },
+            WAIT_MS));
+    REQUIRE(message_of(window).contains(QStringLiteral("4.0.0")));
+    REQUIRE_FALSE(QSettings{}.contains(QStringLiteral("update/targetMajor")));
+}
+
+TEST_CASE("an update that took over names the version now running", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("update/resumePath"), QString{});
+        settings.setValue(QStringLiteral("update/targetMajor"), RUNNING_MAJOR);
+    }
+    ui::MainWindow window;
+    REQUIRE(
+        QTest::qWaitFor(
+            [&window] {
+                return message_of(window) == QStringLiteral("BorbaDraw 4.0.0 is installed.");
+            },
+            WAIT_MS));
 }
