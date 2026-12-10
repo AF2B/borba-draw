@@ -8,6 +8,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -140,8 +141,12 @@ TEST_CASE("a newer release is found and its package downloaded and checked", "[u
     REQUIRE(checker.available()->tag == QStringLiteral("v9"));
 
     QSignalSpy downloaded{&checker, &ui::UpdateChecker::downloaded};
+    QSignalSpy progress{&checker, &ui::UpdateChecker::download_progress};
     checker.download();
     REQUIRE(downloaded.wait(WAIT_MS));
+    // How far it got shows while it comes, and ends whole.
+    REQUIRE_FALSE(progress.isEmpty());
+    REQUIRE(progress.back().front().toInt() == 100);
     QFile package{downloaded.front().front().toString()};
     REQUIRE(package.open(QIODevice::ReadOnly));
     REQUIRE(package.readAll() == PACKAGE_BYTES);
@@ -323,4 +328,63 @@ TEST_CASE("a check by hand that cannot reach the server says so", "[ui][updates]
     QMessageBox* answer = answer_of(window);
     REQUIRE(answer->icon() == QMessageBox::Warning);
     answer->close();
+}
+
+TEST_CASE("an update cancelled in the Windows installer says so", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("update/resumePath"), QString{});
+        settings.setValue(QStringLiteral("update/targetMajor"), RUNNING_MAJOR + 1);
+    }
+    // What the waiter leaves once the installer is done: msiexec's "cancelled".
+    const QDir folder{
+        QDir{QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)}.filePath(
+            QStringLiteral("update"))};
+    REQUIRE(folder.mkpath(QStringLiteral(".")));
+    const QString result = folder.filePath(QStringLiteral("installer-result.txt"));
+    {
+        QFile file{result};
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write("1602\r\n");
+    }
+    ui::MainWindow window;
+    REQUIRE(
+        QTest::qWaitFor(
+            [&window] {
+                return message_of(window) ==
+                       ui::MainWindow::tr(
+                           "The update to v%1 was cancelled: this is still BorbaDraw %2.")
+                           .arg(RUNNING_MAJOR + 1)
+                           .arg(QStringLiteral("4.0.0"));
+            },
+            WAIT_MS));
+    REQUIRE_FALSE(QFile::exists(result));
+}
+
+TEST_CASE("an update the Windows installer failed points at its log", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    {
+        QSettings settings;
+        settings.setValue(QStringLiteral("update/resumePath"), QString{});
+        settings.setValue(QStringLiteral("update/targetMajor"), RUNNING_MAJOR + 1);
+    }
+    QDir folder{QDir{QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)}.filePath(
+        QStringLiteral("update"))};
+    REQUIRE(folder.mkpath(QStringLiteral(".")));
+    {
+        QFile file{folder.filePath(QStringLiteral("installer-result.txt"))};
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write("1603");
+    }
+    ui::MainWindow window;
+    REQUIRE(
+        QTest::qWaitFor(
+            [&window] {
+                const QString message = message_of(window);
+                return message.contains(QStringLiteral("1603")) &&
+                       message.contains(QStringLiteral("install.log"));
+            },
+            WAIT_MS));
+    REQUIRE(folder.removeRecursively());
 }

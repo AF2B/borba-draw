@@ -17,6 +17,7 @@ namespace {
 constexpr int CHECK_TIMEOUT_MS = 15'000;
 /// A download that stalls this long is given up.
 constexpr int DOWNLOAD_TIMEOUT_MS = 120'000;
+constexpr qint64 WHOLE_PERCENT = 100;
 constexpr auto DOWNLOAD_FOLDER = "BorbaDraw-update";
 constexpr auto ACCEPT_HEADER = "Accept";
 constexpr auto GITHUB_JSON = "application/vnd.github+json";
@@ -112,6 +113,12 @@ void UpdateChecker::download() {
     }
     downloading_ = true;
     QNetworkReply* reply = network_->get(request_to(asset.download, DOWNLOAD_TIMEOUT_MS));
+    // The size is unknown (-1, or 0) until the server tells it: no percentage until then.
+    connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 received, qint64 total) {
+        if (total > 0) {
+            Q_EMIT download_progress(static_cast<int>(received * WHOLE_PERCENT / total));
+        }
+    });
     connect(reply, &QNetworkReply::finished, this, [this, reply, asset] {
         store_package(reply, asset);
     });

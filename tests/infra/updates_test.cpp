@@ -1,4 +1,9 @@
 #include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -93,18 +98,95 @@ TEST_CASE("a download matches its published digest only", "[updates]") {
 }
 
 TEST_CASE("each install updates through its own installer", "[updates]") {
-    const QString package = QStringLiteral("C:/Temp/Borba Draw/BorbaDraw-5.0.0-x64.msi");
-    const auto msi = infra::install_command(InstallKind::WindowsInstaller, package);
+    const infra::InstallRequest request{
+        QStringLiteral(R"(C:\Temp\Borba Draw\BorbaDraw-5.0.0-x64.msi)"),
+        QStringLiteral(R"(D:\Apps\Borba Draw)"),
+        QStringLiteral(R"(C:\Users\Someone\AppData\update\install.log)")};
+    const auto msi = infra::install_command(InstallKind::WindowsInstaller, request);
     REQUIRE(msi);
     REQUIRE(msi->program == QStringLiteral("msiexec.exe"));
-    REQUIRE(msi->arguments.contains(package));
+    REQUIRE(msi->quoting == infra::Quoting::AsWritten);
+    // Written out as msiexec reads them: paths in double quotes, the property's value quoted.
+    const QString line = msi->arguments.join(u' ');
+    REQUIRE(line.contains(QStringLiteral(R"(/i "C:\Temp\Borba Draw\BorbaDraw-5.0.0-x64.msi")")));
+    REQUIRE(line.contains(QStringLiteral(R"(INSTALLFOLDER="D:\Apps\Borba Draw")")));
+    REQUIRE(line.contains(QStringLiteral(R"(/l*v "C:\Users\Someone\AppData\update\install.log")")));
     REQUIRE(msi->arguments.contains(QStringLiteral("/passive")));
-    REQUIRE(msi->arguments.contains(QString::fromLatin1(infra::REOPEN_PROPERTY)));
+    REQUIRE(msi->arguments.contains(QStringLiteral("/norestart")));
+    REQUIRE(msi->arguments.contains(QString::fromLatin1(infra::UPDATE_PROPERTY)));
 
-    const auto pacman = infra::install_command(InstallKind::PacmanPackage, package);
+    const auto pacman = infra::install_command(InstallKind::PacmanPackage, request);
     REQUIRE(pacman);
     REQUIRE(pacman->program == QStringLiteral("pkexec"));
-    REQUIRE(pacman->arguments.last() == package);
+    REQUIRE(pacman->quoting == infra::Quoting::PerArgument);
+    REQUIRE(pacman->arguments.last() == request.package);
 
-    REQUIRE_FALSE(infra::install_command(InstallKind::Manual, package));
+    REQUIRE_FALSE(infra::install_command(InstallKind::Manual, request));
 }
+
+TEST_CASE("the waiter opens BorbaDraw again after the installer, whatever its paths", "[updates]") {
+    const infra::ReopenRequest request{
+        4242,
+        QStringLiteral(R"(D:\O'Brien Apps\BorbaDraw\borbadraw.exe)"),
+        QStringLiteral(R"(C:\Users\O'Brien\update\installer-result.txt)")};
+    const infra::Command waiter = infra::reopen_command(request);
+    REQUIRE(waiter.program == QStringLiteral("powershell.exe"));
+    REQUIRE(waiter.quoting == infra::Quoting::PerArgument);
+    REQUIRE(waiter.arguments.contains(QStringLiteral("-NoProfile")));
+    REQUIRE(waiter.arguments.size() >= 2);
+    REQUIRE(waiter.arguments.at(waiter.arguments.size() - 2) == QStringLiteral("-EncodedCommand"));
+
+    const QByteArray bytes = QByteArray::fromBase64(waiter.arguments.last().toLatin1());
+    REQUIRE(bytes.size() % 2 == 0);
+    const QString script =
+        QString::fromUtf16(reinterpret_cast<const char16_t*>(bytes.constData()), bytes.size() / 2);
+    REQUIRE(script.contains(QStringLiteral("Get-Process -Id 4242")));
+    REQUIRE(script.contains(QStringLiteral("$null = $installer.Handle")));
+    // A single quote in a path is doubled inside PowerShell's single-quoted strings.
+    REQUIRE(script.contains(
+        QStringLiteral(R"(Start-Process -FilePath 'D:\O''Brien Apps\BorbaDraw\borbadraw.exe')")));
+    REQUIRE(script.contains(
+        QStringLiteral(R"(-LiteralPath 'C:\Users\O''Brien\update\installer-result.txt')")));
+    // The result is written before BorbaDraw opens, so the BorbaDraw opening reads it.
+    REQUIRE(
+        script.indexOf(QStringLiteral("Set-Content")) <
+        script.indexOf(QStringLiteral("Start-Process")));
+}
+
+TEST_CASE("the installer's exit code tells how an update went", "[updates]") {
+    using infra::InstallOutcome;
+    REQUIRE(infra::outcome_of_installer(0) == InstallOutcome::Installed);
+    REQUIRE(infra::outcome_of_installer(3010) == InstallOutcome::RestartNeeded);
+    REQUIRE(infra::outcome_of_installer(1641) == InstallOutcome::RestartNeeded);
+    REQUIRE(infra::outcome_of_installer(1602) == InstallOutcome::Cancelled);
+    REQUIRE(infra::outcome_of_installer(1618) == InstallOutcome::Busy);
+    REQUIRE(infra::outcome_of_installer(1603) == InstallOutcome::Failed);
+    REQUIRE(infra::outcome_of_installer(-1) == InstallOutcome::Failed);
+}
+
+#ifdef Q_OS_WIN
+TEST_CASE("on Windows the waiter writes the installer's exit code", "[updates][windows]") {
+    // A stand-in for msiexec that lives a few seconds and ends with "cancelled"; hostname.exe
+    // stands in for BorbaDraw, opened again and gone at once.
+    const QTemporaryDir folder;
+    REQUIRE(folder.isValid());
+    QProcess stand_in;
+    stand_in.setProgram(QStringLiteral("powershell.exe"));
+    stand_in.setArguments(
+        {QStringLiteral("-NoProfile"),
+         QStringLiteral("-Command"),
+         QStringLiteral("Start-Sleep -Seconds 3; exit 1602")});
+    qint64 pid = 0;
+    REQUIRE(stand_in.startDetached(&pid));
+    const QString result = QDir::toNativeSeparators(folder.filePath(QStringLiteral("result.txt")));
+    const infra::Command waiter = infra::reopen_command(
+        {pid, QStandardPaths::findExecutable(QStringLiteral("hostname")), result});
+    QProcess run;
+    run.start(waiter.program, waiter.arguments);
+    REQUIRE(run.waitForFinished(60'000));
+    REQUIRE(run.exitCode() == 0);
+    QFile written{result};
+    REQUIRE(written.open(QIODevice::ReadOnly));
+    REQUIRE(QString::fromLatin1(written.readAll()).trimmed() == QStringLiteral("1602"));
+}
+#endif

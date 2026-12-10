@@ -34,6 +34,10 @@ constexpr auto RESUME_MODIFIED_KEY = "update/resumeModified";
 constexpr auto RESUME_TARGET_KEY = "update/targetMajor";
 constexpr auto RESUME_FOLDER = "update";
 constexpr auto RESUME_FILE = "drawing.bdraw";
+/// Written by the waiter that opens BorbaDraw again: the Windows installer's exit code.
+constexpr auto INSTALLER_RESULT_FILE = "installer-result.txt";
+/// The Windows installer's log of the last update.
+constexpr auto INSTALLER_LOG_FILE = "install.log";
 
 int running_major() {
     return infra::major_of_version(QCoreApplication::applicationVersion()).value_or(0);
@@ -44,6 +48,48 @@ QString resume_folder() {
         QString::fromLatin1(RESUME_FOLDER));
 }
 
+QString in_resume_folder(const char* name) {
+    return QDir::toNativeSeparators(QDir{resume_folder()}.filePath(QString::fromLatin1(name)));
+}
+
+/// Takes the exit code the waiter wrote, so it is read once; nothing when it wrote none.
+std::optional<int> take_installer_code() {
+    QFile file{in_resume_folder(INSTALLER_RESULT_FILE)};
+    if (!file.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    bool read = false;
+    const int code = QString::fromLatin1(file.readAll()).trimmed().toInt(&read);
+    file.close();
+    file.remove();
+    return read ? std::optional{code} : std::nullopt;
+}
+
+/// Starts a command on its own, with its arguments as it asks.
+/// @return its process id, or nothing when it could not be started
+std::optional<qint64> start_detached(const infra::Command& command) {
+    QProcess process;
+    process.setProgram(command.program);
+#ifdef Q_OS_WIN
+    switch (command.quoting) {
+    case infra::Quoting::PerArgument:
+        process.setArguments(command.arguments);
+        break;
+    case infra::Quoting::AsWritten:
+        process.setNativeArguments(command.arguments.join(u' '));
+        break;
+    }
+#else
+    // Only Windows has a command line of its own; elsewhere every argument arrives as one.
+    process.setArguments(command.arguments);
+#endif
+    qint64 pid = 0;
+    if (!process.startDetached(&pid)) {
+        return std::nullopt;
+    }
+    return pid;
+}
+
 /// What a BorbaDraw that started an update left for the one opening after it.
 struct KeptUpdate {
     QString file;  ///< The drawing to open; empty when none was open.
@@ -51,6 +97,8 @@ struct KeptUpdate {
     bool modified; ///< Whether `file` is a copy holding unsaved work.
     /// The major version being installed; absent when an older BorbaDraw started the update.
     std::optional<int> target_major;
+    /// The Windows installer's exit code; absent elsewhere, or when it could not be told.
+    std::optional<int> installer_code;
 };
 
 /// Takes what the last update left, so that it is acted on once.
@@ -66,7 +114,8 @@ std::optional<KeptUpdate> take_kept_update() {
         settings.value(QString::fromLatin1(RESUME_FILE_KEY)).toString(),
         settings.value(QString::fromLatin1(RESUME_PATH_KEY)).toString(),
         settings.value(QString::fromLatin1(RESUME_MODIFIED_KEY)).toBool(),
-        read ? std::optional{target} : std::nullopt};
+        read ? std::optional{target} : std::nullopt,
+        take_installer_code()};
     settings.remove(QString::fromLatin1(RESUME_GROUP));
     return kept;
 }
@@ -113,6 +162,12 @@ void MainWindow::build_updates() {
         }
     });
     connect(updates_, &UpdateChecker::downloaded, this, &MainWindow::install_update);
+    connect(updates_, &UpdateChecker::download_progress, this, [this](int percent) {
+        const auto& release = updates_->available();
+        if (release) {
+            update_button_->setText(tr("Downloading %1... %2%").arg(release->tag).arg(percent));
+        }
+    });
     // The latest release is the one running: nothing to install, so no button.
     connect(updates_, &UpdateChecker::up_to_date, this, [this] {
         update_button_->hide();
@@ -216,18 +271,42 @@ void MainWindow::answer_update_check(const QString& text, bool offer_install, bo
 
 void MainWindow::install_update(const QString& package) {
     const infra::InstallKind kind = updates_->install_kind();
-    const auto command = infra::install_command(kind, package);
+    QDir{resume_folder()}.mkpath(QStringLiteral("."));
+    const auto command = infra::install_command(
+        kind,
+        infra::InstallRequest{
+            QDir::toNativeSeparators(package),
+            QDir::toNativeSeparators(QCoreApplication::applicationDirPath()),
+            in_resume_folder(INSTALLER_LOG_FILE)});
     const auto& release = updates_->available();
-    if (!command || !release || !keep_drawing_for_update(release->major)) {
+    if (!command || !release) {
+        update_requested_ = false;
+        show_update();
+        return;
+    }
+    if (!keep_drawing_for_update(release->major)) {
+        // Nothing is installed: no BorbaDraw should open believing an update was under way.
+        forget_drawing_kept_for_update();
         update_requested_ = false;
         show_update();
         return;
     }
     switch (kind) {
     case infra::InstallKind::WindowsInstaller:
-        // The installer replaces this very program, so it runs once BorbaDraw is gone, and
-        // opens BorbaDraw again when it is done.
-        if (QProcess::startDetached(command->program, command->arguments)) {
+        // The installer replaces this very program, so it runs once BorbaDraw is gone. BorbaDraw
+        // starts it itself, while its window is in front, so that Windows asks for permission
+        // in front too. A hidden waiter then opens BorbaDraw again once the installer is done,
+        // installed or not: the installer cannot, as it finishes in a session of its own.
+        if (const std::optional<qint64> installer = start_detached(*command)) {
+            QFile::remove(in_resume_folder(INSTALLER_RESULT_FILE));
+            const infra::ReopenRequest reopen{
+                *installer,
+                QDir::toNativeSeparators(QCoreApplication::applicationFilePath()),
+                in_resume_folder(INSTALLER_RESULT_FILE)};
+            if (!start_detached(infra::reopen_command(reopen))) {
+                // The update still goes ahead; the drawing waits for the next start.
+                qWarning("BorbaDraw will not open again by itself after the update");
+            }
             quit_for_update();
             return;
         }
@@ -321,10 +400,7 @@ void MainWindow::resume_after_update() {
     // The installer may have been cancelled, or left the old program in place: say so rather
     // than announce a version that is not the one running.
     if (kept->target_major && running_major() < *kept->target_major) {
-        show_failure(tr("The update to v%1 did not finish: this is still BorbaDraw %2. Try "
-                        "again, or install it from the release page.")
-                         .arg(*kept->target_major)
-                         .arg(QCoreApplication::applicationVersion()));
+        show_failure(unfinished_update(*kept->target_major, kept->installer_code));
         return;
     }
     controller_.inform(
@@ -333,9 +409,44 @@ void MainWindow::resume_after_update() {
                : tr("BorbaDraw %1 is installed.").arg(QCoreApplication::applicationVersion()));
 }
 
+QString MainWindow::unfinished_update(int target_major, std::optional<int> installer_code) {
+    const QString running = QCoreApplication::applicationVersion();
+    const QString log = in_resume_folder(INSTALLER_LOG_FILE);
+    if (!installer_code) {
+        return tr("The update to v%1 did not finish: this is still BorbaDraw %2. Try again, or "
+                  "install it from the release page.")
+            .arg(target_major)
+            .arg(running);
+    }
+    switch (infra::outcome_of_installer(*installer_code)) {
+    case infra::InstallOutcome::Cancelled:
+        return tr("The update to v%1 was cancelled: this is still BorbaDraw %2.")
+            .arg(target_major)
+            .arg(running);
+    case infra::InstallOutcome::Busy:
+        return tr("The update to v%1 did not start: another installation was running. Try again "
+                  "once it is over.")
+            .arg(target_major);
+    // Installed, yet the old program runs: Windows put off replacing it until it restarts.
+    case infra::InstallOutcome::RestartNeeded:
+    case infra::InstallOutcome::Installed:
+        return tr("The update to v%1 finishes when Windows restarts.").arg(target_major);
+    case infra::InstallOutcome::Failed:
+        break;
+    }
+    return tr("The update to v%1 failed (installer code %2): this is still BorbaDraw %3. What "
+              "the installer did is in %4. Try again, or install it from the release page.")
+        .arg(target_major)
+        .arg(*installer_code)
+        .arg(running, log);
+}
+
 void MainWindow::quit_for_update() {
     updating_ = true;
-    close();
+    // The installer waits for BorbaDraw to be gone: a dialog left open must not keep it alive.
+    if (close()) {
+        QCoreApplication::quit();
+    }
 }
 
 } // namespace borba::draw::ui

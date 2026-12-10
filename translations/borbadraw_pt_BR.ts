@@ -1545,6 +1545,10 @@ Install it now? Your drawing is kept and BorbaDraw opens again.</source>
 Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
+        <source>Downloading %1... %2%</source>
+        <translation>Baixando %1... %2%</translation>
+    </message>
+    <message>
         <source>BorbaDraw %1 is up to date.</source>
         <translation>O BorbaDraw %1 está atualizado.</translation>
     </message>
@@ -1599,6 +1603,22 @@ Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     <message>
         <source>The update to v%1 did not finish: this is still BorbaDraw %2. Try again, or install it from the release page.</source>
         <translation>A atualização para a v%1 não terminou: este ainda é o BorbaDraw %2. Tente de novo ou instale pela página da versão.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 was cancelled: this is still BorbaDraw %2.</source>
+        <translation>A atualização para a v%1 foi cancelada: este ainda é o BorbaDraw %2.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 did not start: another installation was running. Try again once it is over.</source>
+        <translation>A atualização para a v%1 não começou: outra instalação estava em andamento. Tente de novo quando ela terminar.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 finishes when Windows restarts.</source>
+        <translation>A atualização para a v%1 termina quando o Windows reiniciar.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 failed (installer code %2): this is still BorbaDraw %3. What the installer did is in %4. Try again, or install it from the release page.</source>
+        <translation>A atualização para a v%1 falhou (código do instalador %2): este ainda é o BorbaDraw %3. O que o instalador fez está em %4. Tente de novo ou instale pela página da versão.</translation>
     </message>
     <message>
         <source>BorbaDraw %1 is installed; your drawing is back as you left it.</source>
@@ -4242,6 +4262,10 @@ Install it now? Your drawing is kept and BorbaDraw opens again.</source>
 Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
+        <source>Downloading %1... %2%</source>
+        <translation>Baixando %1... %2%</translation>
+    </message>
+    <message>
         <source>BorbaDraw %1 is up to date.</source>
         <translation>O BorbaDraw %1 está atualizado.</translation>
     </message>
@@ -4296,6 +4320,22 @@ Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     <message>
         <source>The update to v%1 did not finish: this is still BorbaDraw %2. Try again, or install it from the release page.</source>
         <translation>A atualização para a v%1 não terminou: este ainda é o BorbaDraw %2. Tente de novo ou instale pela página da versão.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 was cancelled: this is still BorbaDraw %2.</source>
+        <translation>A atualização para a v%1 foi cancelada: este ainda é o BorbaDraw %2.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 did not start: another installation was running. Try again once it is over.</source>
+        <translation>A atualização para a v%1 não começou: outra instalação estava em andamento. Tente de novo quando ela terminar.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 finishes when Windows restarts.</source>
+        <translation>A atualização para a v%1 termina quando o Windows reiniciar.</translation>
+    </message>
+    <message>
+        <source>The update to v%1 failed (installer code %2): this is still BorbaDraw %3. What the installer did is in %4. Try again, or install it from the release page.</source>
+        <translation>A atualização para a v%1 falhou (código do instalador %2): este ainda é o BorbaDraw %3. O que o instalador fez está em %4. Tente de novo ou instale pela página da versão.</translation>
     </message>
     <message>
         <source>BorbaDraw %1 is installed; your drawing is back as you left it.</source>

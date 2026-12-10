@@ -28,6 +28,42 @@ std::optional<QLatin1StringView> package_suffix(InstallKind kind) {
     return std::nullopt;
 }
 
+/// Exit codes of msiexec (Windows Installer error codes).
+constexpr int MSI_SUCCESS = 0;
+constexpr int MSI_USER_EXIT = 1602;
+constexpr int MSI_ANOTHER_INSTALL = 1618;
+constexpr int MSI_RESTART_STARTED = 1641;
+constexpr int MSI_RESTART_REQUIRED = 3010;
+
+/// A Windows path in double quotes, for a command line written out; Windows paths hold no
+/// double quote.
+QString quoted(const QString& path) {
+    return QStringLiteral("\"%1\"").arg(path);
+}
+
+/// A PowerShell string literal: single quotes, a single quote inside doubled.
+QString literal(const QString& text) {
+    QString escaped = text;
+    escaped.replace(u'\'', QStringLiteral("''"));
+    return QStringLiteral("'%1'").arg(escaped);
+}
+
+/// The low byte of a UTF-16 code unit, and how far the high one is shifted.
+constexpr char16_t LOW_BYTE = 0xFF;
+constexpr unsigned BYTE_BITS = 8;
+
+/// A script as PowerShell's -EncodedCommand takes it: UTF-16 little-endian, in Base64.
+QString encoded(const QString& script) {
+    QByteArray bytes;
+    bytes.reserve(script.size() * 2);
+    for (const QChar unit : script) {
+        const char16_t code = unit.unicode();
+        bytes.append(static_cast<char>(code & LOW_BYTE));
+        bytes.append(static_cast<char>(code >> BYTE_BITS));
+    }
+    return QString::fromLatin1(bytes.toBase64());
+}
+
 std::optional<int> whole_number(const QString& text) {
     bool read = false;
     const int number = text.toInt(&read);
@@ -97,27 +133,75 @@ bool matches_sha256(const QByteArray& bytes, const QByteArray& sha256) {
     return actual == sha256.toLower();
 }
 
-std::optional<Command> install_command(InstallKind kind, const QString& package) {
+std::optional<Command> install_command(InstallKind kind, const InstallRequest& request) {
     switch (kind) {
     case InstallKind::WindowsInstaller:
         return Command{
             QStringLiteral("msiexec.exe"),
             {QStringLiteral("/i"),
-             package,
+             quoted(request.package),
              QStringLiteral("/passive"),
              QStringLiteral("/norestart"),
-             QString::fromLatin1(REOPEN_PROPERTY)}};
+             QString::fromLatin1(UPDATE_PROPERTY),
+             QStringLiteral("INSTALLFOLDER=") + quoted(request.folder),
+             QStringLiteral("/l*v"),
+             quoted(request.log)},
+            Quoting::AsWritten};
     case InstallKind::PacmanPackage:
         return Command{
             QStringLiteral("pkexec"),
             {QStringLiteral("pacman"),
              QStringLiteral("-U"),
              QStringLiteral("--noconfirm"),
-             package}};
+             request.package}};
     case InstallKind::Manual:
         return std::nullopt;
     }
     return std::nullopt;
+}
+
+Command reopen_command(const ReopenRequest& request) {
+    // The handle is taken at once: PowerShell gives no exit code for a process it did not start
+    // unless it holds one before the process ends. An installer already gone leaves no code.
+    const QString script =
+        QStringLiteral(
+            "$code = ''\n"
+            "try {\n"
+            "  $installer = Get-Process -Id %1 -ErrorAction Stop\n"
+            "  $null = $installer.Handle\n"
+            "  $installer.WaitForExit()\n"
+            "  $code = $installer.ExitCode\n"
+            "} catch {}\n"
+            "try { Set-Content -LiteralPath %2 -Value $code -Encoding Ascii } catch {}\n"
+            "Start-Process -FilePath %3\n")
+            .arg(
+                QString::number(request.installer),
+                literal(request.result),
+                literal(request.program));
+    return Command{
+        QStringLiteral("powershell.exe"),
+        {QStringLiteral("-NoProfile"),
+         QStringLiteral("-NonInteractive"),
+         QStringLiteral("-WindowStyle"),
+         QStringLiteral("Hidden"),
+         QStringLiteral("-EncodedCommand"),
+         encoded(script)}};
+}
+
+InstallOutcome outcome_of_installer(int code) {
+    switch (code) {
+    case MSI_SUCCESS:
+        return InstallOutcome::Installed;
+    case MSI_RESTART_REQUIRED:
+    case MSI_RESTART_STARTED:
+        return InstallOutcome::RestartNeeded;
+    case MSI_USER_EXIT:
+        return InstallOutcome::Cancelled;
+    case MSI_ANOTHER_INSTALL:
+        return InstallOutcome::Busy;
+    default:
+        return InstallOutcome::Failed;
+    }
 }
 
 } // namespace borba::draw::infra

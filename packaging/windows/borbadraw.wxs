@@ -42,6 +42,17 @@
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/AF2B/borba-draw" />
     <Property Id="ARPHELPLINK" Value="https://github.com/AF2B/borba-draw" />
 
+    <!-- The folder of the installed BorbaDraw, remembered: installing a newer version goes to the
+         same folder rather than back to the default one. An update started from BorbaDraw also
+         passes it, for versions installed before it was remembered. -->
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="RememberedInstallFolder"
+                      Root="HKLM"
+                      Key="Software\BORBA\BorbaDraw"
+                      Name="InstallFolder"
+                      Type="raw" />
+    </Property>
+
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="BorbaDraw" />
     </StandardDirectory>
@@ -61,6 +72,11 @@
          a blank page on the desktop and on the taskbar button they open. -->
     <DirectoryRef Id="INSTALLFOLDER">
       <Component Id="Program">
+        <RegistryValue Root="HKLM"
+                       Key="Software\BORBA\BorbaDraw"
+                       Name="InstallFolder"
+                       Type="string"
+                       Value="[INSTALLFOLDER]" />
         <File Id="BorbaDrawExe" Source="!(bindpath.app)\borbadraw.exe" KeyPath="yes">
           <Shortcut Id="MenuShortcut"
                     Directory="ProgramMenuFolder"
@@ -88,17 +104,16 @@
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Abrir o BorbaDraw" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WixShellExecTarget" Value="[#BorbaDrawExe]" />
+    <!-- Opens BorbaDraw from the last page, in the session of the person who installed it. -->
     <CustomAction Id="LaunchBorbaDraw"
                   BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
                   DllEntry="WixShellExec"
                   Impersonate="yes" />
-    <!-- Set by BorbaDraw when it updates itself: the installer opens it again once done. -->
+    <!-- Set by BorbaDraw when it updates itself (see CloseBorbaDraw above). The installer does not
+         open BorbaDraw again afterwards: run from the installation itself, the program would
+         start out of the person's sight, in the installer's own session, and never show. A
+         hidden waiter BorbaDraw leaves behind opens it once the installer is done. -->
     <Property Id="LAUNCHAFTERINSTALL" Secure="yes" />
-    <InstallExecuteSequence>
-      <Custom Action="LaunchBorbaDraw"
-              After="InstallFinalize"
-              Condition="LAUNCHAFTERINSTALL = 1 AND NOT REMOVE" />
-    </InstallExecuteSequence>
     <UI>
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2" />
       <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" />

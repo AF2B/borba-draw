@@ -123,8 +123,12 @@ right of the menu bar (BorbaDraw looks at start and every six hours; `Help` has 
 and a switch for the automatic look). One click downloads the package, checks it against the SHA-256
 GitHub publishes for it, keeps the drawing (unsaved work goes to a copy of its own, the saved file is
 left alone), installs and opens BorbaDraw again with the drawing as it was. On Windows the `.msi`
-replaces the program and reopens it; on Arch `pacman -U` runs through `pkexec`, which asks for the
-password, and if it is cancelled nothing changes. A build from source opens the release page instead.
+replaces the program in the folder it was installed in, with its progress bar only; a hidden
+waiter opens BorbaDraw again once the installer is done, installed or not, and BorbaDraw then says
+how it went (installed, cancelled, another installation running, Windows to restart, or failed,
+with the installer's log in `%APPDATA%\BORBA\BorbaDraw\update\install.log`). On Arch
+`pacman -U` runs through `pkexec`, which asks for the password, and if it is cancelled nothing
+changes. A build from source opens the release page instead.
 
 ### Releases
 

@@ -203,8 +203,14 @@ private:
     /// After an update: tells whether the release really took over, then opens the drawing
     /// kept by the BorbaDraw that updated, if any.
     void resume_after_update();
-    /// Closes without asking: the drawing was kept for the BorbaDraw opening next.
+    /// Closes without asking, and quits even with a dialog open: the drawing was kept for the
+    /// BorbaDraw opening next.
     void quit_for_update();
+    /// What to say when BorbaDraw opens after an update that did not take over.
+    /// @param target_major the version that was being installed
+    /// @param installer_code the Windows installer's exit code, when known
+    [[nodiscard]] static QString
+    unfinished_update(int target_major, std::optional<int> installer_code);
     void set_theme(theme::Mode mode);
     void command_palette();
     void build_tools();
