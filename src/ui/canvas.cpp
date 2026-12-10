@@ -531,6 +531,29 @@ void Canvas::mousePressEvent(QMouseEvent* event) {
     active_tool().press(pointer(*event));
 }
 
+void Canvas::contextMenuEvent(QContextMenuEvent* event) {
+    // Only the Pick tool: the others give the right button a job of their own.
+    if (placement_ || active_ != ToolKind::Select || text_session_) {
+        return;
+    }
+    // The menu is about what was clicked: a shape outside the selection becomes the
+    // selection, and empty space outside it clears it.
+    if (event->reason() == QContextMenuEvent::Mouse) {
+        auto& editor = controller_.editor();
+        const domain::Point point = view_.to_document(QPointF{event->pos()});
+        const auto hit = editor.index().shape_at(point, pick_tolerance());
+        const std::optional<domain::Rect> area = editor.selection_bounds();
+        if (hit && !editor.selection().contains(*hit)) {
+            editor.select({*hit});
+            controller_.touch();
+        } else if (!hit && (!area || !area->contains(point))) {
+            editor.clear_selection();
+            controller_.touch();
+        }
+    }
+    Q_EMIT context_menu_requested(event->globalPos());
+}
+
 void Canvas::mouseMoveEvent(QMouseEvent* event) {
     alignment_.clear();
     cursor_position_ = view_.to_document(event->position());

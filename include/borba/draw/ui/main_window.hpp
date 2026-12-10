@@ -59,6 +59,10 @@ inline constexpr auto AUTOSAVE_TIMER_NAME = "autosave";
 inline constexpr auto UPDATE_BUTTON_NAME = "update";
 /// Object name of the box that answers a check for updates asked for by hand, for tests.
 inline constexpr auto UPDATE_ANSWER_NAME = "updateAnswer";
+/// Object name Qt gives the button that shows the tools a toolbar has no room for.
+inline constexpr auto OVERFLOW_BUTTON_NAME = "qt_toolbar_ext_button";
+/// Object name of the canvas's right-click menu, for tests.
+inline constexpr auto CONTEXT_MENU_NAME = "contextMenu";
 /// Object name of the status bar message, for tests.
 inline constexpr auto MESSAGE_LABEL_NAME = "message";
 
@@ -123,6 +127,10 @@ private:
     void crop_image();
     void resample_images();
     void image_info();
+    /// Opens the canvas's right-click menu: what can be done with the selection, or, with
+    /// nothing selected, undo, paste and select all.
+    /// @param global where the menu goes, on screen
+    void show_context_menu(QPoint global);
     void add_file_extras(QMenu* file);
     void add_object_extras(QMenu* object);
     void import_files();
@@ -261,6 +269,27 @@ private:
     QAction* redo_ = nullptr;
     QMenu* recent_menu_ = nullptr;
     QList<QAction*> selection_actions_;
+    /// The menu bar commands the right-click menu offers again, kept as they are built.
+    struct ContextActions {
+        QAction* cut = nullptr;
+        QAction* copy = nullptr;
+        QAction* paste = nullptr;
+        QAction* duplicate = nullptr;
+        QAction* remove = nullptr;
+        QAction* select_all = nullptr;
+        QAction* group = nullptr;
+        QAction* ungroup = nullptr;
+        QAction* curves = nullptr;
+        QAction* flip_horizontal = nullptr;
+        QAction* flip_vertical = nullptr;
+        QAction* rotate_clockwise = nullptr;
+        QAction* rotate_counterclockwise = nullptr;
+        QMenu* shaping = nullptr;
+        QMenu* order = nullptr;
+        QMenu* align = nullptr;
+        QMenu* bitmaps = nullptr;
+    };
+    ContextActions context_;
     QLabel* message_ = nullptr;
     QLabel* position_ = nullptr;
     QLabel* zoom_ = nullptr;

@@ -112,6 +112,7 @@ std::optional<Compression> ask_compression(QWidget* parent, int longest_side) {
 
 void MainWindow::build_bitmap_menu() {
     QMenu* bitmaps = menuBar()->addMenu(tr("&Bitmaps"));
+    context_.bitmaps = bitmaps;
     selection_actions_ << bitmaps->addAction(
         tr("&Trace Bitmap…"), QKeySequence{tr("Ctrl+Shift+T")}, this, &MainWindow::trace_image);
     // An area of a picture on its own: any picture under it, selected or not.

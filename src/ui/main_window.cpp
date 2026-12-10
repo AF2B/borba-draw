@@ -176,6 +176,7 @@ MainWindow::MainWindow(QWidget* parent)
         message_->setText(text);
     });
     connect(canvas_, &Canvas::pictures_rubbed, this, &MainWindow::rub_pictures);
+    connect(canvas_, &Canvas::context_menu_requested, this, &MainWindow::show_context_menu);
     connect(canvas_, &Canvas::tool_changed, this, [this](ToolKind kind) {
         tool_actions_.at(index_of(kind))->setChecked(true);
     });
@@ -333,21 +334,24 @@ void MainWindow::build_edit_menu() {
     });
     redo_->setShortcuts({QKeySequence{tr("Ctrl+Shift+Z")}, QKeySequence{tr("Ctrl+Y")}});
     edit->addSeparator();
-    selection_actions_ << edit->addAction(tr("Cu&t"), QKeySequence::Cut, this, &MainWindow::cut);
-    selection_actions_ << edit->addAction(tr("&Copy"), QKeySequence::Copy, this, &MainWindow::copy);
-    edit->addAction(tr("&Paste"), QKeySequence::Paste, this, &MainWindow::paste);
-    selection_actions_ << edit->addAction(
-        tr("&Duplicate"), QKeySequence{tr("Ctrl+D")}, this, [this] {
-            controller_.apply(controller_.editor().duplicate_selection(
-                {DUPLICATE_OFFSET_MM, DUPLICATE_OFFSET_MM}));
-        });
-    selection_actions_ << edit->addAction(tr("De&lete"), QKeySequence::Delete, this, [this] {
-        controller_.apply(controller_.editor().remove_selection());
-    });
+    context_.cut = edit->addAction(tr("Cu&t"), QKeySequence::Cut, this, &MainWindow::cut);
+    context_.copy = edit->addAction(tr("&Copy"), QKeySequence::Copy, this, &MainWindow::copy);
+    selection_actions_ << context_.cut << context_.copy;
+    context_.paste = edit->addAction(tr("&Paste"), QKeySequence::Paste, this, &MainWindow::paste);
+    selection_actions_
+        << (context_.duplicate =
+                edit->addAction(tr("&Duplicate"), QKeySequence{tr("Ctrl+D")}, this, [this] {
+                    controller_.apply(controller_.editor().duplicate_selection(
+                        {DUPLICATE_OFFSET_MM, DUPLICATE_OFFSET_MM}));
+                }));
+    selection_actions_
+        << (context_.remove = edit->addAction(tr("De&lete"), QKeySequence::Delete, this, [this] {
+               controller_.apply(controller_.editor().remove_selection());
+           }));
     edit->addSeparator();
     edit->addAction(
         tr("Command &Palette…"), QKeySequence{tr("Ctrl+K")}, this, &MainWindow::command_palette);
-    edit->addAction(tr("Select &All"), QKeySequence::SelectAll, this, [this] {
+    context_.select_all = edit->addAction(tr("Select &All"), QKeySequence::SelectAll, this, [this] {
         canvas_->set_tool(ToolKind::Select);
         controller_.editor().select_all();
         controller_.touch();
@@ -358,21 +362,23 @@ void MainWindow::build_edit_menu() {
 void MainWindow::build_object_menu() {
     QMenu* object = menuBar()->addMenu(tr("&Object"));
     auto& editor = controller_.editor();
-    selection_actions_ << object->addAction(
-        tr("&Group"), QKeySequence{tr("Ctrl+G")}, this, [this, &editor] {
+    context_.group =
+        object->addAction(tr("&Group"), QKeySequence{tr("Ctrl+G")}, this, [this, &editor] {
             controller_.apply(editor.group_selection());
         });
-    selection_actions_ << object->addAction(
-        tr("&Ungroup"), QKeySequence{tr("Ctrl+U")}, this, [this, &editor] {
+    context_.ungroup =
+        object->addAction(tr("&Ungroup"), QKeySequence{tr("Ctrl+U")}, this, [this, &editor] {
             controller_.apply(editor.ungroup_selection());
         });
-    selection_actions_ << object->addAction(
+    context_.curves = object->addAction(
         tr("Convert to &Curves"), QKeySequence{tr("Ctrl+Q")}, this, [this, &editor] {
             controller_.apply(editor.convert_selection_to_curves());
         });
+    selection_actions_ << context_.group << context_.ungroup << context_.curves;
     object->addSeparator();
 
     QMenu* shaping = object->addMenu(tr("&Shaping"));
+    context_.shaping = shaping;
     selection_actions_ << shaping->addAction(tr("&Weld (union)"), this, [this, &editor] {
         controller_.apply(editor.combine_selection(domain::BooleanOperation::Union));
     });
@@ -384,6 +390,7 @@ void MainWindow::build_object_menu() {
     });
 
     QMenu* order = object->addMenu(tr("&Order"));
+    context_.order = order;
     const auto add_order =
         [&](const QString& text, const QKeySequence& keys, domain::ZOrder z_order) {
             selection_actions_ << order->addAction(text, keys, this, [this, &editor, z_order] {
@@ -396,6 +403,7 @@ void MainWindow::build_object_menu() {
     add_order(tr("To &Back"), QKeySequence{tr("Shift+PgDown")}, domain::ZOrder::ToBack);
 
     QMenu* align = object->addMenu(tr("&Align and Distribute"));
+    context_.align = align;
     const auto add_align = [&](const QString& text, domain::Alignment alignment) {
         selection_actions_ << align->addAction(text, this, [this, &editor, alignment] {
             controller_.apply(editor.align_selection(alignment));
@@ -416,15 +424,18 @@ void MainWindow::build_object_menu() {
     });
 
     object->addSeparator();
-    selection_actions_ << object->addAction(
+    context_.flip_horizontal = object->addAction(
         tr("Flip &Horizontally"), this, [this] { flip(domain::Axis::Horizontal); });
-    selection_actions_ << object->addAction(
-        tr("Flip &Vertically"), this, [this] { flip(domain::Axis::Vertical); });
-    selection_actions_ << object->addAction(
+    context_.flip_vertical =
+        object->addAction(tr("Flip &Vertically"), this, [this] { flip(domain::Axis::Vertical); });
+    context_.rotate_clockwise = object->addAction(
         tr("Rotate 90° Clock&wise"), this, [this] { rotate_quarter(QUARTER_TURN_DEGREES); });
-    selection_actions_ << object->addAction(tr("Rotate 90° C&ounterclockwise"), this, [this] {
-        rotate_quarter(-QUARTER_TURN_DEGREES);
-    });
+    context_.rotate_counterclockwise =
+        object->addAction(tr("Rotate 90° C&ounterclockwise"), this, [this] {
+            rotate_quarter(-QUARTER_TURN_DEGREES);
+        });
+    selection_actions_ << context_.flip_horizontal << context_.flip_vertical
+                       << context_.rotate_clockwise << context_.rotate_counterclockwise;
     add_object_extras(object);
     add_path_extras(object);
 }
