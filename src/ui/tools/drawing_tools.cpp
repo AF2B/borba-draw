@@ -56,13 +56,6 @@ domain::Shape path_shape(domain::Path path, const domain::Style& style) {
     return shape;
 }
 
-domain::Point constrained_end(domain::Point start, domain::Point end) {
-    const domain::Vector offset = end - start;
-    const double angle = overlay::constrained_angle(std::atan2(offset.dy, offset.dx));
-    const double reach = domain::length(offset);
-    return start + domain::Vector{reach * std::cos(angle), reach * std::sin(angle)};
-}
-
 /// Ramer–Douglas–Peucker, iterative so that long strokes cannot exhaust the stack.
 std::vector<domain::Point> simplified(const std::vector<domain::Point>& points, double tolerance) {
     if (points.size() <= 2) {
@@ -243,7 +236,7 @@ void LineTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ = event.modifiers.testFlag(Qt::ShiftModifier) ? constrained_end(*start_, end) : end;
+    current_ = overlay::keeps_straight(event.modifiers) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 
@@ -269,7 +262,8 @@ void LineTool::cancel() {
 
 QString LineTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "2-point line: drag from start to end. Shift keeps 15° steps.");
+        "Tools",
+        "2-point line: drag from start to end. Ctrl or Shift keeps it straight, in 15° steps.");
 }
 
 std::optional<domain::Shape> LineTool::draft() const {
@@ -317,7 +311,7 @@ void PenTool::move(const PointerEvent& event) {
         Node& node = nodes_.back();
         const bool dragged = QLineF{host().view().to_screen(node.anchor), event.screen}.length() >=
                              overlay::CLICK_SLOP_PX;
-        const domain::Point pulled = event.modifiers.testFlag(Qt::ShiftModifier)
+        const domain::Point pulled = overlay::keeps_straight(event.modifiers)
                                          ? overlay::constrained(node.anchor, event.document)
                                          : event.document;
         node.out =
@@ -409,14 +403,15 @@ QString PenTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
         "Bézier: click for corners, drag for smooth nodes; Alt while dragging breaks the node, "
-        "Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the first "
+        "Ctrl or Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the "
+        "first "
         "node to close; Enter, double click or right click to finish; Backspace removes the last "
         "node; Esc cancels.");
 }
 
 domain::Point PenTool::anchor_for(const PointerEvent& event) const {
     const domain::Point snapped = host().snapped(event.document, no_ids());
-    if (event.modifiers.testFlag(Qt::ShiftModifier) && !nodes_.empty() && !dragging_) {
+    if (overlay::keeps_straight(event.modifiers) && !nodes_.empty() && !dragging_) {
         return overlay::constrained(nodes_.back().anchor, snapped);
     }
     return snapped;

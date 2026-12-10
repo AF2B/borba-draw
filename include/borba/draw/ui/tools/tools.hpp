@@ -126,6 +126,13 @@ private:
     [[nodiscard]] std::optional<JoinTarget>
     end_near(const Target& current, domain::NodeRef dragged, QPointF screen) const;
 
+    /// Where a straight drag (Ctrl held) is measured from, in page coordinates: the neighbour of
+    /// a lone dragged node, so the segment between them stays straight, or else where the drag
+    /// started.
+    /// @param current the outline being edited
+    /// @param dragged the node under the pointer
+    [[nodiscard]] domain::Point straight_from(const Target& current, domain::NodeRef dragged) const;
+
     std::optional<domain::NodeRef> dragged_node_;
     std::optional<domain::HandleRef> dragged_handle_;
     std::optional<HeldSegment> held_segment_;
@@ -133,6 +140,7 @@ private:
     std::vector<domain::NodeRef> selected_;
     std::optional<domain::Path> edited_;
     domain::Point last_local_;
+    domain::Point grabbed_at_; ///< Where the node drag started, in page coordinates.
 };
 
 /// Draws rectangles, ellipses or regular polygons by dragging a box.

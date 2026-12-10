@@ -100,6 +100,10 @@ bool near(QPointF first, QPointF second) {
     return QLineF{first, second}.length() <= PICK_RADIUS_PX;
 }
 
+bool keeps_straight(Qt::KeyboardModifiers modifiers) {
+    return modifiers.testFlag(Qt::ControlModifier) || modifiers.testFlag(Qt::ShiftModifier);
+}
+
 double constrained_angle(double radians) {
     const double step = domain::Angle::from_degrees(ANGLE_STEP_DEGREES).radians;
     return std::round(radians / step) * step;

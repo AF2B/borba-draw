@@ -53,7 +53,7 @@ void MeasureTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, {});
-    to_ = event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*from_, end) : end;
+    to_ = overlay::keeps_straight(event.modifiers) ? overlay::constrained(*from_, end) : end;
     host().controller().inform(reading());
     host().refresh();
 }
@@ -101,7 +101,7 @@ QString MeasureTool::reading() const {
 
 QString MeasureTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "Measure: drag between two points; Shift keeps 15° steps.");
+        "Tools", "Measure: drag between two points; Ctrl or Shift keeps 15° steps.");
 }
 
 Qt::CursorShape MeasureTool::cursor() const {

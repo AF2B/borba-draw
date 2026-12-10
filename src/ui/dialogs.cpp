@@ -84,6 +84,8 @@ constexpr std::array SHORTCUTS{
     ShortcutRow{"H", QT_TRANSLATE_NOOP("Dialogs", "Pan")},
     ShortcutRow{"Z", QT_TRANSLATE_NOOP("Dialogs", "Zoom")},
     ShortcutRow{"Space", QT_TRANSLATE_NOOP("Dialogs", "Hold to pan with any tool")},
+    ShortcutRow{
+        "Ctrl / Shift", QT_TRANSLATE_NOOP("Dialogs", "Hold while dragging to keep it straight")},
     ShortcutRow{"Ctrl+Z / Ctrl+Shift+Z", QT_TRANSLATE_NOOP("Dialogs", "Undo / redo")},
     ShortcutRow{"Ctrl+C / Ctrl+X / Ctrl+V", QT_TRANSLATE_NOOP("Dialogs", "Copy / cut / paste")},
     ShortcutRow{"Ctrl+D", QT_TRANSLATE_NOOP("Dialogs", "Duplicate")},
