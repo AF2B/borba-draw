@@ -2635,8 +2635,8 @@ Total: %8</translation>
         <translation>Uma curva precisa de pelo menos dois nós.</translation>
     </message>
     <message>
-        <source>Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
-        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), arraste um trecho para curvá-lo, Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
+        <source>Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, drag an end onto another end to join them, Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
+        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), arraste um trecho para curvá-lo, arraste uma ponta até outra ponta para ligá-las, Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
     </message>
     <message>
         <source>Select nodes first; double click a curve to add one.</source>
@@ -2703,8 +2703,12 @@ Total: %8</translation>
         <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Shift mantém passos de 15°.</translation>
     </message>
     <message>
-        <source>Eraser: drag over shapes and pictures to rub out what the pen covers.</source>
-        <translation>Borracha: arraste sobre objetos e imagens para apagar o que a ponta cobre.</translation>
+        <source>Eraser size: %1 px</source>
+        <translation>Tamanho da borracha: %1 px</translation>
+    </message>
+    <message>
+        <source>Eraser: drag over shapes and pictures to rub out what it covers; ] makes it bigger, [ smaller.</source>
+        <translation>Borracha: arraste sobre formas e imagens para apagar o que ela cobre; ] aumenta, [ diminui.</translation>
     </message>
     <message>
         <source>Click to place %1 (%2 left). Enter puts it in the middle of the page; Escape cancels the rest.</source>
