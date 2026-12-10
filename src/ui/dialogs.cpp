@@ -80,6 +80,7 @@ constexpr std::array SHORTCUTS{
     ShortcutRow{"I", QT_TRANSLATE_NOOP("Dialogs", "Eyedropper")},
     ShortcutRow{"K", QT_TRANSLATE_NOOP("Dialogs", "Knife")},
     ShortcutRow{"X", QT_TRANSLATE_NOOP("Dialogs", "Eraser")},
+    ShortcutRow{"[ / ]", QT_TRANSLATE_NOOP("Dialogs", "Eraser smaller / bigger")},
     ShortcutRow{"H", QT_TRANSLATE_NOOP("Dialogs", "Pan")},
     ShortcutRow{"Z", QT_TRANSLATE_NOOP("Dialogs", "Zoom")},
     ShortcutRow{"Space", QT_TRANSLATE_NOOP("Dialogs", "Hold to pan with any tool")},
