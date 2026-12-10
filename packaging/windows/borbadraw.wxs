@@ -35,8 +35,8 @@
                            Timeout="60"
                            Condition="LAUNCHAFTERINSTALL = 1" />
 
-    <!-- The id keeps the .ico extension: Windows Installer stores the icon under this name, and
-         the shortcuts (and the taskbar button they open) show a blank page without it. -->
+    <!-- The icon of the entry in Apps and Features. The id keeps the .ico extension: Windows
+         Installer stores the icon under this name. -->
     <Icon Id="BorbaDrawIcon.ico" SourceFile="$(var.ResourcesDir)\borbadraw.ico" />
     <Property Id="ARPPRODUCTICON" Value="BorbaDrawIcon.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/AF2B/borba-draw" />
@@ -55,7 +55,10 @@
       </Files>
     </Feature>
 
-    <!-- The program, its menu and desktop shortcuts, and .bdraw files opening in it. -->
+    <!-- The program, its menu and desktop shortcuts, and .bdraw files opening in it. The
+         shortcuts point at borbadraw.exe itself and show the icon built into it: advertised
+         shortcuts take theirs from a copy Windows Installer keeps apart, which Windows showed as
+         a blank page on the desktop and on the taskbar button they open. -->
     <DirectoryRef Id="INSTALLFOLDER">
       <Component Id="Program">
         <File Id="BorbaDrawExe" Source="!(bindpath.app)\borbadraw.exe" KeyPath="yes">
@@ -63,14 +66,12 @@
                     Directory="ProgramMenuFolder"
                     Name="BorbaDraw"
                     WorkingDirectory="INSTALLFOLDER"
-                    Icon="BorbaDrawIcon.ico"
-                    Advertise="yes" />
+                    Advertise="no" />
           <Shortcut Id="DesktopShortcut"
                     Directory="DesktopFolder"
                     Name="BorbaDraw"
                     WorkingDirectory="INSTALLFOLDER"
-                    Icon="BorbaDrawIcon.ico"
-                    Advertise="yes" />
+                    Advertise="no" />
         </File>
         <ProgId Id="BorbaDraw.Drawing" Description="BorbaDraw drawing" Icon="BorbaDrawExe" IconIndex="0">
           <Extension Id="bdraw" ContentType="application/x-borbadraw">
