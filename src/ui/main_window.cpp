@@ -6,6 +6,7 @@
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QDir>
 #include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -21,6 +22,8 @@
 #include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
+#include <QUrl>
+#include <algorithm>
 
 #include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/exporter.hpp"
@@ -51,6 +54,20 @@ namespace {
 constexpr auto APPLICATION_NAME = "BorbaDraw";
 constexpr auto SHAPES_MIME = "application/x-borbadraw-shapes";
 constexpr auto SVG_MIME = "image/svg+xml";
+constexpr auto SVG_TAG = "<svg";
+
+/// Whether the clipboard holds something Paste can place: shapes, an SVG drawing, a picture
+/// or files.
+bool can_paste(const QMimeData* mime) {
+    if (mime == nullptr) {
+        return false;
+    }
+    const bool has_local_file =
+        std::ranges::any_of(mime->urls(), [](const QUrl& url) { return url.isLocalFile(); });
+    return mime->hasFormat(QString::fromLatin1(SHAPES_MIME)) ||
+           mime->hasFormat(QString::fromLatin1(SVG_MIME)) ||
+           mime->text().contains(QLatin1StringView{SVG_TAG}) || mime->hasImage() || has_local_file;
+}
 constexpr auto SVG_EXTENSION = "svg";
 constexpr auto PNG_EXTENSION = "png";
 constexpr auto PDF_EXTENSION = "pdf";
@@ -171,6 +188,12 @@ MainWindow::MainWindow(QWidget* parent)
     build_updates();
 
     connect(&controller_, &DocumentController::changed, this, &MainWindow::refresh);
+    // Paste is on only while the clipboard holds something it can place.
+    const auto follow_clipboard = [this] {
+        context_.paste->setEnabled(can_paste(QApplication::clipboard()->mimeData()));
+    };
+    connect(QApplication::clipboard(), &QClipboard::dataChanged, this, follow_clipboard);
+    follow_clipboard();
     connect(&controller_, &DocumentController::failed, this, &MainWindow::show_failure);
     connect(&controller_, &DocumentController::informed, this, [this](const QString& text) {
         message_->setStyleSheet({});
@@ -211,6 +234,12 @@ void MainWindow::open_path(const QString& path) {
     if (path.endsWith(
             QStringLiteral(".") + QString::fromLatin1(SVG_EXTENSION), Qt::CaseInsensitive)) {
         import_svg_from(path);
+        return;
+    }
+    if (!QFileInfo::exists(path)) {
+        forget_recent(path);
+        show_failure(tr("%1 is no longer there; it was taken off the recent files.")
+                         .arg(QDir::toNativeSeparators(path)));
         return;
     }
     if (!confirm_discard()) {
@@ -351,7 +380,7 @@ void MainWindow::build_edit_menu() {
            }));
     edit->addSeparator();
     edit->addAction(
-        tr("Command &Palette…"), QKeySequence{tr("Ctrl+K")}, this, &MainWindow::command_palette);
+        tr("Co&mmand Palette…"), QKeySequence{tr("Ctrl+K")}, this, &MainWindow::command_palette);
     context_.select_all = edit->addAction(tr("Select &All"), QKeySequence::SelectAll, this, [this] {
         canvas_->set_tool(ToolKind::Select);
         controller_.editor().select_all();
@@ -432,7 +461,7 @@ void MainWindow::build_object_menu() {
     context_.rotate_clockwise = object->addAction(
         tr("Rotate 90° Clock&wise"), this, [this] { rotate_quarter(QUARTER_TURN_DEGREES); });
     context_.rotate_counterclockwise =
-        object->addAction(tr("Rotate 90° C&ounterclockwise"), this, [this] {
+        object->addAction(tr("Rotate 90° Count&erclockwise"), this, [this] {
             rotate_quarter(-QUARTER_TURN_DEGREES);
         });
     selection_actions_ << context_.flip_horizontal << context_.flip_vertical
@@ -448,7 +477,7 @@ void MainWindow::build_view_menu() {
     view->addAction(tr("Zoom &Out"), QKeySequence::ZoomOut, canvas_, &Canvas::zoom_out);
     view->addAction(tr("&Actual Size"), QKeySequence{tr("Ctrl+1")}, canvas_, &Canvas::zoom_actual);
     view->addAction(tr("Fit &Page"), QKeySequence{tr("Shift+F4")}, canvas_, &Canvas::fit_page);
-    view->addAction(
+    selection_actions_ << view->addAction(
         tr("Fit &Selection"), QKeySequence{tr("Shift+F2")}, canvas_, &Canvas::fit_selection);
     view->addSeparator();
     const auto toggle = [&](const QString& text, bool CanvasSettings::* flag) {
@@ -473,10 +502,10 @@ void MainWindow::build_view_menu() {
         ruler_corner_->setVisible(shown);
     });
     view->addSeparator();
-    toggle(tr("Snap to G&rid"), &CanvasSettings::snap_to_grid);
+    toggle(tr("Snap &to Grid"), &CanvasSettings::snap_to_grid);
     toggle(tr("Snap to Gui&des"), &CanvasSettings::snap_to_guides);
-    toggle(tr("Snap to &Objects"), &CanvasSettings::snap_to_objects);
-    view->addAction(tr("Grid S&pacing…"), this, &MainWindow::set_grid_spacing);
+    toggle(tr("Snap to O&bjects"), &CanvasSettings::snap_to_objects);
+    view->addAction(tr("Grid Spa&cing…"), this, &MainWindow::set_grid_spacing);
 }
 
 void MainWindow::build_settings_menu() {
@@ -511,7 +540,7 @@ void MainWindow::build_help_menu() {
         ShortcutsDialog::show(this);
     });
     help->addAction(tr("Check for &Updates"), this, &MainWindow::check_for_updates_now);
-    QAction* automatic = help->addAction(tr("Look for Updates &Automatically"));
+    QAction* automatic = help->addAction(tr("&Look for Updates Automatically"));
     automatic->setCheckable(true);
     automatic->setChecked(automatic_update_checks());
     connect(automatic, &QAction::toggled, this, [this](bool allowed) {
@@ -610,7 +639,7 @@ void MainWindow::build_docks() {
     tabifyDockWidget(transform, symbols);
     layers->raise();
     resizeDocks({properties, layers}, {PROPERTIES_DOCK_SHARE, LAYERS_DOCK_SHARE}, Qt::Vertical);
-    QMenu* panels = view_menu_->addMenu(tr("&Panels"));
+    QMenu* panels = view_menu_->addMenu(tr("Pa&nels"));
     for (const QDockWidget* dock : {properties, layers, styles, history, transform, symbols}) {
         panels->addAction(dock->toggleViewAction());
     }
@@ -675,6 +704,14 @@ void MainWindow::remember_recent(const QString& path) {
     refresh_recent();
 }
 
+void MainWindow::forget_recent(const QString& path) {
+    QSettings settings;
+    QStringList recent = settings.value(QString::fromLatin1(RECENT_KEY)).toStringList();
+    recent.removeAll(path);
+    settings.setValue(QString::fromLatin1(RECENT_KEY), recent);
+    refresh_recent();
+}
+
 bool MainWindow::confirm_discard() {
     // A save still being written lands first: it may leave nothing to ask about.
     settle_save();
@@ -717,15 +754,23 @@ bool MainWindow::save_document() {
     if (controller_.file_path().isEmpty()) {
         return save_document_as();
     }
+    return save_to(controller_.file_path());
+}
+
+bool MainWindow::save_to(const QString& path) {
     finish_save();
-    const auto saved = infra::save_document(controller_.document(), controller_.file_path());
+    const auto saved = infra::save_document(controller_.document(), path);
     if (!saved) {
         show_failure(messages::describe(saved.error()));
         return false;
     }
+    if (controller_.file_path() != path) {
+        controller_.set_file_path(path);
+        remember_recent(path);
+    }
     controller_.editor().mark_saved();
     forget_recovery();
-    controller_.inform(tr("Saved %1").arg(controller_.file_path()));
+    controller_.inform(tr("Saved %1").arg(path));
     controller_.touch();
     return true;
 }
@@ -735,7 +780,7 @@ void MainWindow::save_in_background() {
         save_as_in_background();
         return;
     }
-    start_save(controller_.file_path());
+    start_save(controller_.file_path(), SaveTarget::Current);
 }
 
 void MainWindow::save_as_in_background() {
@@ -749,35 +794,44 @@ void MainWindow::save_as_in_background() {
     if (path.isEmpty()) {
         return;
     }
-    controller_.set_file_path(path);
-    remember_recent(path);
     remember_directory(path);
-    start_save(path);
+    start_save(path, SaveTarget::NewName);
 }
 
-void MainWindow::start_save(const QString& path) {
+void MainWindow::start_save(const QString& path, SaveTarget target) {
     finish_save(); // One save at a time: a second Ctrl+S waits for the first.
     const std::uint64_t revision = controller_.editor().revision();
     // The copy shares every shape, so taking it is instant; encoding and writing happen off
     // the interface thread.
-    save_job_.emplace([this, document = controller_.document(), path, revision] {
+    save_job_.emplace([this, document = controller_.document(), path, target, revision] {
         const auto saved = infra::save_document(document, path);
         const std::optional<infra::FileError> failure =
             saved ? std::nullopt : std::optional{saved.error()};
         QMetaObject::invokeMethod(
             this,
-            [this, path, revision, failure] { land_save(path, revision, failure); },
+            [this, path, target, revision, failure] { land_save(path, target, revision, failure); },
             Qt::QueuedConnection);
     });
     controller_.inform(tr("Saving %1...").arg(path));
 }
 
 void MainWindow::land_save(
-    const QString& path, std::uint64_t revision, std::optional<infra::FileError> failure) {
+    const QString& path,
+    SaveTarget target,
+    std::uint64_t revision,
+    std::optional<infra::FileError> failure) {
     finish_save();
     if (failure) {
         show_failure(messages::describe(*failure));
         return;
+    }
+    switch (target) {
+    case SaveTarget::NewName:
+        controller_.set_file_path(path);
+        remember_recent(path);
+        break;
+    case SaveTarget::Current:
+        break;
     }
     if (controller_.file_path() == path) {
         controller_.editor().mark_saved_at(revision);
@@ -818,10 +872,8 @@ bool MainWindow::save_document_as() {
     if (path.isEmpty()) {
         return false;
     }
-    controller_.set_file_path(path);
-    remember_recent(path);
     remember_directory(path);
-    return save_document();
+    return save_to(path);
 }
 
 void MainWindow::import_svg_from(const QString& path) {
@@ -916,7 +968,8 @@ void MainWindow::cut() {
 
 void MainWindow::paste() {
     const QMimeData* mime = QApplication::clipboard()->mimeData();
-    if (mime == nullptr) {
+    if (!can_paste(mime)) {
+        controller_.inform(tr("Nothing to paste: copy shapes, a picture or files first."));
         return;
     }
     if (mime->hasFormat(QString::fromLatin1(SHAPES_MIME))) {
@@ -932,12 +985,14 @@ void MainWindow::paste() {
     const QByteArray svg = mime->hasFormat(QString::fromLatin1(SVG_MIME))
                                ? mime->data(QString::fromLatin1(SVG_MIME))
                                : mime->text().toUtf8();
-    if (svg.contains("<svg")) {
+    if (svg.contains(SVG_TAG)) {
         auto shapes = infra::import_svg(svg);
-        if (shapes) {
-            controller_.apply(
-                controller_.editor().insert(std::move(*shapes), application::EditAction::Paste));
+        if (!shapes) {
+            show_failure(messages::describe(shapes.error()));
+            return;
         }
+        controller_.apply(
+            controller_.editor().insert(std::move(*shapes), application::EditAction::Paste));
         return;
     }
     // A picture copied from a browser or an image editor, or files copied in a file manager.

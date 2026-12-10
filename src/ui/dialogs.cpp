@@ -60,49 +60,106 @@ constexpr std::array PAPERS{
     Paper{"Legal", 215.9, 355.6},
 };
 
-/// A row of the shortcut table: the keys and what they do.
+/// A row of the shortcut table: the keys and what they do. Both are translated: some keys
+/// have names ("Space", "Arrows").
 struct ShortcutRow {
     const char* keys;
     const char* action;
 };
 
 constexpr std::array SHORTCUTS{
-    ShortcutRow{"V", QT_TRANSLATE_NOOP("Dialogs", "Pick tool")},
-    ShortcutRow{"N / F10", QT_TRANSLATE_NOOP("Dialogs", "Shape tool (nodes)")},
-    ShortcutRow{"R / F6", QT_TRANSLATE_NOOP("Dialogs", "Rectangle")},
-    ShortcutRow{"E / F7", QT_TRANSLATE_NOOP("Dialogs", "Ellipse")},
-    ShortcutRow{"Y", QT_TRANSLATE_NOOP("Dialogs", "Polygon")},
-    ShortcutRow{"L", QT_TRANSLATE_NOOP("Dialogs", "2-point line")},
-    ShortcutRow{"B", QT_TRANSLATE_NOOP("Dialogs", "Bézier pen")},
-    ShortcutRow{"P / F5", QT_TRANSLATE_NOOP("Dialogs", "Freehand")},
-    ShortcutRow{"T / F8", QT_TRANSLATE_NOOP("Dialogs", "Text")},
-    ShortcutRow{"D", QT_TRANSLATE_NOOP("Dialogs", "Dimension")},
-    ShortcutRow{"I", QT_TRANSLATE_NOOP("Dialogs", "Eyedropper")},
-    ShortcutRow{"K", QT_TRANSLATE_NOOP("Dialogs", "Knife")},
-    ShortcutRow{"X", QT_TRANSLATE_NOOP("Dialogs", "Eraser")},
-    ShortcutRow{"[ / ]", QT_TRANSLATE_NOOP("Dialogs", "Eraser smaller / bigger")},
-    ShortcutRow{"H", QT_TRANSLATE_NOOP("Dialogs", "Pan")},
-    ShortcutRow{"Z", QT_TRANSLATE_NOOP("Dialogs", "Zoom")},
-    ShortcutRow{"Space", QT_TRANSLATE_NOOP("Dialogs", "Hold to pan with any tool")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "V"), QT_TRANSLATE_NOOP("Dialogs", "Pick tool")},
     ShortcutRow{
-        "Ctrl / Shift", QT_TRANSLATE_NOOP("Dialogs", "Hold while dragging to keep it straight")},
-    ShortcutRow{"Ctrl+Z / Ctrl+Shift+Z", QT_TRANSLATE_NOOP("Dialogs", "Undo / redo")},
-    ShortcutRow{"Ctrl+C / Ctrl+X / Ctrl+V", QT_TRANSLATE_NOOP("Dialogs", "Copy / cut / paste")},
-    ShortcutRow{"Ctrl+D", QT_TRANSLATE_NOOP("Dialogs", "Duplicate")},
-    ShortcutRow{"Delete", QT_TRANSLATE_NOOP("Dialogs", "Delete")},
-    ShortcutRow{"Ctrl+G / Ctrl+U", QT_TRANSLATE_NOOP("Dialogs", "Group / ungroup")},
-    ShortcutRow{"Ctrl+Q", QT_TRANSLATE_NOOP("Dialogs", "Convert to curves")},
-    ShortcutRow{"Ctrl+Shift+Q", QT_TRANSLATE_NOOP("Dialogs", "Outline to object")},
-    ShortcutRow{"Ctrl+K", QT_TRANSLATE_NOOP("Dialogs", "Command palette")},
-    ShortcutRow{"Ctrl+P", QT_TRANSLATE_NOOP("Dialogs", "Print PDF")},
-    ShortcutRow{"Ctrl+Alt+PgUp / PgDown", QT_TRANSLATE_NOOP("Dialogs", "Previous / next page")},
-    ShortcutRow{"Ctrl+PgUp / Ctrl+PgDown", QT_TRANSLATE_NOOP("Dialogs", "Forward / back one")},
-    ShortcutRow{"Shift+PgUp / Shift+PgDown", QT_TRANSLATE_NOOP("Dialogs", "To front / to back")},
-    ShortcutRow{"Arrows (Shift)", QT_TRANSLATE_NOOP("Dialogs", "Nudge 1 mm (10 mm)")},
+        QT_TRANSLATE_NOOP("Dialogs", "N / F10"),
+        QT_TRANSLATE_NOOP("Dialogs", "Shape tool (nodes)")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "R / F6"), QT_TRANSLATE_NOOP("Dialogs", "Rectangle")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "E / F7"), QT_TRANSLATE_NOOP("Dialogs", "Ellipse")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Y"), QT_TRANSLATE_NOOP("Dialogs", "Polygon")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "L"), QT_TRANSLATE_NOOP("Dialogs", "2-point line")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "B"), QT_TRANSLATE_NOOP("Dialogs", "Bézier pen")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "P / F5"), QT_TRANSLATE_NOOP("Dialogs", "Freehand")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "T / F8"), QT_TRANSLATE_NOOP("Dialogs", "Text")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "D"), QT_TRANSLATE_NOOP("Dialogs", "Dimension")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "I"), QT_TRANSLATE_NOOP("Dialogs", "Eyedropper")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "K"), QT_TRANSLATE_NOOP("Dialogs", "Knife")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "X"), QT_TRANSLATE_NOOP("Dialogs", "Eraser")},
     ShortcutRow{
-        "Wheel / Shift / Ctrl", QT_TRANSLATE_NOOP("Dialogs", "Zoom / scroll sideways / scroll")},
-    ShortcutRow{"Shift+F4 / Shift+F2", QT_TRANSLATE_NOOP("Dialogs", "Fit page / fit selection")},
-    ShortcutRow{"Left / right click a colour", QT_TRANSLATE_NOOP("Dialogs", "Fill / outline")},
+        QT_TRANSLATE_NOOP("Dialogs", "[ / ]"),
+        QT_TRANSLATE_NOOP("Dialogs", "Eraser smaller / bigger")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "G"), QT_TRANSLATE_NOOP("Dialogs", "Bend")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "M"), QT_TRANSLATE_NOOP("Dialogs", "Measure")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "W"), QT_TRANSLATE_NOOP("Dialogs", "Magic wand")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "H"), QT_TRANSLATE_NOOP("Dialogs", "Pan")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Z"), QT_TRANSLATE_NOOP("Dialogs", "Zoom")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Space"),
+        QT_TRANSLATE_NOOP("Dialogs", "Hold to pan with any tool")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl / Shift"),
+        QT_TRANSLATE_NOOP("Dialogs", "Hold while dragging to keep it straight")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+N / Ctrl+O"),
+        QT_TRANSLATE_NOOP("Dialogs", "New / open")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+S / Ctrl+Shift+S"),
+        QT_TRANSLATE_NOOP("Dialogs", "Save / save as")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Ctrl+I"), QT_TRANSLATE_NOOP("Dialogs", "Import")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Ctrl+E"), QT_TRANSLATE_NOOP("Dialogs", "Export PNG")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Ctrl+P"), QT_TRANSLATE_NOOP("Dialogs", "Print PDF")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y"),
+        QT_TRANSLATE_NOOP("Dialogs", "Undo / redo / redo")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+C / Ctrl+X / Ctrl+V"),
+        QT_TRANSLATE_NOOP("Dialogs", "Copy / cut / paste")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Ctrl+D"), QT_TRANSLATE_NOOP("Dialogs", "Duplicate")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Ctrl+A"), QT_TRANSLATE_NOOP("Dialogs", "Select all")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "Del"), QT_TRANSLATE_NOOP("Dialogs", "Delete")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+G / Ctrl+U"),
+        QT_TRANSLATE_NOOP("Dialogs", "Group / ungroup")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+L / Ctrl+Shift+K"),
+        QT_TRANSLATE_NOOP("Dialogs", "Combine / break apart")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+Q"), QT_TRANSLATE_NOOP("Dialogs", "Convert to curves")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+Shift+Q"),
+        QT_TRANSLATE_NOOP("Dialogs", "Outline to object")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+F3"), QT_TRANSLATE_NOOP("Dialogs", "Convert to symbol")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+K"), QT_TRANSLATE_NOOP("Dialogs", "Command palette")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+Shift+T / Ctrl+Alt+T / Ctrl+Alt+L"),
+        QT_TRANSLATE_NOOP("Dialogs", "Trace bitmap / trace an area / trace a free area")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+Alt+PgUp / Ctrl+Alt+PgDown"),
+        QT_TRANSLATE_NOOP("Dialogs", "Previous / next page")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl+PgUp / Ctrl+PgDown"),
+        QT_TRANSLATE_NOOP("Dialogs", "Forward / back one")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Shift+PgUp / Shift+PgDown"),
+        QT_TRANSLATE_NOOP("Dialogs", "To front / to back")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Arrows (Shift)"),
+        QT_TRANSLATE_NOOP("Dialogs", "Nudge 1 mm (10 mm)")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Ctrl++ / Ctrl+- / Ctrl+1"),
+        QT_TRANSLATE_NOOP("Dialogs", "Zoom in / out / actual size")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Wheel / Shift / Ctrl"),
+        QT_TRANSLATE_NOOP("Dialogs", "Zoom / scroll sideways / scroll")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Shift+F4 / Shift+F2"),
+        QT_TRANSLATE_NOOP("Dialogs", "Fit page / fit selection")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Shift+F9"), QT_TRANSLATE_NOOP("Dialogs", "Wireframe")},
+    ShortcutRow{QT_TRANSLATE_NOOP("Dialogs", "F1"), QT_TRANSLATE_NOOP("Dialogs", "This list")},
+    ShortcutRow{
+        QT_TRANSLATE_NOOP("Dialogs", "Left / right click a colour"),
+        QT_TRANSLATE_NOOP("Dialogs", "Fill / outline")},
 };
 
 QString tr_dialog(const char* source) {
@@ -272,7 +329,7 @@ void ShortcutsDialog::show(QWidget* parent) {
     table->setFont(theme::mono_font());
     for (std::size_t row = 0; row < SHORTCUTS.size(); ++row) {
         const auto index = static_cast<int>(row);
-        table->setItem(index, 0, new QTableWidgetItem{QString::fromUtf8(SHORTCUTS.at(row).keys)});
+        table->setItem(index, 0, new QTableWidgetItem{tr_dialog(SHORTCUTS.at(row).keys)});
         table->setItem(index, 1, new QTableWidgetItem{tr_dialog(SHORTCUTS.at(row).action)});
     }
     table->resizeColumnToContents(0);

@@ -8,6 +8,7 @@
 #include <QTabBar>
 #include <QTest>
 #include <QToolButton>
+#include <QWheelEvent>
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
@@ -477,4 +478,48 @@ TEST_CASE("the button for tools with no room is as deep as a tool", "[ui][toolba
     REQUIRE(more->height() >= TOOL_DEPTH_PX);
     REQUIRE_FALSE(more->icon().isNull());
     REQUIRE_FALSE(more->toolTip().isEmpty());
+}
+
+TEST_CASE("Space let go in another window no longer pans", "[ui][canvas]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Rectangle);
+
+    QTest::keyPress(&canvas, Qt::Key_Space);
+    QFocusEvent lost{QEvent::FocusOut, Qt::ActiveWindowFocusReason};
+    QApplication::sendEvent(&canvas, &lost);
+    drag(canvas, {200, 200}, {400, 320});
+
+    REQUIRE(canvas.controller().document().layers().front().shapes.size() == 1);
+}
+
+TEST_CASE("a sideways wheel turn scrolls sideways without zooming", "[ui][canvas]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    const QPointF centre = QRectF{canvas.rect()}.center();
+    const double scale = canvas.view().scale();
+    const domain::Point before = canvas.view().to_document(centre);
+
+    constexpr int NOTCH = 120;
+    QWheelEvent sideways{
+        centre,
+        canvas.mapToGlobal(centre),
+        QPoint{},
+        QPoint{NOTCH, 0},
+        Qt::NoButton,
+        Qt::NoModifier,
+        Qt::NoScrollPhase,
+        false};
+    QApplication::sendEvent(&canvas, &sideways);
+
+    REQUIRE(canvas.view().scale() == scale);
+    const domain::Point after = canvas.view().to_document(centre);
+    REQUIRE(after.x != before.x);
+    REQUIRE(after.y == before.y);
 }

@@ -586,11 +586,17 @@ void Canvas::mouseDoubleClickEvent(QMouseEvent* event) {
 void Canvas::wheelEvent(QWheelEvent* event) {
     const QPointF notches = QPointF{event->angleDelta()} / WHEEL_NOTCH;
     if (event->modifiers().testFlag(Qt::ShiftModifier)) {
-        set_view(view_.panned({notches.y() * WHEEL_NOTCH, 0.0}));
+        // Some systems turn Shift+wheel into a sideways turn of their own: either way, sideways.
+        set_view(view_.panned({(notches.y() + notches.x()) * WHEEL_NOTCH, 0.0}));
     } else if (event->modifiers().testFlag(Qt::ControlModifier)) {
-        set_view(view_.panned({0.0, notches.y() * WHEEL_NOTCH}));
+        set_view(view_.panned({notches.x() * WHEEL_NOTCH, notches.y() * WHEEL_NOTCH}));
     } else {
-        set_view(view_.zoomed(event->position(), std::pow(WHEEL_ZOOM_STEP, notches.y())));
+        // A tilted wheel or a sideways swipe on a touchpad scrolls sideways; up and down zooms.
+        ViewTransform next = view_.panned({notches.x() * WHEEL_NOTCH, 0.0});
+        if (notches.y() != 0.0) {
+            next = next.zoomed(event->position(), std::pow(WHEEL_ZOOM_STEP, notches.y()));
+        }
+        set_view(next);
     }
     event->accept();
 }
@@ -613,6 +619,16 @@ void Canvas::keyReleaseEvent(QKeyEvent* event) {
         return;
     }
     QWidget::keyReleaseEvent(event);
+}
+
+void Canvas::focusOutEvent(QFocusEvent* event) {
+    // Space let go in another window never reaches the canvas: without this the left button
+    // would go on panning instead of drawing.
+    if (space_held_) {
+        space_held_ = false;
+        setCursor(active_tool().cursor());
+    }
+    QWidget::focusOutEvent(event);
 }
 
 void Canvas::leaveEvent(QEvent* event) {

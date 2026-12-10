@@ -447,7 +447,7 @@ void MainWindow::add_path_extras(QMenu* object) {
             controller_.apply(editor.merge_selection());
         });
     selection_actions_ << object->addAction(
-        tr("Break &Apart"), QKeySequence{tr("Ctrl+Shift+K")}, this, [this, &editor] {
+        tr("Brea&k Apart"), QKeySequence{tr("Ctrl+Shift+K")}, this, [this, &editor] {
             controller_.apply(editor.break_apart_selection());
         });
     selection_actions_ << object->addAction(tr("&Join Curves…"), this, [this, &editor] {
@@ -465,7 +465,7 @@ void MainWindow::add_path_extras(QMenu* object) {
             controller_.apply(editor.join_curves(gap));
         }
     });
-    selection_actions_ << object->addAction(tr("&Reduce Nodes…"), this, [this, &editor] {
+    selection_actions_ << object->addAction(tr("Re&duce Nodes…"), this, [this, &editor] {
         bool accepted = false;
         const double tolerance = QInputDialog::getDouble(
             this,
@@ -485,7 +485,7 @@ void MainWindow::add_path_extras(QMenu* object) {
         }
     });
     selection_actions_ << object->addAction(
-        tr("Fillet / Chamfer &Corners…"), this, &MainWindow::round_corners);
+        tr("&Fillet / Chamfer Corners…"), this, &MainWindow::round_corners);
 }
 
 void MainWindow::add_select_same(QMenu* edit) {
