@@ -39,6 +39,11 @@ public:
     /// A check already under way is not repeated, and none starts while a package downloads.
     void check();
 
+    /// Whether the package of the newer release is being downloaded.
+    [[nodiscard]] bool downloading() const {
+        return downloading_;
+    }
+
     /// The newer release found by the last check, if any.
     [[nodiscard]] const std::optional<infra::Release>& available() const {
         return available_;

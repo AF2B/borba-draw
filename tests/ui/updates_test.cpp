@@ -1,8 +1,10 @@
+#include <QAction>
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
 #include <QSignalSpy>
@@ -92,6 +94,30 @@ QString message_of(ui::MainWindow& window) {
     auto* label = window.findChild<QLabel*>(QString::fromLatin1(ui::MESSAGE_LABEL_NAME));
     REQUIRE(label != nullptr);
     return label->text();
+}
+
+/// Help > Check for Updates, as a person picks it.
+void check_by_hand(ui::MainWindow& window) {
+    for (QAction* action : window.findChildren<QAction*>()) {
+        if (action->text() == ui::MainWindow::tr("Check for &Updates")) {
+            action->trigger();
+            return;
+        }
+    }
+    FAIL("Help > Check for Updates is missing");
+}
+
+/// The box answering a check asked for by hand, once it shows.
+QMessageBox* answer_of(ui::MainWindow& window) {
+    QMessageBox* box = nullptr;
+    const bool shown = QTest::qWaitFor(
+        [&] {
+            box = window.findChild<QMessageBox*>(QString::fromLatin1(ui::UPDATE_ANSWER_NAME));
+            return box != nullptr && box->isVisible();
+        },
+        WAIT_MS);
+    REQUIRE(shown);
+    return box;
 }
 
 ui::Canvas& canvas_of(ui::MainWindow& window) {
@@ -222,7 +248,14 @@ TEST_CASE("an update that did not take over is not announced as installed", "[ui
     ui::MainWindow window;
     REQUIRE(
         QTest::qWaitFor(
-            [&window] { return message_of(window).contains(QStringLiteral("did not finish")); },
+            [&window] {
+                return message_of(window) == ui::MainWindow::tr(
+                                                 "The update to v%1 did not finish: this is still "
+                                                 "BorbaDraw %2. Try again, or install it from the "
+                                                 "release page.")
+                                                 .arg(RUNNING_MAJOR + 1)
+                                                 .arg(QStringLiteral("4.0.0"));
+            },
             WAIT_MS));
     REQUIRE(message_of(window).contains(QStringLiteral("4.0.0")));
     REQUIRE_FALSE(QSettings{}.contains(QStringLiteral("update/targetMajor")));
@@ -239,7 +272,55 @@ TEST_CASE("an update that took over names the version now running", "[ui][update
     REQUIRE(
         QTest::qWaitFor(
             [&window] {
-                return message_of(window) == QStringLiteral("BorbaDraw 4.0.0 is installed.");
+                return message_of(window) == ui::MainWindow::tr("BorbaDraw %1 is installed.")
+                                                 .arg(QStringLiteral("4.0.0"));
             },
             WAIT_MS));
+}
+
+TEST_CASE("a check by hand says so when there is nothing to install", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    ui::MainWindow window;
+    window.show();
+    auto* checker = window.findChild<ui::UpdateChecker*>();
+    REQUIRE(checker != nullptr);
+    const FakeRelease same{QStringLiteral("v4"), digest_of(PACKAGE_BYTES)};
+    checker->set_endpoint(same.endpoint);
+    check_by_hand(window);
+    QMessageBox* answer = answer_of(window);
+    REQUIRE(answer->text().contains(
+        ui::MainWindow::tr("BorbaDraw %1 is up to date.").arg(QStringLiteral("4.0.0"))));
+    REQUIRE(answer->text().contains(ui::MainWindow::tr("There is no newer version to install.")));
+    REQUIRE(answer->icon() == QMessageBox::Information);
+    answer->close();
+}
+
+TEST_CASE("a check by hand offers to install the release it finds", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    ui::MainWindow window;
+    window.show();
+    auto* checker = window.findChild<ui::UpdateChecker*>();
+    REQUIRE(checker != nullptr);
+    const FakeRelease newer{QStringLiteral("v9"), digest_of(PACKAGE_BYTES)};
+    checker->set_endpoint(newer.endpoint);
+    check_by_hand(window);
+    QMessageBox* answer = answer_of(window);
+    REQUIRE(answer->text().contains(QStringLiteral("v9")));
+    REQUIRE(answer->buttons().size() == 2);
+    answer->close();
+}
+
+TEST_CASE("a check by hand that cannot reach the server says so", "[ui][updates]") {
+    const UpdatedApplication application{QStringLiteral("4.0.0")};
+    ui::MainWindow window;
+    window.show();
+    auto* checker = window.findChild<ui::UpdateChecker*>();
+    REQUIRE(checker != nullptr);
+    const QTemporaryDir nowhere;
+    REQUIRE(nowhere.isValid());
+    checker->set_endpoint(QUrl::fromLocalFile(nowhere.filePath(QStringLiteral("missing.json"))));
+    check_by_hand(window);
+    QMessageBox* answer = answer_of(window);
+    REQUIRE(answer->icon() == QMessageBox::Warning);
+    answer->close();
 }

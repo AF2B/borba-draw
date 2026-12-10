@@ -498,11 +498,7 @@ void MainWindow::build_help_menu() {
     help->addAction(tr("&Keyboard Shortcuts"), QKeySequence::HelpContents, this, [this] {
         ShortcutsDialog::show(this);
     });
-    help->addAction(tr("Check for &Updates"), this, [this] {
-        update_requested_ = true;
-        controller_.inform(tr("Checking for updates..."));
-        updates_->check();
-    });
+    help->addAction(tr("Check for &Updates"), this, &MainWindow::check_for_updates_now);
     QAction* automatic = help->addAction(tr("Look for Updates &Automatically"));
     automatic->setCheckable(true);
     automatic->setChecked(automatic_update_checks());

@@ -63,6 +63,10 @@
         <translation>Borracha</translation>
     </message>
     <message>
+        <source>Eraser smaller / bigger</source>
+        <translation>Borracha menor / maior</translation>
+    </message>
+    <message>
         <source>Pan</source>
         <translation>Mão (mover vista)</translation>
     </message>
@@ -1517,12 +1521,28 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Atualizar para %1</translation>
     </message>
     <message>
-        <source>BorbaDraw %1 is out: the button at the top right installs it.</source>
-        <translation>O BorbaDraw %1 saiu: o botão no canto superior direito o instala.</translation>
+        <source>BorbaDraw %1 is out; this is BorbaDraw %2.
+
+Open its release page to download it?</source>
+        <translation>O BorbaDraw %1 saiu; este é o BorbaDraw %2.
+
+Abrir a página da versão para baixá-lo?</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is out; this is BorbaDraw %2.
+
+Install it now? Your drawing is kept and BorbaDraw opens again.</source>
+        <translation>O BorbaDraw %1 saiu; este é o BorbaDraw %2.
+
+Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
         <source>BorbaDraw %1 is up to date.</source>
         <translation>O BorbaDraw %1 está atualizado.</translation>
+    </message>
+    <message>
+        <source>There is no newer version to install.</source>
+        <translation>Não há versão mais nova para instalar.</translation>
     </message>
     <message>
         <source>BorbaDraw %1 is out; this is BorbaDraw %2. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
@@ -1531,6 +1551,26 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Downloading %1...</source>
         <translation>Baixando %1…</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is already being downloaded; it installs as soon as it arrives.</source>
+        <translation>O BorbaDraw %1 já está sendo baixado; ele é instalado assim que chegar.</translation>
+    </message>
+    <message>
+        <source>Check for Updates</source>
+        <translation>Procurar atualizações</translation>
+    </message>
+    <message>
+        <source>Open the Release Page</source>
+        <translation>Abrir a página da versão</translation>
+    </message>
+    <message>
+        <source>Install Now</source>
+        <translation>Instalar agora</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Depois</translation>
     </message>
     <message>
         <source>Installing %1...</source>
@@ -4166,12 +4206,28 @@ Total: %8</translation>
         <translation>Atualizar para %1</translation>
     </message>
     <message>
-        <source>BorbaDraw %1 is out: the button at the top right installs it.</source>
-        <translation>O BorbaDraw %1 saiu: o botão no canto superior direito o instala.</translation>
+        <source>BorbaDraw %1 is out; this is BorbaDraw %2.
+
+Open its release page to download it?</source>
+        <translation>O BorbaDraw %1 saiu; este é o BorbaDraw %2.
+
+Abrir a página da versão para baixá-lo?</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is out; this is BorbaDraw %2.
+
+Install it now? Your drawing is kept and BorbaDraw opens again.</source>
+        <translation>O BorbaDraw %1 saiu; este é o BorbaDraw %2.
+
+Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
         <source>BorbaDraw %1 is up to date.</source>
         <translation>O BorbaDraw %1 está atualizado.</translation>
+    </message>
+    <message>
+        <source>There is no newer version to install.</source>
+        <translation>Não há versão mais nova para instalar.</translation>
     </message>
     <message>
         <source>BorbaDraw %1 is out; this is BorbaDraw %2. Click to install it: your drawing is kept and BorbaDraw opens again.</source>
@@ -4180,6 +4236,26 @@ Total: %8</translation>
     <message>
         <source>Downloading %1...</source>
         <translation>Baixando %1…</translation>
+    </message>
+    <message>
+        <source>BorbaDraw %1 is already being downloaded; it installs as soon as it arrives.</source>
+        <translation>O BorbaDraw %1 já está sendo baixado; ele é instalado assim que chegar.</translation>
+    </message>
+    <message>
+        <source>Check for Updates</source>
+        <translation>Procurar atualizações</translation>
+    </message>
+    <message>
+        <source>Open the Release Page</source>
+        <translation>Abrir a página da versão</translation>
+    </message>
+    <message>
+        <source>Install Now</source>
+        <translation>Instalar agora</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>Depois</translation>
     </message>
     <message>
         <source>Installing %1...</source>
