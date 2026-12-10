@@ -152,6 +152,10 @@ Q_SIGNALS:
     /// @param pictures the image shapes reached
     /// @param area the area swept, in page coordinates
     void pictures_rubbed(std::vector<domain::ShapeId> pictures, domain::Path area);
+    /// A right click with the Pick tool, on a shape or on empty space, once the selection
+    /// follows it: the window shows what can be done with the selection.
+    /// @param global where the menu goes, on screen
+    void context_menu_requested(QPoint global);
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -165,6 +169,7 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
     [[nodiscard]] PointerEvent pointer(const QMouseEvent& event) const;

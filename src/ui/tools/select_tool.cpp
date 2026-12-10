@@ -359,9 +359,10 @@ void SelectTool::cancel() {
 QString SelectTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
-        "Pick: click to select, Shift adds. Drag to move, handles scale (Shift: free) and rotate "
-        "(Shift: 15°). Drag on empty space selects an area: to the right encloses, to the left "
-        "touches.");
+        "Pick: click to select, Shift adds. Drag to move (Ctrl: straight across or down), handles "
+        "scale (Shift: free) and rotate (Ctrl: 15°). Drag on empty space selects an area: to the "
+        "right encloses, to the left touches. Right click shows what can be done with the "
+        "selection.");
 }
 
 Qt::CursorShape SelectTool::cursor() const {
@@ -388,7 +389,7 @@ domain::Transform SelectTool::drag_transform(const PointerEvent& event) const {
     switch (drag_) {
     case Drag::Move: {
         domain::Vector offset = event.document - start_;
-        if (event.modifiers.testFlag(Qt::ShiftModifier)) {
+        if (overlay::keeps_straight(event.modifiers)) {
             if (std::abs(offset.dx) > std::abs(offset.dy)) {
                 offset.dy = 0.0;
             } else {
@@ -444,7 +445,7 @@ domain::Transform SelectTool::rotate_transform(const PointerEvent& event) const 
     }
     const domain::Point center = start_bounds_->center();
     double angle = angle_of(event.document - center) - angle_of(start_ - center);
-    if (event.modifiers.testFlag(Qt::ShiftModifier)) {
+    if (overlay::keeps_straight(event.modifiers)) {
         angle = overlay::constrained_angle(angle);
     }
     return domain::Transform::rotation({angle}, center);

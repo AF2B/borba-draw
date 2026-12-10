@@ -32,6 +32,15 @@ std::optional<domain::Point> local(const domain::Shape& shape, domain::Point poi
     return inverse->apply(point);
 }
 
+/// Where the node next to `node` along its sub-path lies, in the shape's own coordinates: the
+/// one before it, or the one after it for the first node.
+std::optional<domain::Point> neighbour_of(const domain::Path& path, domain::NodeRef node) {
+    if (node.node > 0) {
+        return domain::node_position(path, {node.subpath, node.node - 1});
+    }
+    return domain::node_position(path, {node.subpath, node.node + 1});
+}
+
 bool contains(const std::vector<domain::NodeRef>& nodes, domain::NodeRef node) {
     return std::ranges::find(nodes, node) != nodes.end();
 }
@@ -102,6 +111,7 @@ void NodeTool::press(const PointerEvent& event) {
                 dragged_node_ = node;
                 edited_ = path;
                 last_local_ = local(shape, event.document).value_or(*position);
+                grabbed_at_ = event.document;
                 host().refresh();
                 return;
             }
@@ -137,7 +147,10 @@ void NodeTool::move(const PointerEvent& event) {
         return;
     }
     const auto ids = std::array{current->shape.get().id};
-    const domain::Point snapped = host().snapped(event.document, ids);
+    domain::Point snapped = host().snapped(event.document, ids);
+    if (dragged_node_ && overlay::keeps_straight(event.modifiers)) {
+        snapped = overlay::constrained(straight_from(*current, *dragged_node_), snapped);
+    }
     const auto point = local(current->shape.get(), snapped);
     if (!point) {
         return;
@@ -314,8 +327,18 @@ QString NodeTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
         "Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, "
-        "drag an end onto another end to join them, Shift adds nodes to the selection, double "
-        "click adds a node, right click converts nodes and segments, Delete removes nodes.");
+        "drag an end onto another end to join them, Ctrl keeps a dragged node in line with its "
+        "neighbour, Shift adds nodes to the selection, double click adds a node, right click "
+        "converts nodes and segments, Delete removes nodes.");
+}
+
+domain::Point NodeTool::straight_from(const Target& current, domain::NodeRef dragged) const {
+    if (selected_.size() == 1) {
+        if (const auto neighbour = neighbour_of(current.path.get(), dragged)) {
+            return current.shape.get().transform.apply(*neighbour);
+        }
+    }
+    return grabbed_at_;
 }
 
 std::optional<NodeTool::JoinTarget>

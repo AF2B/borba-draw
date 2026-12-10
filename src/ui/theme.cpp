@@ -2,6 +2,7 @@
 
 #include <QFontDatabase>
 #include <QPalette>
+#include <QProxyStyle>
 #include <QStyleFactory>
 #include <array>
 
@@ -19,6 +20,23 @@ constexpr std::array FONT_RESOURCES{
 constexpr auto BASE_STYLE = "Fusion";
 /// Mono labels are tracked wider, as in the design system (`tracking-wider`).
 constexpr int MONO_LETTER_SPACING_PERCENT = 110;
+/// Depth of the button that shows the tools a short window has no room for: as deep as a
+/// tool button, where Fusion draws a thin strip that is easy to miss.
+constexpr int TOOLBAR_EXTENSION_PX = 28;
+
+/// The base style, with a toolbar overflow button that can be seen and hit.
+class BrandStyle final : public QProxyStyle {
+public:
+    using QProxyStyle::QProxyStyle;
+
+    int pixelMetric(
+        PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override {
+        if (metric == PM_ToolBarExtensionExtent) {
+            return TOOLBAR_EXTENSION_PX;
+        }
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+};
 
 QString hex(domain::Color color) {
     return QString::fromStdString(color.to_hex());
@@ -115,6 +133,8 @@ QToolBar#palette { border-left: 1px solid %5; }
 QToolButton { background: transparent; border: 1px solid transparent; padding: 4px; }
 QToolButton:hover { border: 1px solid %2; }
 QToolButton:checked { background: %4; border: 1px solid %4; color: #FFFFFF; }
+QToolButton#qt_toolbar_ext_button { background: %4; border: 1px solid %4; }
+QToolButton#qt_toolbar_ext_button:hover { border: 1px solid %2; }
 QPushButton { background: %2; color: %1; border: 1px solid %2; padding: 6px 14px;
               font-family: "%8"; }
 QPushButton:hover { background: %1; color: %2; }
@@ -178,7 +198,10 @@ void install(QApplication& application, Mode mode) {
     for (const char* resource : FONT_RESOURCES) {
         QFontDatabase::addApplicationFont(QString::fromLatin1(resource));
     }
-    QApplication::setStyle(QStyleFactory::create(QString::fromLatin1(BASE_STYLE)));
+    // The style is a child of the application, and owns its base.
+    auto* style = new BrandStyle{QStyleFactory::create(QString::fromLatin1(BASE_STYLE))};
+    style->setParent(&application);
+    QApplication::setStyle(style);
     QApplication::setPalette(brand_palette(mode));
     QFont font{QString::fromLatin1(SANS_FAMILY)};
     font.setPointSize(UI_POINT_SIZE);

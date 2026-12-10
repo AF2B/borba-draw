@@ -79,6 +79,10 @@
         <translation>Segure para mover a vista com qualquer ferramenta</translation>
     </message>
     <message>
+        <source>Hold while dragging to keep it straight</source>
+        <translation>Segure ao arrastar para manter reto</translation>
+    </message>
+    <message>
         <source>Undo / redo</source>
         <translation>Desfazer / refazer</translation>
     </message>
@@ -748,6 +752,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Palette</source>
         <translation>Paleta</translation>
+    </message>
+    <message>
+        <source>Show what this bar has no room for</source>
+        <translation>Mostrar o que não cabe nesta barra</translation>
     </message>
     <message>
         <source>PROPERTIES</source>
@@ -1599,6 +1607,14 @@ Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     <message>
         <source>BorbaDraw %1 is installed.</source>
         <translation>O BorbaDraw %1 está instalado.</translation>
+    </message>
+    <message>
+        <source>Edit Text</source>
+        <translation>Editar texto</translation>
+    </message>
+    <message>
+        <source>Edit Nodes</source>
+        <translation>Editar nós</translation>
     </message>
 </context>
 <context>
@@ -2643,12 +2659,12 @@ Total: %8</translation>
         <translation>Arraste para desenhar. Ctrl mantém lados iguais, Shift desenha a partir do centro.</translation>
     </message>
     <message>
-        <source>2-point line: drag from start to end. Shift keeps 15° steps.</source>
-        <translation>Linha de 2 pontos: arraste do início ao fim. Shift mantém passos de 15°.</translation>
+        <source>2-point line: drag from start to end. Ctrl or Shift keeps it straight, in 15° steps.</source>
+        <translation>Linha de 2 pontos: arraste do início ao fim. Ctrl ou Shift a mantém reta, em passos de 15°.</translation>
     </message>
     <message>
-        <source>Bézier: click for corners, drag for smooth nodes; Alt while dragging breaks the node, Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the first node to close; Enter, double click or right click to finish; Backspace removes the last node; Esc cancels.</source>
-        <translation>Bézier: clique para cantos, arraste para nós suaves; Alt durante o arraste quebra o nó, Shift trava em passos de 15°. Comece na ponta de uma linha aberta para continuá-la. Clique no primeiro nó para fechar; Enter, clique duplo ou clique direito para terminar; Backspace remove o último nó; Esc cancela.</translation>
+        <source>Bézier: click for corners, drag for smooth nodes; Alt while dragging breaks the node, Ctrl or Shift keeps 15° steps. Start on the end of an open line to draw it on. Click the first node to close; Enter, double click or right click to finish; Backspace removes the last node; Esc cancels.</source>
+        <translation>Bézier: clique para cantos, arraste para nós suaves; Alt durante o arraste quebra o nó, Ctrl ou Shift trava em passos de 15°. Comece na ponta de uma linha aberta para continuá-la. Clique no primeiro nó para fechar; Enter, clique duplo ou clique direito para terminar; Backspace remove o último nó; Esc cancela.</translation>
     </message>
     <message>
         <source>Freehand: drag to draw; ending where you started closes the shape.</source>
@@ -2675,8 +2691,8 @@ Total: %8</translation>
         <translation>Uma curva precisa de pelo menos dois nós.</translation>
     </message>
     <message>
-        <source>Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, drag an end onto another end to join them, Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
-        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), arraste um trecho para curvá-lo, arraste uma ponta até outra ponta para ligá-las, Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
+        <source>Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, drag an end onto another end to join them, Ctrl keeps a dragged node in line with its neighbour, Shift adds nodes to the selection, double click adds a node, right click converts nodes and segments, Delete removes nodes.</source>
+        <translation>Forma: arraste nós e alças (Alt quebra um nó suave), arraste um trecho para curvá-lo, arraste uma ponta até outra ponta para ligá-las, Ctrl mantém o nó arrastado alinhado ao vizinho, Shift adiciona nós à seleção, clique duplo adiciona um nó, clique direito converte nós e segmentos, Delete remove nós.</translation>
     </message>
     <message>
         <source>Select nodes first; double click a curve to add one.</source>
@@ -2707,12 +2723,8 @@ Total: %8</translation>
         <translation>Excluir nós</translation>
     </message>
     <message>
-        <source>Pick: click to select, Shift adds. Drag to move, handles scale (Shift: free) and rotate (Shift: 15°). Drag on empty space selects an area: to the right encloses, to the left touches.</source>
-        <translation>Seleção: clique para selecionar, Shift adiciona. Arraste para mover; as alças escalam (Shift: livre) e giram (Shift: 15°). Arrastar no vazio seleciona uma área: para a direita envolve, para a esquerda toca.</translation>
-    </message>
-    <message>
-        <source>Dimension: drag between two points to measure them. Shift keeps 15° steps.</source>
-        <translation>Cota: arraste entre dois pontos para medi-los. Shift mantém passos de 15°.</translation>
+        <source>Dimension: drag between two points to measure them. Ctrl or Shift keeps 15° steps.</source>
+        <translation>Cota: arraste entre dois pontos para medi-los. Ctrl ou Shift mantém passos de 15°.</translation>
     </message>
     <message>
         <source>New objects will use the picked style.</source>
@@ -2739,8 +2751,8 @@ Total: %8</translation>
         <translation>Varinha mágica: clique numa área de uma imagem para contorná-la como objeto vetorial. [ e ] mudam a tolerância (agora %1%).</translation>
     </message>
     <message>
-        <source>Knife: drag a line across shapes to cut them in two. Shift keeps 15° steps.</source>
-        <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Shift mantém passos de 15°.</translation>
+        <source>Knife: drag a line across shapes to cut them in two. Ctrl or Shift keeps 15° steps.</source>
+        <translation>Faca: arraste uma linha sobre as formas para cortá-las em duas. Ctrl ou Shift mantém passos de 15°.</translation>
     </message>
     <message>
         <source>Eraser size: %1 px</source>
@@ -2759,8 +2771,8 @@ Total: %8</translation>
         <translation>%1 mm · Δx %2 · Δy %3 · %4°</translation>
     </message>
     <message>
-        <source>Measure: drag between two points; Shift keeps 15° steps.</source>
-        <translation>Medir: arraste entre dois pontos; Shift mantém passos de 15°.</translation>
+        <source>Measure: drag between two points; Ctrl or Shift keeps 15° steps.</source>
+        <translation>Medir: arraste entre dois pontos; Ctrl ou Shift mantém passos de 15°.</translation>
     </message>
     <message>
         <source>Bend reach: %1 mm</source>
@@ -2773,6 +2785,10 @@ Total: %8</translation>
     <message>
         <source>Envelope: drag the corners and the middles of the sides to bend the selection; Enter applies, Escape cancels.</source>
         <translation>Envelope: arraste os cantos e os meios dos lados para deformar a seleção; Enter aplica, Esc cancela.</translation>
+    </message>
+    <message>
+        <source>Pick: click to select, Shift adds. Drag to move (Ctrl: straight across or down), handles scale (Shift: free) and rotate (Ctrl: 15°). Drag on empty space selects an area: to the right encloses, to the left touches. Right click shows what can be done with the selection.</source>
+        <translation>Seleção: clique para selecionar, Shift adiciona. Arraste para mover (Ctrl: reto na horizontal ou vertical); as alças escalam (Shift: livre) e giram (Ctrl: 15°). Arrastar no vazio seleciona uma área: para a direita envolve, para a esquerda toca. Clique direito mostra o que dá para fazer com a seleção.</translation>
     </message>
 </context>
 <context>
@@ -3473,6 +3489,10 @@ Total: %8</translation>
     <message>
         <source>Palette</source>
         <translation>Paleta</translation>
+    </message>
+    <message>
+        <source>Show what this bar has no room for</source>
+        <translation>Mostrar o que não cabe nesta barra</translation>
     </message>
     <message>
         <source>PROPERTIES</source>
@@ -4284,6 +4304,14 @@ Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     <message>
         <source>BorbaDraw %1 is installed.</source>
         <translation>O BorbaDraw %1 está instalado.</translation>
+    </message>
+    <message>
+        <source>Edit Text</source>
+        <translation>Editar texto</translation>
+    </message>
+    <message>
+        <source>Edit Nodes</source>
+        <translation>Editar nós</translation>
     </message>
 </context>
 <context>

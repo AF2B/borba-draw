@@ -61,8 +61,7 @@ void DimensionTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ =
-        event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*start_, end) : end;
+    current_ = overlay::keeps_straight(event.modifiers) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 
@@ -88,7 +87,8 @@ void DimensionTool::cancel() {
 
 QString DimensionTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "Dimension: drag between two points to measure them. Shift keeps 15° steps.");
+        "Tools",
+        "Dimension: drag between two points to measure them. Ctrl or Shift keeps 15° steps.");
 }
 
 std::optional<domain::Shape> DimensionTool::draft() const {
@@ -267,8 +267,7 @@ void KnifeTool::move(const PointerEvent& event) {
         return;
     }
     const domain::Point end = host().snapped(event.document, no_ids());
-    current_ =
-        event.modifiers.testFlag(Qt::ShiftModifier) ? overlay::constrained(*start_, end) : end;
+    current_ = overlay::keeps_straight(event.modifiers) ? overlay::constrained(*start_, end) : end;
     host().refresh();
 }
 
@@ -303,7 +302,8 @@ void KnifeTool::cancel() {
 
 QString KnifeTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "Knife: drag a line across shapes to cut them in two. Shift keeps 15° steps.");
+        "Tools",
+        "Knife: drag a line across shapes to cut them in two. Ctrl or Shift keeps 15° steps.");
 }
 
 // ------------------------------------------------------------------ EraserTool

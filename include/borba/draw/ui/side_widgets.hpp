@@ -58,6 +58,10 @@ private:
 /// @param kind the tool
 QIcon tool_icon(ToolKind kind);
 
+/// Icon of the button that shows the tools a short window has no room for: a white double
+/// chevron pointing down, drawn to sit on Electric Blue.
+QIcon overflow_icon();
+
 /// The application icon: the B of the logo with its blue dot.
 QIcon application_icon();
 

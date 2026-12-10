@@ -1,9 +1,13 @@
 #include <QApplication>
+#include <QContextMenuEvent>
+#include <QMenu>
 #include <QMenuBar>
+#include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QSettings>
 #include <QTabBar>
 #include <QTest>
+#include <QToolButton>
 #include <cmath>
 
 #include <catch2/catch_test_macros.hpp>
@@ -34,6 +38,62 @@ void drag(ui::Canvas& canvas, QPoint from, QPoint to) {
     QTest::mouseMove(&canvas, (from + to) / 2);
     QTest::mouseMove(&canvas, to);
     QTest::mouseRelease(&canvas, Qt::LeftButton, Qt::NoModifier, to);
+}
+
+/// The pointer moved with the left button down and keys held, which QTest cannot send.
+void move_holding(ui::Canvas& canvas, QPoint to, Qt::KeyboardModifiers keys) {
+    QMouseEvent event{
+        QEvent::MouseMove,
+        QPointF{to},
+        canvas.mapToGlobal(QPointF{to}),
+        Qt::NoButton,
+        Qt::LeftButton,
+        keys};
+    QApplication::sendEvent(&canvas, &event);
+}
+
+void drag_holding(ui::Canvas& canvas, QPoint from, QPoint to, Qt::KeyboardModifiers keys) {
+    QTest::mousePress(&canvas, Qt::LeftButton, keys, from);
+    move_holding(canvas, (from + to) / 2, keys);
+    move_holding(canvas, to, keys);
+    QTest::mouseRelease(&canvas, Qt::LeftButton, keys, to);
+}
+
+/// A right click on the canvas, as the system reports it.
+void right_click(ui::Canvas& canvas, QPoint at) {
+    QContextMenuEvent event{QContextMenuEvent::Mouse, at, canvas.mapToGlobal(at)};
+    QApplication::sendEvent(&canvas, &event);
+}
+
+/// The texts of the right-click menu that shows, separators left out.
+QStringList context_menu_texts(ui::MainWindow& window) {
+    auto* menu = window.findChild<QMenu*>(QString::fromLatin1(ui::CONTEXT_MENU_NAME));
+    REQUIRE(menu != nullptr);
+    QStringList texts;
+    for (const QAction* action : menu->actions()) {
+        if (!action->isSeparator()) {
+            texts << action->text();
+        }
+    }
+    menu->close();
+    QApplication::processEvents();
+    return texts;
+}
+
+ui::MainWindow& shown(ui::MainWindow& window) {
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    return window;
+}
+
+/// The bounds of the only shape on the first layer.
+domain::Rect lone_shape_bounds(ui::Canvas& canvas) {
+    const auto layers = canvas.controller().document().layers();
+    REQUIRE(layers.front().shapes.size() == 1);
+    const auto box = domain::bounds(layers.front().shapes.front());
+    REQUIRE(box);
+    return *box;
 }
 
 } // namespace
@@ -310,4 +370,111 @@ TEST_CASE("pages are added and switched from the controller", "[ui][pages]") {
     REQUIRE(tabs->count() == 2);
     tabs->setCurrentIndex(0);
     REQUIRE(controller.document().active_sheet() == 0);
+}
+
+TEST_CASE("Ctrl keeps a 2-point line level", "[ui][canvas][straight]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Line);
+    drag_holding(canvas, {200, 300}, {420, 312}, Qt::ControlModifier);
+    REQUIRE(lone_shape_bounds(canvas).height() < 1e-6);
+}
+
+TEST_CASE("Ctrl keeps a moved shape on its line", "[ui][canvas][straight]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Rectangle);
+    drag(canvas, {200, 200}, {300, 260});
+    const domain::Rect before = lone_shape_bounds(canvas);
+    canvas.set_tool(ui::ToolKind::Select);
+    drag_holding(canvas, {250, 230}, {420, 245}, Qt::ControlModifier);
+    const domain::Rect after = lone_shape_bounds(canvas);
+    REQUIRE(after.min.x > before.min.x);
+    REQUIRE(std::abs(after.min.y - before.min.y) < 1e-6);
+}
+
+TEST_CASE("Ctrl keeps a dragged node in line with its neighbour", "[ui][canvas][straight]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Pen);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {200, 300});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {300, 300});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    canvas.set_tool(ui::ToolKind::Node);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {250, 300});
+    drag_holding(canvas, {300, 300}, {420, 311}, Qt::ControlModifier);
+    const domain::Rect box = lone_shape_bounds(canvas);
+    REQUIRE(box.width() > 0.0);
+    REQUIRE(box.height() < 1e-6);
+}
+
+TEST_CASE("a right click on a shape selects it and lists what it can do", "[ui][context]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Rectangle);
+    drag(canvas, {200, 200}, {300, 260});
+    canvas.controller().editor().clear_selection();
+    canvas.set_tool(ui::ToolKind::Select);
+    // On its outline: a rectangle drawn with no fill is picked by its edge.
+    right_click(canvas, {200, 230});
+    REQUIRE(canvas.controller().editor().selection().size() == 1);
+    const QStringList texts = context_menu_texts(window);
+    REQUIRE(texts.contains(ui::MainWindow::tr("Cu&t")));
+    REQUIRE(texts.contains(ui::MainWindow::tr("De&lete")));
+    REQUIRE(texts.contains(ui::MainWindow::tr("Convert to &Curves")));
+    REQUIRE(texts.contains(ui::MainWindow::tr("&Order")));
+    REQUIRE_FALSE(texts.contains(ui::MainWindow::tr("&Group")));
+    REQUIRE_FALSE(texts.contains(ui::MainWindow::tr("&Ungroup")));
+}
+
+TEST_CASE("a right click on a path offers to edit its nodes", "[ui][context]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Line);
+    drag(canvas, {200, 300}, {400, 300});
+    canvas.set_tool(ui::ToolKind::Select);
+    right_click(canvas, {300, 300});
+    auto* menu = window.findChild<QMenu*>(QString::fromLatin1(ui::CONTEXT_MENU_NAME));
+    REQUIRE(menu != nullptr);
+    REQUIRE_FALSE(menu->actions().isEmpty());
+    menu->actions().front()->trigger();
+    menu->close();
+    REQUIRE(canvas.tool() == ui::ToolKind::Node);
+}
+
+TEST_CASE("a right click on empty space clears the selection", "[ui][context]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Rectangle);
+    drag(canvas, {200, 200}, {300, 260});
+    canvas.set_tool(ui::ToolKind::Select);
+    right_click(canvas, {600, 600});
+    REQUIRE(canvas.controller().editor().selection().empty());
+    const QStringList texts = context_menu_texts(window);
+    REQUIRE(texts.contains(ui::MainWindow::tr("&Paste")));
+    REQUIRE(texts.contains(ui::MainWindow::tr("Select &All")));
+    REQUIRE_FALSE(texts.contains(ui::MainWindow::tr("De&lete")));
+}
+
+TEST_CASE("a right click with a drawing tool shows no menu", "[ui][context]") {
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(shown(window));
+    canvas.set_tool(ui::ToolKind::Rectangle);
+    right_click(canvas, {250, 230});
+    REQUIRE(window.findChild<QMenu*>(QString::fromLatin1(ui::CONTEXT_MENU_NAME)) == nullptr);
+}
+
+TEST_CASE("the button for tools with no room is as deep as a tool", "[ui][toolbar]") {
+    constexpr QSize SHORT_WINDOW{1000, 480};
+    constexpr int TOOL_DEPTH_PX = 24;
+    ui::MainWindow window;
+    window.resize(SHORT_WINDOW);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    auto* more = window.findChild<QToolButton*>(QString::fromLatin1(ui::OVERFLOW_BUTTON_NAME));
+    REQUIRE(more != nullptr);
+    REQUIRE(more->isVisible());
+    REQUIRE(more->height() >= TOOL_DEPTH_PX);
+    REQUIRE_FALSE(more->icon().isNull());
+    REQUIRE_FALSE(more->toolTip().isEmpty());
 }

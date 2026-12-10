@@ -77,6 +77,10 @@ void draft(QPainter& painter, const ViewTransform& view, const domain::Shape& sh
 /// @param second the other
 bool near(QPointF first, QPointF second);
 
+/// Whether the keys held keep a drag straight, in ANGLE_STEP_DEGREES steps: Ctrl or Shift.
+/// @param modifiers the keys held during the drag
+bool keeps_straight(Qt::KeyboardModifiers modifiers);
+
 /// The angle constrained to multiples of ANGLE_STEP_DEGREES.
 /// @param radians the angle
 double constrained_angle(double radians);
