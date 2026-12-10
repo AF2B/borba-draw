@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -149,7 +150,10 @@ TEST_CASE("a Save As that cannot write keeps the drawing's name", "[ui][files]")
     const OwnApplication application{QStringLiteral("save-as")};
     const QTemporaryDir folder;
     REQUIRE(folder.isValid());
-    const QString unreachable = folder.filePath(QStringLiteral("missing/drawing.bdraw"));
+    // A folder already has the name: no file can be written there, whoever runs the test
+    // (root included) and on every system.
+    const QString unreachable = folder.filePath(QStringLiteral("taken.bdraw"));
+    REQUIRE(QDir{folder.path()}.mkdir(QStringLiteral("taken.bdraw")));
 
     ui::MainWindow window;
     ui::Canvas& canvas = canvas_of(window);
@@ -160,8 +164,12 @@ TEST_CASE("a Save As that cannot write keeps the drawing's name", "[ui][files]")
         for (QWidget* widget : QApplication::topLevelWidgets()) {
             auto* dialog = qobject_cast<QFileDialog*>(widget);
             if (dialog != nullptr && dialog->isVisible()) {
-                dialog->selectFile(unreachable);
-                // Straight to "accepted": the dialog would refuse a folder that does not exist.
+                // Typed in, as a person would: selectFile() falls back to the suggested name
+                // when it does not take the path.
+                auto* name = dialog->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"));
+                REQUIRE(name != nullptr);
+                name->setText(unreachable);
+                // Straight to "accepted": the dialog would open the folder instead.
                 static_cast<QDialog*>(dialog)->done(QDialog::Accepted);
             }
         }
