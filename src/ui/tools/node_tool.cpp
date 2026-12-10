@@ -16,6 +16,12 @@ namespace borba::draw::ui {
 namespace {
 
 constexpr std::array HANDLE_SIDES{domain::HandleSide::Incoming, domain::HandleSide::Outgoing};
+/// Two ends this close, in the shape's own millimetres, are one point and join.
+constexpr double JOIN_TOLERANCE = 1e-4;
+/// The ring around the end a dragged end will join is this much wider than a node marker.
+constexpr double JOIN_RING_SCALE = 1.5;
+/// A sub-path closed on itself needs at least this many segments to enclose anything.
+constexpr std::size_t MIN_CLOSED_SEGMENTS = 2;
 
 /// The point in the shape's own coordinates, or nothing when the shape is squashed flat.
 std::optional<domain::Point> local(const domain::Shape& shape, domain::Point point) {
@@ -28,6 +34,30 @@ std::optional<domain::Point> local(const domain::Shape& shape, domain::Point poi
 
 bool contains(const std::vector<domain::NodeRef>& nodes, domain::NodeRef node) {
     return std::ranges::find(nodes, node) != nodes.end();
+}
+
+/// Whether a node is the first or the last of an open sub-path.
+bool is_open_end(const domain::Path& path, domain::NodeRef node) {
+    if (node.subpath >= path.subpaths.size()) {
+        return false;
+    }
+    const domain::SubPath& subpath = path.subpaths[node.subpath];
+    return subpath.closure == domain::Closure::Open && !subpath.segments.empty() &&
+           (node.node == 0 || node.node == subpath.segments.size());
+}
+
+/// The open ends of a path: the first and last node of each open sub-path.
+std::vector<domain::NodeRef> open_ends(const domain::Path& path) {
+    std::vector<domain::NodeRef> ends;
+    for (std::size_t index = 0; index < path.subpaths.size(); ++index) {
+        const domain::SubPath& subpath = path.subpaths[index];
+        if (subpath.closure != domain::Closure::Open || subpath.segments.empty()) {
+            continue;
+        }
+        ends.push_back({index, 0});
+        ends.push_back({index, subpath.segments.size()});
+    }
+    return ends;
 }
 
 } // namespace
@@ -117,11 +147,16 @@ void NodeTool::move(const PointerEvent& event) {
                       ? domain::with_handle_moved(*edited_, *dragged_handle_, *point)
                       : domain::with_handle_dragged(*edited_, *dragged_handle_, *point);
     } else if (dragged_node_) {
-        const domain::Vector offset = *point - last_local_;
+        // A lone open end pulled near another open end sticks to it, and joins it on release.
+        join_ =
+            selected_.size() == 1 ? end_near(*current, *dragged_node_, event.screen) : std::nullopt;
+        const auto target_point = join_ ? local(current->shape.get(), join_->at) : point;
+        const domain::Point reached = target_point.value_or(*point);
+        const domain::Vector offset = reached - last_local_;
         for (const domain::NodeRef node : selected_) {
             edited_ = domain::with_node_moved(*edited_, node, offset);
         }
-        last_local_ = *point;
+        last_local_ = reached;
     } else if (held_segment_) {
         const auto bent = domain::with_segment_dragged(
             held_segment_->before, held_segment_->location, *point - held_segment_->grab);
@@ -135,10 +170,20 @@ void NodeTool::move(const PointerEvent& event) {
 void NodeTool::release(const PointerEvent& /*event*/) {
     const auto current = target();
     host().clear_preview();
-    if (current && edited_ && *edited_ != current->path.get()) {
+    if (current && edited_ && join_ && join_->other) {
+        auto& controller = host().controller();
+        controller.apply(controller.editor().join_path_with(
+            current->shape.get().id, *edited_, *join_->other, JOIN_TOLERANCE));
+        selected_.clear();
+    } else if (current && edited_ && *edited_ != current->path.get()) {
+        if (join_) {
+            edited_ = domain::joined(*edited_, JOIN_TOLERANCE);
+            selected_.clear();
+        }
         auto& controller = host().controller();
         controller.apply(controller.editor().set_path(current->shape.get().id, *edited_));
     }
+    join_.reset();
     dragged_node_.reset();
     dragged_handle_.reset();
     held_segment_.reset();
@@ -246,11 +291,18 @@ void NodeTool::paint(QPainter& painter) const {
             painter.drawPixmap(at - node_corner, is_chosen(node) ? chosen_mark : plain_mark);
         }
     }
+    if (join_) {
+        const double ring = overlay::NODE_SIZE_PX * JOIN_RING_SCALE;
+        painter.setPen(overlay::accent_pen());
+        painter.setBrush(Qt::NoBrush);
+        painter.drawEllipse(host().view().to_screen(join_->at), ring, ring);
+    }
     painter.restore();
 }
 
 void NodeTool::cancel() {
     host().clear_preview();
+    join_.reset();
     dragged_node_.reset();
     dragged_handle_.reset();
     held_segment_.reset();
@@ -262,8 +314,61 @@ QString NodeTool::hint() const {
     return QCoreApplication::translate(
         "Tools",
         "Shape: drag nodes and handles (Alt breaks a smooth node), drag a segment to bend it, "
-        "Shift adds nodes to the selection, double click adds a node, right click converts "
-        "nodes and segments, Delete removes nodes.");
+        "drag an end onto another end to join them, Shift adds nodes to the selection, double "
+        "click adds a node, right click converts nodes and segments, Delete removes nodes.");
+}
+
+std::optional<NodeTool::JoinTarget>
+NodeTool::end_near(const Target& current, domain::NodeRef dragged, QPointF screen) const {
+    const domain::Shape& shape = current.shape.get();
+    const domain::Path& path = current.path.get();
+    if (!is_open_end(path, dragged)) {
+        return std::nullopt;
+    }
+    const auto reached = [&](const domain::Shape& owner,
+                             const domain::Path& outline,
+                             domain::NodeRef end) -> std::optional<domain::Point> {
+        const auto position = domain::node_position(outline, end);
+        if (!position) {
+            return std::nullopt;
+        }
+        const domain::Point page = owner.transform.apply(*position);
+        return overlay::near(host().view().to_screen(page), screen) ? std::optional{page}
+                                                                    : std::nullopt;
+    };
+    for (const domain::NodeRef end : open_ends(path)) {
+        const bool same_line = end.subpath == dragged.subpath;
+        const bool too_short = path.subpaths[end.subpath].segments.size() < MIN_CLOSED_SEGMENTS;
+        if (end == dragged || (same_line && too_short)) {
+            continue;
+        }
+        if (const auto page = reached(shape, path, end)) {
+            return JoinTarget{std::nullopt, *page};
+        }
+    }
+    const auto& editor = host().controller().editor();
+    const double reach = host().pick_tolerance();
+    const domain::Point pointer = host().view().to_document(screen);
+    const domain::Rect around{
+        {pointer.x - reach, pointer.y - reach}, {pointer.x + reach, pointer.y + reach}};
+    for (const domain::ShapeId id :
+         editor.index().shapes_in(around, domain::AreaSelection::Touching)) {
+        const auto found = editor.document().find(id);
+        if (id == shape.id || !found) {
+            continue;
+        }
+        const domain::Shape& other = found->get();
+        const auto* geometry = std::get_if<domain::PathGeometry>(&other.geometry);
+        if (geometry == nullptr) {
+            continue;
+        }
+        for (const domain::NodeRef end : open_ends(geometry->path)) {
+            if (const auto page = reached(other, geometry->path, end)) {
+                return JoinTarget{id, *page};
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<NodeTool::HeldSegment>

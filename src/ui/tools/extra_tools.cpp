@@ -1,5 +1,7 @@
 #include <QCoreApplication>
+#include <QKeyEvent>
 #include <QLineF>
+#include <QSettings>
 #include <cmath>
 #include <ranges>
 
@@ -16,8 +18,14 @@ namespace {
 
 /// A new dimension line sits this far from the measured points, in millimetres.
 constexpr double DIMENSION_OFFSET_MM = 8.0;
-/// Width of the eraser on screen, in pixels; it keeps that size whatever the zoom.
+/// Width of the eraser on screen until it is resized, in pixels; it keeps its size whatever the
+/// zoom.
 constexpr double ERASER_PX = 18.0;
+/// The eraser grows or shrinks by this factor per key press, between these widths.
+constexpr double ERASER_SIZE_STEP = 1.25;
+constexpr double MIN_ERASER_PX = 4.0;
+constexpr double MAX_ERASER_PX = 240.0;
+constexpr auto ERASER_SIZE_KEY = "tools/eraserSizePx";
 /// The eraser keeps a sample every this many pixels.
 constexpr double ERASER_SAMPLE_PX = 2.0;
 /// A drag shorter than this, in pixels, does nothing.
@@ -300,6 +308,34 @@ QString KnifeTool::hint() const {
 
 // ------------------------------------------------------------------ EraserTool
 
+EraserTool::EraserTool(ToolHost& host)
+    : Tool(host)
+    , size_px_(
+          std::clamp(
+              QSettings{}.value(QString::fromLatin1(ERASER_SIZE_KEY), ERASER_PX).toDouble(),
+              MIN_ERASER_PX,
+              MAX_ERASER_PX)) {}
+
+bool EraserTool::key(const QKeyEvent& event) {
+    double factor = 1.0;
+    switch (event.key()) {
+    case Qt::Key_BracketRight:
+        factor = ERASER_SIZE_STEP;
+        break;
+    case Qt::Key_BracketLeft:
+        factor = 1.0 / ERASER_SIZE_STEP;
+        break;
+    default:
+        return false;
+    }
+    size_px_ = std::clamp(size_px_ * factor, MIN_ERASER_PX, MAX_ERASER_PX);
+    QSettings{}.setValue(QString::fromLatin1(ERASER_SIZE_KEY), size_px_);
+    host().controller().inform(
+        QCoreApplication::translate("Tools", "Eraser size: %1 px").arg(std::lround(size_px_)));
+    host().refresh();
+    return true;
+}
+
 void EraserTool::press(const PointerEvent& event) {
     if (event.button == Qt::LeftButton) {
         points_ = {event.document};
@@ -348,11 +384,11 @@ void EraserTool::paint(QPainter& painter) const {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(overlay::accent_pen());
-    const double radius = ERASER_PX * domain::HALFWAY;
+    const double radius = size_px_ * domain::HALFWAY;
     painter.drawEllipse(hover_, radius, radius);
     if (points_.size() >= MIN_STROKE_POINTS) {
         QPen trail = overlay::accent_pen();
-        trail.setWidthF(ERASER_PX);
+        trail.setWidthF(size_px_);
         trail.setCapStyle(Qt::RoundCap);
         QColor tint = trail.color();
         constexpr int TRAIL_ALPHA = 60;
@@ -374,11 +410,13 @@ void EraserTool::cancel() {
 
 QString EraserTool::hint() const {
     return QCoreApplication::translate(
-        "Tools", "Eraser: drag over shapes and pictures to rub out what the pen covers.");
+        "Tools",
+        "Eraser: drag over shapes and pictures to rub out what it covers; ] makes it bigger, "
+        "[ smaller.");
 }
 
 double EraserTool::width() const {
-    return host().view().to_document_length(ERASER_PX);
+    return host().view().to_document_length(size_px_);
 }
 
 } // namespace borba::draw::ui

@@ -114,9 +114,22 @@ private:
     [[nodiscard]] std::optional<HeldSegment>
     segment_at(const Target& current, domain::Point document) const;
 
+    /// An open end that the end being dragged reaches, and joins once released.
+    struct JoinTarget {
+        /// The shape whose end it is; none for an end of the outline being edited.
+        std::optional<domain::ShapeId> other;
+        domain::Point at; ///< Where that end lies, in page coordinates.
+    };
+
+    /// The open end near a screen point, when the node dragged is itself an open end: one of
+    /// the outline being edited (not the dragged one) or of another path.
+    [[nodiscard]] std::optional<JoinTarget>
+    end_near(const Target& current, domain::NodeRef dragged, QPointF screen) const;
+
     std::optional<domain::NodeRef> dragged_node_;
     std::optional<domain::HandleRef> dragged_handle_;
     std::optional<HeldSegment> held_segment_;
+    std::optional<JoinTarget> join_;
     std::vector<domain::NodeRef> selected_;
     std::optional<domain::Path> edited_;
     domain::Point last_local_;
@@ -457,18 +470,27 @@ private:
 /// Erases the area swept by a round pen from shapes.
 class EraserTool final : public Tool {
 public:
-    using Tool::Tool;
+    /// @param host the canvas; the eraser keeps the size it was last given
+    explicit EraserTool(ToolHost& host);
 
     void press(const PointerEvent& event) override;
     void move(const PointerEvent& event) override;
     void release(const PointerEvent& event) override;
+    /// `]` makes the eraser bigger and `[` smaller; the size is kept for the next time.
+    bool key(const QKeyEvent& event) override;
     void paint(QPainter& painter) const override;
     void cancel() override;
     [[nodiscard]] QString hint() const override;
 
+    /// The eraser's width on screen, in pixels.
+    [[nodiscard]] double size_px() const {
+        return size_px_;
+    }
+
 private:
     [[nodiscard]] double width() const;
 
+    double size_px_;
     std::vector<domain::Point> points_;
     QPointF hover_;
 };

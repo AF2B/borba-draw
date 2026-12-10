@@ -57,6 +57,8 @@ class SymbolsPanel;
 inline constexpr auto AUTOSAVE_TIMER_NAME = "autosave";
 /// Object name of the button that installs a newer release, for tests.
 inline constexpr auto UPDATE_BUTTON_NAME = "update";
+/// Object name of the box that answers a check for updates asked for by hand, for tests.
+inline constexpr auto UPDATE_ANSWER_NAME = "updateAnswer";
 /// Object name of the status bar message, for tests.
 inline constexpr auto MESSAGE_LABEL_NAME = "message";
 
@@ -175,6 +177,14 @@ private:
     void show_update();
     /// The update button was clicked: downloads the package, or opens the release page.
     void start_update();
+    /// Help > Check for Updates: asks now, and answers in a box of its own whatever comes of
+    /// it, so the command never seems to do nothing.
+    void check_for_updates_now();
+    /// Answers a check asked for by hand.
+    /// @param text the answer
+    /// @param offer_install whether the box offers to install the release found
+    /// @param failed whether the check went wrong (a warning rather than a notice)
+    void answer_update_check(const QString& text, bool offer_install, bool failed);
     /// Installs the downloaded package and opens BorbaDraw again with the drawing as it was.
     /// @param package the downloaded package
     void install_update(const QString& package);

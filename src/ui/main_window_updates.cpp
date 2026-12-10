@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QProcess>
 #include <QPushButton>
 #include <QSettings>
@@ -100,8 +101,15 @@ void MainWindow::build_updates() {
         show_update();
         const auto& release = updates_->available();
         if (std::exchange(update_requested_, false) && release) {
-            controller_.inform(tr("BorbaDraw %1 is out: the button at the top right installs it.")
-                                   .arg(release->tag));
+            const bool manual = updates_->install_kind() == infra::InstallKind::Manual;
+            answer_update_check(
+                (manual ? tr("BorbaDraw %1 is out; this is BorbaDraw %2.\n\nOpen its release "
+                             "page to download it?")
+                        : tr("BorbaDraw %1 is out; this is BorbaDraw %2.\n\nInstall it now? Your "
+                             "drawing is kept and BorbaDraw opens again."))
+                    .arg(release->tag, QCoreApplication::applicationVersion()),
+                true,
+                false);
         }
     });
     connect(updates_, &UpdateChecker::downloaded, this, &MainWindow::install_update);
@@ -109,14 +117,20 @@ void MainWindow::build_updates() {
     connect(updates_, &UpdateChecker::up_to_date, this, [this] {
         update_button_->hide();
         if (std::exchange(update_requested_, false)) {
-            controller_.inform(
-                tr("BorbaDraw %1 is up to date.").arg(QCoreApplication::applicationVersion()));
+            const QString answer =
+                tr("BorbaDraw %1 is up to date.").arg(QCoreApplication::applicationVersion());
+            controller_.inform(answer);
+            answer_update_check(
+                answer + QStringLiteral("\n\n") + tr("There is no newer version to install."),
+                false,
+                false);
         }
     });
     // A check of its own that fails (no internet) stays quiet: the button just does not show.
     connect(updates_, &UpdateChecker::failed, this, [this](const QString& reason) {
         if (std::exchange(update_requested_, false)) {
             show_failure(reason);
+            answer_update_check(reason, false, true);
         }
         if (updates_->available()) {
             show_update();
@@ -161,6 +175,43 @@ void MainWindow::start_update() {
     update_button_->setEnabled(false);
     update_button_->setText(tr("Downloading %1...").arg(release->tag));
     updates_->download();
+}
+
+void MainWindow::check_for_updates_now() {
+    if (updates_->downloading()) {
+        const auto& release = updates_->available();
+        answer_update_check(
+            tr("BorbaDraw %1 is already being downloaded; it installs as soon as it arrives.")
+                .arg(release ? release->tag : QString{}),
+            false,
+            false);
+        return;
+    }
+    update_requested_ = true;
+    controller_.inform(tr("Checking for updates..."));
+    updates_->check();
+}
+
+void MainWindow::answer_update_check(const QString& text, bool offer_install, bool failed) {
+    // Not modal: the answer may come while the person is drawing, and must not stop them.
+    auto* box = new QMessageBox{
+        failed ? QMessageBox::Warning : QMessageBox::Information,
+        tr("Check for Updates"),
+        text,
+        QMessageBox::NoButton,
+        this};
+    box->setObjectName(QString::fromLatin1(UPDATE_ANSWER_NAME));
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    if (offer_install) {
+        const bool manual = updates_->install_kind() == infra::InstallKind::Manual;
+        const QPushButton* install = box->addButton(
+            manual ? tr("Open the Release Page") : tr("Install Now"), QMessageBox::AcceptRole);
+        box->addButton(tr("Later"), QMessageBox::RejectRole);
+        connect(install, &QPushButton::clicked, this, &MainWindow::start_update);
+    } else {
+        box->addButton(QMessageBox::Ok);
+    }
+    box->open();
 }
 
 void MainWindow::install_update(const QString& package) {

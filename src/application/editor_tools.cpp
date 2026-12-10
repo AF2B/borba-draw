@@ -46,6 +46,28 @@ std::unexpected<EditError> fail(EditFailure failure) {
     return std::unexpected(EditError{failure});
 }
 
+/// Puts what is left of a shape in its place: the first piece replaces it, the others go
+/// right above it, in order.
+/// @return the ids of the pieces added above it
+EditResult<std::vector<ShapeId>>
+place_pieces(Document& next, ShapeId id, std::vector<Shape> pieces) {
+    std::vector<ShapeId> added;
+    ShapeId below = id;
+    for (Shape& piece : pieces) {
+        const ShapeId piece_id = piece.id;
+        const auto placed = piece_id == id ? next.replace(id, std::move(piece))
+                                           : next.insert_after(below, std::move(piece));
+        if (!placed) {
+            return std::unexpected(EditError{placed.error()});
+        }
+        if (piece_id != id) {
+            added.push_back(piece_id);
+        }
+        below = piece_id;
+    }
+    return added;
+}
+
 std::vector<ShapeId> ids_of(const Selection& selection) {
     return {selection.ids().begin(), selection.ids().end()};
 }
@@ -257,14 +279,15 @@ EditResult<> Editor::erase(const domain::Path& stroke, double width) {
     const domain::Path cutter = eraser_area(stroke, width);
     const std::vector<ShapeId> targets = eraser_targets(cutter);
     const double step = width * RUB_STEP_SHARE;
-    return commit(EditAction::Erase, [&](Document& next) -> EditResult<> {
+    std::vector<ShapeId> chosen = ids_of(selection_);
+    auto outcome = commit(EditAction::Erase, [&](Document& next) -> EditResult<> {
         bool changed = false;
         for (const ShapeId id : targets) {
             const auto found = next.find(id);
             if (!found) {
                 continue;
             }
-            Rubbed rest = rubbed(found->get(), cutter, step);
+            Rubbed rest = rubbed(found->get(), cutter, step, next);
             if (std::holds_alternative<Untouched>(rest)) {
                 continue;
             }
@@ -276,9 +299,13 @@ EditResult<> Editor::erase(const domain::Path& stroke, double width) {
                 }
                 continue;
             }
-            if (auto* left = std::get_if<Shape>(&rest)) {
-                if (const auto replaced = next.replace(id, std::move(*left)); !replaced) {
-                    return lift(replaced);
+            if (auto* left = std::get_if<RubbedInto>(&rest)) {
+                const auto added = place_pieces(next, id, std::move(left->pieces));
+                if (!added) {
+                    return std::unexpected(added.error());
+                }
+                if (std::ranges::find(chosen, id) != chosen.end()) {
+                    chosen.insert(chosen.end(), added->begin(), added->end());
                 }
             }
         }
@@ -287,6 +314,11 @@ EditResult<> Editor::erase(const domain::Path& stroke, double width) {
         }
         return {};
     });
+    if (outcome) {
+        std::erase_if(chosen, [this](ShapeId id) { return !document().find(id); });
+        selection_.set(chosen);
+    }
+    return outcome;
 }
 
 domain::Path Editor::eraser_area(const domain::Path& stroke, double width) const {
@@ -323,14 +355,15 @@ std::vector<ShapeId> Editor::pictures_under_eraser(const domain::Path& area) con
     return pictures;
 }
 
-Editor::Rubbed Editor::rubbed(const Shape& shape, const domain::Path& cutter, double step) const {
+Editor::Rubbed
+Editor::rubbed(const Shape& shape, const domain::Path& cutter, double step, Document& ids) const {
     const std::optional<domain::Rect> box = domain::bounds(shape);
     const std::optional<domain::Rect> reach = domain::bounds(cutter);
     if (!box || !reach || !box->intersects(*reach)) {
         return Untouched{};
     }
     if (domain::kind_of(shape.geometry) == domain::ShapeKind::Group) {
-        return rubbed_group(shape, cutter, step);
+        return rubbed_group(shape, cutter, step, ids);
     }
     const std::optional<domain::Path> outline = outline_in_parent(shape);
     if (!outline) {
@@ -351,13 +384,27 @@ Editor::Rubbed Editor::rubbed(const Shape& shape, const domain::Path& cutter, do
     if (rest.empty()) {
         return RubbedAway{};
     }
-    Shape left = path_shape(std::move(rest), shape);
-    left.id = shape.id;
+    // A shape of one piece cut apart falls into separate shapes, as the knife leaves them; one
+    // already made of several pieces (a traced drawing, a combination) stays one.
+    std::vector<domain::Path> parts;
+    if (domain::pieces_of(*outline).size() == 1) {
+        parts = domain::pieces_of(rest);
+    }
+    if (parts.size() < 2) {
+        parts = {std::move(rest)};
+    }
+    RubbedInto left;
+    left.pieces.reserve(parts.size());
+    for (domain::Path& part : parts) {
+        Shape piece = path_shape(std::move(part), shape);
+        piece.id = left.pieces.empty() ? shape.id : ids.allocate_id();
+        left.pieces.push_back(std::move(piece));
+    }
     return left;
 }
 
-Editor::Rubbed
-Editor::rubbed_group(const Shape& group, const domain::Path& cutter, double step) const {
+Editor::Rubbed Editor::rubbed_group(
+    const Shape& group, const domain::Path& cutter, double step, Document& ids) const {
     const std::optional<domain::Transform> to_group = group.transform.inverted();
     if (!to_group) {
         return Untouched{};
@@ -373,15 +420,22 @@ Editor::rubbed_group(const Shape& group, const domain::Path& cutter, double step
     std::vector<ShapeId> gone;
     bool changed = false;
     for (std::size_t index = 0; index < members.size(); ++index) {
-        Rubbed rest = rubbed(members[index], local_cutter, local_step);
+        Rubbed rest = rubbed(members[index], local_cutter, local_step, ids);
         if (std::holds_alternative<Untouched>(rest)) {
             continue;
         }
         changed = true;
         if (std::holds_alternative<RubbedAway>(rest)) {
             gone.push_back(members[index].id);
-        } else if (auto* left = std::get_if<Shape>(&rest)) {
-            members.set(index, std::move(*left));
+        } else if (auto* left = std::get_if<RubbedInto>(&rest)) {
+            std::vector<Shape>& pieces = left->pieces;
+            members.set(index, std::move(pieces.front()));
+            // The other pieces go right above, and are not rubbed again.
+            for (std::size_t extra = 1; extra < pieces.size(); ++extra) {
+                ++index;
+                members.insert(
+                    members.begin() + static_cast<std::ptrdiff_t>(index), std::move(pieces[extra]));
+            }
         }
     }
     if (!changed) {
@@ -392,7 +446,7 @@ Editor::rubbed_group(const Shape& group, const domain::Path& cutter, double step
     if (members.empty()) {
         return RubbedAway{};
     }
-    return result;
+    return RubbedInto{{std::move(result)}};
 }
 
 EditResult<>
@@ -1015,6 +1069,45 @@ EditResult<> Editor::join_curves(double tolerance) {
     if (outcome) {
         const std::array kept{keep};
         selection_.set(kept);
+    }
+    return outcome;
+}
+
+EditResult<>
+Editor::join_path_with(ShapeId id, domain::Path path, ShapeId other, double tolerance) {
+    const auto kept = document().find(id);
+    const auto absorbed = document().find(other);
+    if (!kept || !absorbed || id == other) {
+        return std::unexpected(EditError{DocumentError::ShapeNotFound});
+    }
+    if (domain::kind_of(kept->get().geometry) != domain::ShapeKind::Path) {
+        return fail(EditFailure::NotAPath);
+    }
+    if (path.empty()) {
+        return fail(EditFailure::EmptyResult);
+    }
+    const std::optional<domain::Path> outline = outline_in_parent(absorbed->get());
+    const std::optional<domain::Transform> to_kept = kept->get().transform.inverted();
+    if (!outline || !to_kept) {
+        return std::unexpected(EditError{DocumentError::ShapeNotFound});
+    }
+    domain::Path merged = domain::joined(
+        domain::concatenated(std::move(path), domain::transformed(*outline, *to_kept)), tolerance);
+    auto outcome = commit(EditAction::JoinCurves, [&](Document& next) -> EditResult<> {
+        if (const auto changed = next.update(
+                id,
+                [&merged](Shape& shape) {
+                    shape.geometry = domain::PathGeometry{std::move(merged)};
+                });
+            !changed) {
+            return lift(changed);
+        }
+        const std::array gone{other};
+        return lift(next.remove(gone));
+    });
+    if (outcome) {
+        const std::array chosen{id};
+        selection_.set(chosen);
     }
     return outcome;
 }
