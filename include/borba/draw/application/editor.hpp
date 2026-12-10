@@ -244,7 +244,10 @@ public:
     /// Erases what a round pen sweeps (eraser): from the selected shapes it crosses or, when it
     /// crosses none of them, from every shape it crosses. A filled shape loses the area; a shape
     /// with only an outline loses the stretches of line, as a pencil line rubbed out; a group,
-    /// each of its members. Fails with `NothingToErase` when nothing changes.
+    /// each of its members. A shape of one piece cut in two becomes two shapes, as the knife
+    /// leaves them (inside a group they stay members of it); one already made of several pieces
+    /// stays one shape. Selected shapes cut in pieces stay selected, every piece of them. Fails
+    /// with `NothingToErase` when nothing changes.
     /// @param stroke the line the eraser followed, in page coordinates
     /// @param width the eraser width, in millimetres
     EditResult<> erase(const domain::Path& stroke, double width);
@@ -534,17 +537,30 @@ private:
     struct Untouched {};
     /// The whole shape was rubbed out.
     struct RubbedAway {};
+    /// What is left of a shape, in pieces: the first keeps the shape's id, the others have
+    /// ids of their own. Never empty.
+    struct RubbedInto {
+        std::vector<domain::Shape> pieces;
+    };
     /// What rubbing out leaves of a shape: nothing changed, nothing left, or what is left.
-    using Rubbed = std::variant<Untouched, RubbedAway, domain::Shape>;
+    using Rubbed = std::variant<Untouched, RubbedAway, RubbedInto>;
     /// What the eraser leaves of a shape (see `erase`).
     /// @param shape the shape rubbed
     /// @param cutter the area rubbed out, in the coordinates of the shape's parent
     /// @param step how finely lines are followed across the cutter's edge, in those coordinates
-    [[nodiscard]] Rubbed
-    rubbed(const domain::Shape& shape, const domain::Path& cutter, double step) const;
-    /// What the eraser leaves of a group: each member rubbed in the group's own coordinates.
-    [[nodiscard]] Rubbed
-    rubbed_group(const domain::Shape& group, const domain::Path& cutter, double step) const;
+    /// @param ids the document the pieces will join, which hands out their ids
+    [[nodiscard]] Rubbed rubbed(
+        const domain::Shape& shape,
+        const domain::Path& cutter,
+        double step,
+        domain::Document& ids) const;
+    /// What the eraser leaves of a group: each member rubbed in the group's own coordinates,
+    /// the pieces of a member staying in the group.
+    [[nodiscard]] Rubbed rubbed_group(
+        const domain::Shape& group,
+        const domain::Path& cutter,
+        double step,
+        domain::Document& ids) const;
 
     const domain::PathAlgebra& algebra_;
     const domain::TextEngine& text_;

@@ -171,13 +171,41 @@ std::size_t pieces_of_line(const domain::Shape& shape) {
 
 } // namespace
 
-TEST_CASE("the eraser leaves a gap in a line instead of a hole", "[editor][erase]") {
+TEST_CASE("the eraser cuts a line in two shapes, as the knife does", "[editor][erase]") {
     Fixture fixture;
     const auto added = fixture.editor.add(line({0, 50}, {100, 50}));
     REQUIRE(added);
     fixture.editor.clear_selection();
     REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
-    REQUIRE(pieces_of_line(fixture.shape(*added)) == 2);
+    REQUIRE(fixture.count() == 2);
+    for (const domain::Shape& piece : fixture.editor.document().layers().front().shapes) {
+        REQUIRE(pieces_of_line(piece) == 1);
+    }
+    REQUIRE(pieces_of_line(fixture.shape(*added)) == 1);
+}
+
+TEST_CASE("a selected line cut in two keeps both pieces selected", "[editor][erase]") {
+    Fixture fixture;
+    const auto added = fixture.editor.add(line({0, 50}, {100, 50}));
+    REQUIRE(added);
+    fixture.editor.select({*added});
+    REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
+    REQUIRE(fixture.count() == 2);
+    REQUIRE(fixture.editor.selection().size() == 2);
+}
+
+TEST_CASE("a shape already made of several pieces stays one under the eraser", "[editor][erase]") {
+    Fixture fixture;
+    domain::Shape strokes = line({0, 50}, {100, 50});
+    std::get<domain::PathGeometry>(strokes.geometry)
+        .path.subpaths.push_back(
+            domain::SubPath{{0, 80}, {domain::LineSegment{{100, 80}}}, domain::Closure::Open});
+    const auto added = fixture.editor.add(strokes);
+    REQUIRE(added);
+    fixture.editor.clear_selection();
+    REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
+    REQUIRE(fixture.count() == 1);
+    REQUIRE(pieces_of_line(fixture.shape(*added)) == 3);
 }
 
 TEST_CASE("the eraser reaches what it crosses when the selection is elsewhere", "[editor][erase]") {
@@ -187,7 +215,8 @@ TEST_CASE("the eraser reaches what it crosses when the selection is elsewhere", 
     REQUIRE(crossed);
     fixture.editor.select({away});
     REQUIRE(fixture.editor.erase(sweep({40, 45}, {60, 55}), 4.0));
-    REQUIRE(pieces_of_line(fixture.shape(*crossed)) == 2);
+    REQUIRE(fixture.count() == 3);
+    REQUIRE(pieces_of_line(fixture.shape(*crossed)) == 1);
     REQUIRE(domain::kind_of(fixture.shape(away).geometry) == domain::ShapeKind::Rectangle);
 }
 
@@ -205,9 +234,12 @@ TEST_CASE("the eraser rubs out the members of a group", "[editor][erase]") {
     const domain::Shape& group = fixture.editor.document().layers().front().shapes.front();
     const auto* members = std::get_if<domain::GroupGeometry>(&group.geometry);
     REQUIRE(members != nullptr);
-    REQUIRE(members->children.size() == 2);
-    REQUIRE(pieces_of_line(members->children[0]) == 2);
-    REQUIRE(pieces_of_line(members->children[1]) == 1);
+    // The two pieces of the line cut stay in the group, as members of their own.
+    REQUIRE(members->children.size() == 3);
+    REQUIRE(fixture.count() == 1);
+    for (const domain::Shape& member : members->children) {
+        REQUIRE(pieces_of_line(member) == 1);
+    }
 }
 
 TEST_CASE("the eraser names the pictures it reaches for their pixels", "[editor][erase]") {
