@@ -83,7 +83,9 @@ The interface is in Brazilian Portuguese by default, with English one menu away.
 - **Files**: the native `.bdraw` format (versioned, compact JSON, saved atomically, files of every
   earlier version still open), export to SVG, PNG (any DPI, paper or
   transparent), PDF and DXF, print PDFs with bleed, crop marks and CMYK, export of the selection alone
-  or of each layer, and a recovery copy every two minutes that is offered back after a crash.
+  or of each layer, and a recovery copy every two minutes that is offered back after a crash (the
+  newest first, the others at the next starts; a copy that cannot be read is kept aside as
+  `.damaged`).
 - **Comfort**: a command palette (`Ctrl+K`) over every menu command, a history panel that jumps
   back or forward to any step, Select Same (fill, outline or kind), dark and light themes.
 - **Life-size printing**: a large drawing printed at 1:1 across A4, A3 or Letter sheets, with
