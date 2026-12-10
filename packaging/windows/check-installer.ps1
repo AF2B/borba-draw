@@ -1,7 +1,8 @@
 <#
   Checks a BorbaDraw .msi before it ships: the folder it was built from holds what the program
   loads before its first window (the Qt libraries, the Qt platform plugin and the Visual C++
-  runtime), and the installer puts every file of that folder beside borbadraw.exe. Run by
+  runtime), the installer puts every file of that folder beside borbadraw.exe, and its tables
+  hold what an update started from BorbaDraw relies on. Run by
   `make installer-windows`; Windows PowerShell 5.1 or later.
 
   -Installer  the .msi to check
@@ -36,6 +37,23 @@ function Get-RelativeFiles([string] $root) {
         Sort-Object
 }
 
+# The first column of each row a query of the installer's database returns. The Windows
+# Installer automation interface is late bound: its members are reached through InvokeMember.
+function Get-InstallerRows([string] $path, [string] $query) {
+    $msi = New-Object -ComObject WindowsInstaller.Installer
+    $database = $msi.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $msi, @($path, 0))
+    $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($query))
+    $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null) | Out-Null
+    $rows = @()
+    while ($true) {
+        $record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
+        if ($null -eq $record) { break }
+        $rows += $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, @(1))
+    }
+    $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) | Out-Null
+    return ,$rows
+}
+
 $appRoot = (Resolve-Path -LiteralPath $App).Path
 $installerPath = (Resolve-Path -LiteralPath $Installer).Path
 
@@ -67,6 +85,24 @@ try {
     }
 
     Write-Output "$Installer installs all $($expected.Count) files of $App"
+
+    # An update started from BorbaDraw: the installer does not open BorbaDraw itself (it would
+    # start out of sight), goes to the folder BorbaDraw runs from, and remembers it.
+    $relaunch = Get-InstallerRows $installerPath "SELECT Action FROM InstallExecuteSequence WHERE Action = 'LaunchBorbaDraw'"
+    if ($relaunch.Count -gt 0) {
+        Write-Error "$Installer opens BorbaDraw from the installation itself"
+    }
+    $secure = (Get-InstallerRows $installerPath "SELECT Value FROM Property WHERE Property = 'SecureCustomProperties'") -join ';'
+    foreach ($property in @('INSTALLFOLDER', 'LAUNCHAFTERINSTALL')) {
+        if (($secure -split ';') -notcontains $property) {
+            Write-Error "$Installer does not take $property from BorbaDraw"
+        }
+    }
+    $remembered = Get-InstallerRows $installerPath "SELECT Property FROM AppSearch WHERE Property = 'INSTALLFOLDER'"
+    if ($remembered.Count -eq 0) {
+        Write-Error "$Installer does not remember its folder"
+    }
+    Write-Output "$Installer updates in place and leaves opening BorbaDraw again to BorbaDraw"
 }
 finally {
     Remove-Item -LiteralPath $image -Recurse -Force -ErrorAction SilentlyContinue
