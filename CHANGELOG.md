@@ -1,5 +1,28 @@
 # Changelog
 
+## v11
+
+- An update on Windows closes BorbaDraw, installs and opens it again by itself, with the drawing
+  as it was, where before it closed and stayed closed. Whoever updates from v10 opens BorbaDraw
+  from its shortcut this last time.
+- After an update BorbaDraw says how it went: installed, cancelled, another installation
+  running, waiting for Windows to restart, or failed, with the installer's code and its log in
+  `%APPDATA%\BORBA\BorbaDraw\update\install.log`.
+- An update stays in the folder BorbaDraw was installed in, where before a version installed
+  outside Program Files came back to the default folder. The update button shows how much of the
+  download has arrived.
+- After a crash the newest recovery copy that can be read comes back; a copy that cannot be read
+  is kept aside as `.damaged` and older copies are offered at the next starts, where before they
+  were deleted.
+- Save As gives the drawing its new name and puts it in the recent files only once the file is
+  written; a recent file that no longer exists is taken off the list, with a message.
+- Holding Space and switching windows no longer leaves the left button panning; a tilted wheel or
+  a sideways touchpad swipe scrolls the page sideways.
+- Paste is off when the clipboard holds nothing it can place and a damaged SVG pasted says so;
+  Fit Selection is off with nothing selected.
+- The keyboard shortcuts window (F1) lists every shortcut, Bend (G), Measure (M) and Magic Wand
+  (W) included. No two entries of a menu share an Alt letter, in English or in Portuguese.
+
 ## v10
 
 - The eraser that cuts a shape in two leaves two separate shapes, as the knife does; inside a
