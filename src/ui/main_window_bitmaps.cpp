@@ -147,7 +147,7 @@ void MainWindow::build_bitmap_menu() {
     selection_actions_ << bitmaps->addAction(
         tr("&Crop to the Frontmost Shape"), this, &MainWindow::crop_image);
     selection_actions_ << bitmaps->addAction(
-        tr("&Trim Margins"), this, &MainWindow::trim_image_margins);
+        tr("Tri&m Margins"), this, &MainWindow::trim_image_margins);
     selection_actions_ << bitmaps->addAction(
         tr("Real &Size from Two Points…"), this, &MainWindow::set_real_size);
     selection_actions_ << bitmaps->addAction(
@@ -187,7 +187,7 @@ void MainWindow::build_bitmap_menu() {
     });
     bitmaps->addSeparator();
     selection_actions_ << bitmaps->addAction(
-        tr("Re&sample and Compress…"), this, &MainWindow::resample_images);
+        tr("Resample and C&ompress…"), this, &MainWindow::resample_images);
     selection_actions_ << bitmaps->addAction(
         tr("Image &Information"), this, &MainWindow::image_info);
 }

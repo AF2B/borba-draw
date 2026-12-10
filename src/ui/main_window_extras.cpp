@@ -47,6 +47,8 @@ constexpr auto PDF_EXTENSION = "pdf";
 constexpr auto RECOVERY_FOLDER = "recovery";
 constexpr auto RECOVERY_SUFFIX = ".recovery.bdraw";
 constexpr auto LOCK_SUFFIX = ".lock";
+/// Added to a recovery copy that could not be read: kept, but no longer offered.
+constexpr auto DAMAGED_SUFFIX = ".damaged";
 constexpr auto SVGZ_EXTENSION = "svgz";
 constexpr auto ILLUSTRATOR_EXTENSION = "ai";
 /// Files only Inkscape opens for us: CorelDRAW drawings and exchange files, EPS, PostScript.
@@ -203,7 +205,7 @@ void MainWindow::add_file_extras(QMenu* file) {
 void MainWindow::add_object_extras(QMenu* object) {
     auto& editor = controller_.editor();
     object->addSeparator();
-    QMenu* clip = object->addMenu(tr("Power&Clip"));
+    QMenu* clip = object->addMenu(tr("&PowerClip"));
     selection_actions_ << clip->addAction(
         tr("Place Inside the Frontmost Object"), this, [this, &editor] {
             controller_.apply(editor.powerclip_selection());
@@ -225,7 +227,7 @@ void MainWindow::add_object_extras(QMenu* object) {
     selection_actions_ << arrays->addAction(
         tr("Around a Centre…"), this, &MainWindow::circular_array);
     selection_actions_ << object->addAction(
-        tr("Outline to Ob&ject"), QKeySequence{tr("Ctrl+Shift+Q")}, this, [this, &editor] {
+        tr("Outli&ne to Object"), QKeySequence{tr("Ctrl+Shift+Q")}, this, [this, &editor] {
             controller_.apply(editor.outline_to_object());
         });
     selection_actions_ << object->addAction(tr("Con&tour…"), this, &MainWindow::contour);
@@ -676,26 +678,61 @@ void MainWindow::offer_recovery() {
     if (found.isEmpty()) {
         return;
     }
+    const QString question =
+        found.size() == 1
+            ? tr("BorbaDraw closed without saving a drawing. Recover it?")
+            : tr("BorbaDraw closed without saving %1 drawings. Recover the latest? The others "
+                 "are offered the next times BorbaDraw starts.")
+                  .arg(found.size());
     const auto answer = QMessageBox::question(
-        this,
-        windowTitle(),
-        tr("BorbaDraw closed without saving a drawing. Recover it?"),
-        QMessageBox::Yes | QMessageBox::Discard,
-        QMessageBox::Yes);
-    const QString newest = folder.filePath(found.front());
-    if (answer == QMessageBox::Yes) {
-        auto document = infra::load_document(newest);
-        if (document) {
-            controller_.open(std::move(*document), {});
-            controller_.editor().mark_unsaved();
-            controller_.touch();
-            canvas_->fit_page();
-            controller_.inform(tr("Drawing recovered; save it to keep it."));
+        this, windowTitle(), question, QMessageBox::Yes | QMessageBox::Discard, QMessageBox::Yes);
+    if (answer != QMessageBox::Yes) {
+        for (const QString& name : found) {
+            QFile::remove(folder.filePath(name));
         }
+        return;
     }
-    for (const QString& name : found) {
-        QFile::remove(folder.filePath(name));
+    recover_latest(folder, found);
+}
+
+void MainWindow::recover_latest(const QDir& folder, const QStringList& copies) {
+    // Newest first. One that cannot be read is set aside, never removed: it may still be
+    // rescued by hand. Copies older than the one recovered wait for the next start.
+    QStringList set_aside;
+    qsizetype left = copies.size();
+    bool recovered = false;
+    for (const QString& name : copies) {
+        --left;
+        const QString copy = folder.filePath(name);
+        auto document = infra::load_document(copy);
+        if (!document) {
+            const QString aside = copy + QString::fromLatin1(DAMAGED_SUFFIX);
+            QFile::remove(aside);
+            set_aside << QDir::toNativeSeparators(QFile::rename(copy, aside) ? aside : copy);
+            continue;
+        }
+        controller_.open(std::move(*document), {});
+        controller_.editor().mark_unsaved();
+        controller_.touch();
+        canvas_->fit_page();
+        QFile::remove(copy);
+        recovered = true;
+        break;
     }
+    QStringList told;
+    if (recovered) {
+        told
+            << (left == 0 ? tr("Drawing recovered; save it to keep it.")
+                          : tr("Drawing recovered; save it to keep it. %1 more will be offered "
+                               "the next time BorbaDraw starts.")
+                                .arg(left));
+    }
+    if (set_aside.isEmpty()) {
+        controller_.inform(told.join(u' '));
+        return;
+    }
+    told << tr("A recovery copy could not be read; it was kept in %1.").arg(set_aside.join(u' '));
+    show_failure(told.join(u' '));
 }
 
 void MainWindow::forget_recovery() {

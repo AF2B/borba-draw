@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDir>
 #include <QLockFile>
 #include <QMainWindow>
 #include <QStringList>
@@ -178,6 +179,10 @@ private:
     /// Waits for the recovery copy being written, if any.
     void finish_recovery_copy();
     void offer_recovery();
+    /// Opens the newest recovery copy that can be read, sets aside the ones that cannot.
+    /// @param folder where the copies are
+    /// @param copies their names, newest first
+    void recover_latest(const QDir& folder, const QStringList& copies);
     void forget_recovery();
     /// The update button (hidden until a newer release is found) and the checks behind it.
     void build_updates();
@@ -220,6 +225,9 @@ private:
     void refresh_title();
     void refresh_recent();
     void remember_recent(const QString& path);
+    /// Takes a file off the recent files.
+    /// @param path the file no longer offered
+    void forget_recent(const QString& path);
 
     bool confirm_discard();
     void new_document();
@@ -228,6 +236,16 @@ private:
     /// (closing, opening another drawing).
     bool save_document();
     bool save_document_as();
+    /// Writes the drawing to `path` and waits for the disk. The drawing takes the name only once
+    /// it is written, so a failed "Save As" leaves the name and the recent files as they were.
+    /// @param path the file written
+    /// @return whether it was written
+    bool save_to(const QString& path);
+    /// What a save does with the drawing's name once its file is written.
+    enum class SaveTarget : std::uint8_t {
+        Current, ///< Written to the file the drawing already has.
+        NewName, ///< "Save As": the drawing takes the new name once it is written.
+    };
     /// Saves without holding up the window: the drawing is encoded and written on another
     /// thread, and editing goes on meanwhile (Ctrl+S).
     void save_in_background();
@@ -235,13 +253,18 @@ private:
     void save_as_in_background();
     /// Writes a copy of the drawing as it is now to `path` on another thread.
     /// @param path the file written
-    void start_save(const QString& path);
+    /// @param target whether the drawing takes `path` as its name once written
+    void start_save(const QString& path, SaveTarget target);
     /// Finishes a save that ran in the background.
     /// @param path the file written
+    /// @param target whether the drawing takes `path` as its name now that it is written
     /// @param revision the state of the drawing that was written
     /// @param failure why it was not written, if it was not
-    void
-    land_save(const QString& path, std::uint64_t revision, std::optional<infra::FileError> failure);
+    void land_save(
+        const QString& path,
+        SaveTarget target,
+        std::uint64_t revision,
+        std::optional<infra::FileError> failure);
     /// Waits for the save running in the background, if any.
     void finish_save();
     /// Waits for the save running in the background, if any, and lands it at once.

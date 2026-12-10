@@ -15,6 +15,14 @@
         <translation>Ferramenta Seleção</translation>
     </message>
     <message>
+        <source>V</source>
+        <translation>V</translation>
+    </message>
+    <message>
+        <source>N / F10</source>
+        <translation>N / F10</translation>
+    </message>
+    <message>
         <source>Shape tool (nodes)</source>
         <translation>Ferramenta Forma (nós)</translation>
     </message>
@@ -23,68 +31,152 @@
         <translation>Retângulo</translation>
     </message>
     <message>
+        <source>R / F6</source>
+        <translation>R / F6</translation>
+    </message>
+    <message>
         <source>Ellipse</source>
         <translation>Elipse</translation>
+    </message>
+    <message>
+        <source>E / F7</source>
+        <translation>E / F7</translation>
     </message>
     <message>
         <source>Polygon</source>
         <translation>Polígono</translation>
     </message>
     <message>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
         <source>2-point line</source>
         <translation>Linha de 2 pontos</translation>
+    </message>
+    <message>
+        <source>L</source>
+        <translation>L</translation>
     </message>
     <message>
         <source>Bézier pen</source>
         <translation>Caneta Bézier</translation>
     </message>
     <message>
+        <source>B</source>
+        <translation>B</translation>
+    </message>
+    <message>
         <source>Freehand</source>
         <translation>Mão livre</translation>
+    </message>
+    <message>
+        <source>P / F5</source>
+        <translation>P / F5</translation>
     </message>
     <message>
         <source>Text</source>
         <translation>Texto</translation>
     </message>
     <message>
+        <source>T / F8</source>
+        <translation>T / F8</translation>
+    </message>
+    <message>
         <source>Dimension</source>
         <translation>Cota</translation>
+    </message>
+    <message>
+        <source>D</source>
+        <translation>D</translation>
     </message>
     <message>
         <source>Eyedropper</source>
         <translation>Conta-gotas</translation>
     </message>
     <message>
+        <source>I</source>
+        <translation>I</translation>
+    </message>
+    <message>
         <source>Knife</source>
         <translation>Faca</translation>
+    </message>
+    <message>
+        <source>K</source>
+        <translation>K</translation>
     </message>
     <message>
         <source>Eraser</source>
         <translation>Borracha</translation>
     </message>
     <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>[ / ]</source>
+        <translation>[ / ]</translation>
+    </message>
+    <message>
         <source>Eraser smaller / bigger</source>
         <translation>Borracha menor / maior</translation>
+    </message>
+    <message>
+        <source>G</source>
+        <translation>G</translation>
+    </message>
+    <message>
+        <source>Bend</source>
+        <translation>Dobrar</translation>
+    </message>
+    <message>
+        <source>M</source>
+        <translation>M</translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation>Medir</translation>
+    </message>
+    <message>
+        <source>W</source>
+        <translation>W</translation>
+    </message>
+    <message>
+        <source>Magic wand</source>
+        <translation>Varinha mágica</translation>
     </message>
     <message>
         <source>Pan</source>
         <translation>Mão (mover vista)</translation>
     </message>
     <message>
+        <source>H</source>
+        <translation>H</translation>
+    </message>
+    <message>
         <source>Zoom</source>
         <translation>Zoom</translation>
+    </message>
+    <message>
+        <source>Z</source>
+        <translation>Z</translation>
+    </message>
+    <message>
+        <source>Space</source>
+        <translation>Espaço</translation>
     </message>
     <message>
         <source>Hold to pan with any tool</source>
         <translation>Segure para mover a vista com qualquer ferramenta</translation>
     </message>
     <message>
-        <source>Hold while dragging to keep it straight</source>
-        <translation>Segure ao arrastar para manter reto</translation>
+        <source>Ctrl / Shift</source>
+        <translation>Ctrl / Shift</translation>
     </message>
     <message>
-        <source>Undo / redo</source>
-        <translation>Desfazer / refazer</translation>
+        <source>Hold while dragging to keep it straight</source>
+        <translation>Segure ao arrastar para manter reto</translation>
     </message>
     <message>
         <source>Copy / cut / paste</source>
@@ -97,6 +189,10 @@
     <message>
         <source>Delete</source>
         <translation>Excluir</translation>
+    </message>
+    <message>
+        <source>Del</source>
+        <translation>Del</translation>
     </message>
     <message>
         <source>Group / ungroup</source>
@@ -213,6 +309,154 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Imprimir PDF</translation>
     </message>
     <message>
+        <source>Ctrl+N / Ctrl+O</source>
+        <translation>Ctrl+N / Ctrl+O</translation>
+    </message>
+    <message>
+        <source>New / open</source>
+        <translation>Novo / abrir</translation>
+    </message>
+    <message>
+        <source>Ctrl+S / Ctrl+Shift+S</source>
+        <translation>Ctrl+S / Ctrl+Shift+S</translation>
+    </message>
+    <message>
+        <source>Save / save as</source>
+        <translation>Salvar / salvar como</translation>
+    </message>
+    <message>
+        <source>Ctrl+I</source>
+        <translation>Ctrl+I</translation>
+    </message>
+    <message>
+        <source>Import</source>
+        <translation>Importar</translation>
+    </message>
+    <message>
+        <source>Ctrl+E</source>
+        <translation>Ctrl+E</translation>
+    </message>
+    <message>
+        <source>Ctrl+P</source>
+        <translation>Ctrl+P</translation>
+    </message>
+    <message>
+        <source>Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y</source>
+        <translation>Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y</translation>
+    </message>
+    <message>
+        <source>Undo / redo / redo</source>
+        <translation>Desfazer / refazer / refazer</translation>
+    </message>
+    <message>
+        <source>Ctrl+C / Ctrl+X / Ctrl+V</source>
+        <translation>Ctrl+C / Ctrl+X / Ctrl+V</translation>
+    </message>
+    <message>
+        <source>Ctrl+D</source>
+        <translation>Ctrl+D</translation>
+    </message>
+    <message>
+        <source>Ctrl+A</source>
+        <translation>Ctrl+A</translation>
+    </message>
+    <message>
+        <source>Select all</source>
+        <translation>Selecionar tudo</translation>
+    </message>
+    <message>
+        <source>Ctrl+G / Ctrl+U</source>
+        <translation>Ctrl+G / Ctrl+U</translation>
+    </message>
+    <message>
+        <source>Ctrl+L / Ctrl+Shift+K</source>
+        <translation>Ctrl+L / Ctrl+Shift+K</translation>
+    </message>
+    <message>
+        <source>Combine / break apart</source>
+        <translation>Combinar / separar</translation>
+    </message>
+    <message>
+        <source>Ctrl+Q</source>
+        <translation>Ctrl+Q</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+Q</source>
+        <translation>Ctrl+Shift+Q</translation>
+    </message>
+    <message>
+        <source>Ctrl+F3</source>
+        <translation>Ctrl+F3</translation>
+    </message>
+    <message>
+        <source>Convert to symbol</source>
+        <translation>Converter em símbolo</translation>
+    </message>
+    <message>
+        <source>Ctrl+K</source>
+        <translation>Ctrl+K</translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+T / Ctrl+Alt+T / Ctrl+Alt+L</source>
+        <translation>Ctrl+Shift+T / Ctrl+Alt+T / Ctrl+Alt+L</translation>
+    </message>
+    <message>
+        <source>Trace bitmap / trace an area / trace a free area</source>
+        <translation>Vetorizar bitmap / vetorizar uma área / vetorizar uma área livre</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+PgUp / Ctrl+Alt+PgDown</source>
+        <translation>Ctrl+Alt+PgUp / Ctrl+Alt+PgDown</translation>
+    </message>
+    <message>
+        <source>Ctrl+PgUp / Ctrl+PgDown</source>
+        <translation>Ctrl+PgUp / Ctrl+PgDown</translation>
+    </message>
+    <message>
+        <source>Shift+PgUp / Shift+PgDown</source>
+        <translation>Shift+PgUp / Shift+PgDown</translation>
+    </message>
+    <message>
+        <source>Arrows (Shift)</source>
+        <translation>Setas (Shift)</translation>
+    </message>
+    <message>
+        <source>Ctrl++ / Ctrl+- / Ctrl+1</source>
+        <translation>Ctrl++ / Ctrl+- / Ctrl+1</translation>
+    </message>
+    <message>
+        <source>Zoom in / out / actual size</source>
+        <translation>Aproximar / afastar / tamanho real</translation>
+    </message>
+    <message>
+        <source>Wheel / Shift / Ctrl</source>
+        <translation>Roda / Shift / Ctrl</translation>
+    </message>
+    <message>
+        <source>Shift+F4 / Shift+F2</source>
+        <translation>Shift+F4 / Shift+F2</translation>
+    </message>
+    <message>
+        <source>Shift+F9</source>
+        <translation>Shift+F9</translation>
+    </message>
+    <message>
+        <source>Wireframe</source>
+        <translation>Aramado</translation>
+    </message>
+    <message>
+        <source>F1</source>
+        <translation>F1</translation>
+    </message>
+    <message>
+        <source>This list</source>
+        <translation>Esta lista</translation>
+    </message>
+    <message>
+        <source>Left / right click a colour</source>
+        <translation>Clique esquerdo / direito numa cor</translation>
+    </message>
+    <message>
         <source>Crop marks</source>
         <translation>Marcas de corte</translation>
     </message>
@@ -315,7 +559,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Bend</source>
-        <translation>Moldar</translation>
+        <translation>Dobrar</translation>
     </message>
     <message>
         <source>Rectangle</source>
@@ -378,6 +622,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Zoom</translation>
     </message>
     <message>
+        <source>%1 is no longer there; it was taken off the recent files.</source>
+        <translation>%1 não existe mais; foi tirado dos arquivos recentes.</translation>
+    </message>
+    <message>
         <source>Image</source>
         <translation>Imagem</translation>
     </message>
@@ -395,7 +643,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Open &amp;Recent</source>
-        <translation>Abrir &amp;recente</translation>
+        <translation>A&amp;brir recente</translation>
     </message>
     <message>
         <source>&amp;Save</source>
@@ -482,16 +730,16 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>E&amp;xcluir</translation>
     </message>
     <message>
-        <source>Command &amp;Palette…</source>
-        <translation>&amp;Paleta de comandos…</translation>
-    </message>
-    <message>
         <source>Ctrl+K</source>
         <translation>Ctrl+K</translation>
     </message>
     <message>
+        <source>Co&amp;mmand Palette…</source>
+        <translation>&amp;Paleta de comandos…</translation>
+    </message>
+    <message>
         <source>Select &amp;All</source>
-        <translation>Selecionar &amp;tudo</translation>
+        <translation>Se&amp;lecionar tudo</translation>
     </message>
     <message>
         <source>&amp;Object</source>
@@ -607,7 +855,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Distribute V&amp;ertically</source>
-        <translation>Distribuir na v&amp;ertical</translation>
+        <translation>Distribuir na ve&amp;rtical</translation>
     </message>
     <message>
         <source>Flip &amp;Horizontally</source>
@@ -619,11 +867,31 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Rotate 90° Clock&amp;wise</source>
-        <translation>Girar 90° no sentido &amp;horário</translation>
+        <translation>G&amp;irar 90° no sentido horário</translation>
     </message>
     <message>
-        <source>Rotate 90° C&amp;ounterclockwise</source>
-        <translation>Girar 90° no sentido &amp;anti-horário</translation>
+        <source>Rotate 90° Count&amp;erclockwise</source>
+        <translation>Girar 90° no sentido a&amp;nti-horário</translation>
+    </message>
+    <message>
+        <source>Snap &amp;to Grid</source>
+        <translation>Encai&amp;xar na grade</translation>
+    </message>
+    <message>
+        <source>Snap to O&amp;bjects</source>
+        <translation>Encaixar nos o&amp;bjetos</translation>
+    </message>
+    <message>
+        <source>Grid Spa&amp;cing…</source>
+        <translation>Espaçamen&amp;to da grade…</translation>
+    </message>
+    <message>
+        <source>&amp;Look for Updates Automatically</source>
+        <translation>Procurar atualizações a&amp;utomaticamente</translation>
+    </message>
+    <message>
+        <source>Pa&amp;nels</source>
+        <translation>Pai&amp;néis</translation>
     </message>
     <message>
         <source>&amp;View</source>
@@ -675,7 +943,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>&amp;Wireframe</source>
-        <translation>&amp;Aramado</translation>
+        <translation>Ara&amp;mado</translation>
     </message>
     <message>
         <source>Shift+F9</source>
@@ -683,23 +951,11 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Show &amp;Rulers</source>
-        <translation>Mostrar &amp;réguas</translation>
-    </message>
-    <message>
-        <source>Snap to G&amp;rid</source>
-        <translation>Encaixar na g&amp;rade</translation>
+        <translation>M&amp;ostrar réguas</translation>
     </message>
     <message>
         <source>Snap to Gui&amp;des</source>
-        <translation>Encaixar nas gui&amp;as</translation>
-    </message>
-    <message>
-        <source>Snap to &amp;Objects</source>
-        <translation>Encaixar nos &amp;objetos</translation>
-    </message>
-    <message>
-        <source>Grid S&amp;pacing…</source>
-        <translation>&amp;Espaçamento da grade…</translation>
+        <translation>&amp;Encaixar nas guias</translation>
     </message>
     <message>
         <source>&amp;Settings</source>
@@ -731,15 +987,11 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Check for &amp;Updates</source>
-        <translation>Procurar &amp;atualizações</translation>
+        <translation>&amp;Procurar atualizações</translation>
     </message>
     <message>
         <source>Checking for updates...</source>
         <translation>Procurando atualizações…</translation>
-    </message>
-    <message>
-        <source>Look for Updates &amp;Automatically</source>
-        <translation>Procurar atualizações &amp;automaticamente</translation>
     </message>
     <message>
         <source>&amp;About BorbaDraw</source>
@@ -780,10 +1032,6 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>HISTORY</source>
         <translation>HISTÓRICO</translation>
-    </message>
-    <message>
-        <source>&amp;Panels</source>
-        <translation>&amp;Painéis</translation>
     </message>
     <message>
         <source>&amp;Undo %1</source>
@@ -854,6 +1102,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Documento PDF</translation>
     </message>
     <message>
+        <source>Nothing to paste: copy shapes, a picture or files first.</source>
+        <translation>Nada para colar: copie formas, uma imagem ou arquivos antes.</translation>
+    </message>
+    <message>
         <source>Grid Spacing</source>
         <translation>Espaçamento da grade</translation>
     </message>
@@ -895,11 +1147,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>&amp;Print PDF…</source>
-        <translation>&amp;Imprimir PDF…</translation>
-    </message>
-    <message>
-        <source>Power&amp;Clip</source>
-        <translation>Power&amp;Clip</translation>
+        <translation>Imprimir P&amp;DF…</translation>
     </message>
     <message>
         <source>Place Inside the Frontmost Object</source>
@@ -911,7 +1159,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>A&amp;rrays</source>
-        <translation>&amp;Matrizes</translation>
+        <translation>Matri&amp;zes</translation>
     </message>
     <message>
         <source>Grid…</source>
@@ -920,10 +1168,6 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Around a Centre…</source>
         <translation>Ao redor de um centro…</translation>
-    </message>
-    <message>
-        <source>Outline to Ob&amp;ject</source>
-        <translation>Contorno em ob&amp;jeto</translation>
     </message>
     <message>
         <source>Ctrl+Shift+Q</source>
@@ -947,7 +1191,11 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Print &amp;Life-Size on Sheets…</source>
-        <translation>Imprimir em tamanho &amp;real em folhas…</translation>
+        <translation>Imprimir em tamanho real em &amp;folhas…</translation>
+    </message>
+    <message>
+        <source>&amp;PowerClip</source>
+        <translation>&amp;PowerClip</translation>
     </message>
     <message>
         <source>S&amp;ymbol</source>
@@ -968,6 +1216,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>&amp;Finish Editing Symbol</source>
         <translation>&amp;Concluir edição do símbolo</translation>
+    </message>
+    <message>
+        <source>Outli&amp;ne to Object</source>
+        <translation>Contorno em ob&amp;jeto</translation>
     </message>
     <message>
         <source>Fit Text to Path</source>
@@ -1011,7 +1263,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>&amp;Previous Page</source>
-        <translation>Página &amp;anterior</translation>
+        <translation>Página an&amp;terior</translation>
     </message>
     <message>
         <source>Ctrl+Alt+PgUp</source>
@@ -1075,6 +1327,14 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>Drag the area over a picture.</source>
         <translation>Arraste a área sobre uma imagem.</translation>
+    </message>
+    <message>
+        <source>Drawing recovered; save it to keep it. %1 more will be offered the next time BorbaDraw starts.</source>
+        <translation>Desenho recuperado; salve-o para mantê-lo. Mais %1 será(ão) oferecido(s) na próxima vez que o BorbaDraw abrir.</translation>
+    </message>
+    <message>
+        <source>A recovery copy could not be read; it was kept in %1.</source>
+        <translation>Uma cópia de recuperação não pôde ser lida; ela foi guardada em %1.</translation>
     </message>
     <message>
         <source>Brightness and Contrast</source>
@@ -1146,7 +1406,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>&amp;Remove Background…</source>
-        <translation>&amp;Remover fundo…</translation>
+        <translation>Remover &amp;fundo…</translation>
     </message>
     <message>
         <source>Remove Background</source>
@@ -1158,11 +1418,15 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>&amp;Crop to the Frontmost Shape</source>
-        <translation>&amp;Recortar pelo objeto da frente</translation>
+        <translation>Re&amp;cortar pelo objeto da frente</translation>
     </message>
     <message>
-        <source>&amp;Trim Margins</source>
+        <source>Tri&amp;m Margins</source>
         <translation>&amp;Aparar margens</translation>
+    </message>
+    <message>
+        <source>Resample and C&amp;ompress…</source>
+        <translation>Rea&amp;mostrar e comprimir…</translation>
     </message>
     <message>
         <source>Real &amp;Size from Two Points…</source>
@@ -1178,11 +1442,11 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>&amp;Greyscale</source>
-        <translation>&amp;Tons de cinza</translation>
+        <translation>T&amp;ons de cinza</translation>
     </message>
     <message>
         <source>Black and &amp;White…</source>
-        <translation>Preto e &amp;branco…</translation>
+        <translation>Pr&amp;eto e branco…</translation>
     </message>
     <message>
         <source>Black and White</source>
@@ -1195,10 +1459,6 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     <message>
         <source>&amp;Negative</source>
         <translation>&amp;Negativo</translation>
-    </message>
-    <message>
-        <source>Re&amp;sample and Compress…</source>
-        <translation>Rea&amp;mostrar e comprimir…</translation>
     </message>
     <message>
         <source>Image &amp;Information</source>
@@ -1249,6 +1509,10 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>O BorbaDraw fechou sem salvar um desenho. Recuperar?</translation>
     </message>
     <message>
+        <source>BorbaDraw closed without saving %1 drawings. Recover the latest? The others are offered the next times BorbaDraw starts.</source>
+        <translation>O BorbaDraw fechou sem salvar %1 desenhos. Recuperar o mais recente? Os outros são oferecidos nas próximas vezes que o BorbaDraw abrir.</translation>
+    </message>
+    <message>
         <source>Drawing recovered; save it to keep it.</source>
         <translation>Desenho recuperado; salve para mantê-lo.</translation>
     </message>
@@ -1282,7 +1546,7 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Generate &amp;Part…</source>
-        <translation>Gerar &amp;peça…</translation>
+        <translation>Ge&amp;rar peça…</translation>
     </message>
     <message>
         <source>&amp;QR Code…</source>
@@ -1414,19 +1678,27 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
     </message>
     <message>
         <source>Com&amp;bine</source>
-        <translation>Com&amp;binar</translation>
+        <translation>Combina&amp;r</translation>
     </message>
     <message>
         <source>Ctrl+L</source>
         <translation>Ctrl+L</translation>
     </message>
     <message>
-        <source>Break &amp;Apart</source>
-        <translation>&amp;Separar</translation>
+        <source>Re&amp;duce Nodes…</source>
+        <translation>R&amp;eduzir nós…</translation>
+    </message>
+    <message>
+        <source>&amp;Fillet / Chamfer Corners…</source>
+        <translation>Arredondar / chan&amp;frar cantos…</translation>
     </message>
     <message>
         <source>Ctrl+Shift+K</source>
         <translation>Ctrl+Shift+K</translation>
+    </message>
+    <message>
+        <source>Brea&amp;k Apart</source>
+        <translation>&amp;Separar</translation>
     </message>
     <message>
         <source>&amp;Join Curves…</source>
@@ -1441,16 +1713,8 @@ Qt %1 · C++23 · MIT ou Apache-2.0</translation>
         <translation>Maior abertura fechada (mm)</translation>
     </message>
     <message>
-        <source>&amp;Reduce Nodes…</source>
-        <translation>&amp;Reduzir nós…</translation>
-    </message>
-    <message>
         <source>Reduce Nodes</source>
         <translation>Reduzir nós</translation>
-    </message>
-    <message>
-        <source>Fillet / Chamfer &amp;Corners…</source>
-        <translation>Arredondar / chanfrar &amp;cantos…</translation>
     </message>
     <message>
         <source>Select &amp;Same</source>
@@ -1997,7 +2261,7 @@ Instalar agora? Seu desenho é mantido e o BorbaDraw abre de novo.</translation>
     </message>
     <message>
         <source>Bend</source>
-        <translation>Moldar</translation>
+        <translation>Dobrar</translation>
     </message>
     <message>
         <source>New Symbol</source>
@@ -3148,7 +3412,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>Open &amp;Recent</source>
-        <translation>Abrir &amp;recente</translation>
+        <translation>A&amp;brir recente</translation>
     </message>
     <message>
         <source>&amp;Save</source>
@@ -3239,16 +3503,20 @@ Total: %8</translation>
         <translation>E&amp;xcluir</translation>
     </message>
     <message>
-        <source>Command &amp;Palette…</source>
-        <translation>&amp;Paleta de comandos…</translation>
+        <source>%1 is no longer there; it was taken off the recent files.</source>
+        <translation>%1 não existe mais; foi tirado dos arquivos recentes.</translation>
     </message>
     <message>
         <source>Ctrl+K</source>
         <translation>Ctrl+K</translation>
     </message>
     <message>
+        <source>Co&amp;mmand Palette…</source>
+        <translation>&amp;Paleta de comandos…</translation>
+    </message>
+    <message>
         <source>Select &amp;All</source>
-        <translation>Selecionar &amp;tudo</translation>
+        <translation>Se&amp;lecionar tudo</translation>
     </message>
     <message>
         <source>&amp;Object</source>
@@ -3364,7 +3632,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>Distribute V&amp;ertically</source>
-        <translation>Distribuir na v&amp;ertical</translation>
+        <translation>Distribuir na ve&amp;rtical</translation>
     </message>
     <message>
         <source>Flip &amp;Horizontally</source>
@@ -3376,11 +3644,31 @@ Total: %8</translation>
     </message>
     <message>
         <source>Rotate 90° Clock&amp;wise</source>
-        <translation>Girar 90° no sentido &amp;horário</translation>
+        <translation>G&amp;irar 90° no sentido horário</translation>
     </message>
     <message>
-        <source>Rotate 90° C&amp;ounterclockwise</source>
-        <translation>Girar 90° no sentido &amp;anti-horário</translation>
+        <source>Rotate 90° Count&amp;erclockwise</source>
+        <translation>Girar 90° no sentido a&amp;nti-horário</translation>
+    </message>
+    <message>
+        <source>Snap &amp;to Grid</source>
+        <translation>Encai&amp;xar na grade</translation>
+    </message>
+    <message>
+        <source>Snap to O&amp;bjects</source>
+        <translation>Encaixar nos o&amp;bjetos</translation>
+    </message>
+    <message>
+        <source>Grid Spa&amp;cing…</source>
+        <translation>Espaçamen&amp;to da grade…</translation>
+    </message>
+    <message>
+        <source>&amp;Look for Updates Automatically</source>
+        <translation>Procurar atualizações a&amp;utomaticamente</translation>
+    </message>
+    <message>
+        <source>Pa&amp;nels</source>
+        <translation>Pai&amp;néis</translation>
     </message>
     <message>
         <source>&amp;View</source>
@@ -3432,7 +3720,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>&amp;Wireframe</source>
-        <translation>&amp;Aramado</translation>
+        <translation>Ara&amp;mado</translation>
     </message>
     <message>
         <source>Shift+F9</source>
@@ -3440,23 +3728,11 @@ Total: %8</translation>
     </message>
     <message>
         <source>Show &amp;Rulers</source>
-        <translation>Mostrar &amp;réguas</translation>
-    </message>
-    <message>
-        <source>Snap to G&amp;rid</source>
-        <translation>Encaixar na g&amp;rade</translation>
+        <translation>M&amp;ostrar réguas</translation>
     </message>
     <message>
         <source>Snap to Gui&amp;des</source>
-        <translation>Encaixar nas gui&amp;as</translation>
-    </message>
-    <message>
-        <source>Snap to &amp;Objects</source>
-        <translation>Encaixar nos &amp;objetos</translation>
-    </message>
-    <message>
-        <source>Grid S&amp;pacing…</source>
-        <translation>&amp;Espaçamento da grade…</translation>
+        <translation>&amp;Encaixar nas guias</translation>
     </message>
     <message>
         <source>&amp;Settings</source>
@@ -3488,15 +3764,11 @@ Total: %8</translation>
     </message>
     <message>
         <source>Check for &amp;Updates</source>
-        <translation>Procurar &amp;atualizações</translation>
+        <translation>&amp;Procurar atualizações</translation>
     </message>
     <message>
         <source>Checking for updates...</source>
         <translation>Procurando atualizações…</translation>
-    </message>
-    <message>
-        <source>Look for Updates &amp;Automatically</source>
-        <translation>Procurar atualizações &amp;automaticamente</translation>
     </message>
     <message>
         <source>&amp;About BorbaDraw</source>
@@ -3537,10 +3809,6 @@ Total: %8</translation>
     <message>
         <source>HISTORY</source>
         <translation>HISTÓRICO</translation>
-    </message>
-    <message>
-        <source>&amp;Panels</source>
-        <translation>&amp;Painéis</translation>
     </message>
     <message>
         <source>&amp;Undo %1</source>
@@ -3611,6 +3879,10 @@ Total: %8</translation>
         <translation>Documento PDF</translation>
     </message>
     <message>
+        <source>Nothing to paste: copy shapes, a picture or files first.</source>
+        <translation>Nada para colar: copie formas, uma imagem ou arquivos antes.</translation>
+    </message>
+    <message>
         <source>Grid Spacing</source>
         <translation>Espaçamento da grade</translation>
     </message>
@@ -3652,11 +3924,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>&amp;Print PDF…</source>
-        <translation>&amp;Imprimir PDF…</translation>
-    </message>
-    <message>
-        <source>Power&amp;Clip</source>
-        <translation>Power&amp;Clip</translation>
+        <translation>Imprimir P&amp;DF…</translation>
     </message>
     <message>
         <source>Place Inside the Frontmost Object</source>
@@ -3668,7 +3936,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>A&amp;rrays</source>
-        <translation>&amp;Matrizes</translation>
+        <translation>Matri&amp;zes</translation>
     </message>
     <message>
         <source>Grid…</source>
@@ -3677,10 +3945,6 @@ Total: %8</translation>
     <message>
         <source>Around a Centre…</source>
         <translation>Ao redor de um centro…</translation>
-    </message>
-    <message>
-        <source>Outline to Ob&amp;ject</source>
-        <translation>Contorno em ob&amp;jeto</translation>
     </message>
     <message>
         <source>Ctrl+Shift+Q</source>
@@ -3704,7 +3968,11 @@ Total: %8</translation>
     </message>
     <message>
         <source>Print &amp;Life-Size on Sheets…</source>
-        <translation>Imprimir em tamanho &amp;real em folhas…</translation>
+        <translation>Imprimir em tamanho real em &amp;folhas…</translation>
+    </message>
+    <message>
+        <source>&amp;PowerClip</source>
+        <translation>&amp;PowerClip</translation>
     </message>
     <message>
         <source>S&amp;ymbol</source>
@@ -3725,6 +3993,10 @@ Total: %8</translation>
     <message>
         <source>&amp;Finish Editing Symbol</source>
         <translation>&amp;Concluir edição do símbolo</translation>
+    </message>
+    <message>
+        <source>Outli&amp;ne to Object</source>
+        <translation>Contorno em ob&amp;jeto</translation>
     </message>
     <message>
         <source>Fit Text to Path</source>
@@ -3768,7 +4040,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>&amp;Previous Page</source>
-        <translation>Página &amp;anterior</translation>
+        <translation>Página an&amp;terior</translation>
     </message>
     <message>
         <source>Ctrl+Alt+PgUp</source>
@@ -3834,6 +4106,14 @@ Total: %8</translation>
         <translation>Arraste a área sobre uma imagem.</translation>
     </message>
     <message>
+        <source>Drawing recovered; save it to keep it. %1 more will be offered the next time BorbaDraw starts.</source>
+        <translation>Desenho recuperado; salve-o para mantê-lo. Mais %1 será(ão) oferecido(s) na próxima vez que o BorbaDraw abrir.</translation>
+    </message>
+    <message>
+        <source>A recovery copy could not be read; it was kept in %1.</source>
+        <translation>Uma cópia de recuperação não pôde ser lida; ela foi guardada em %1.</translation>
+    </message>
+    <message>
         <source>&amp;Bitmaps</source>
         <translation>&amp;Bitmaps</translation>
     </message>
@@ -3863,7 +4143,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>&amp;Remove Background…</source>
-        <translation>&amp;Remover fundo…</translation>
+        <translation>Remover &amp;fundo…</translation>
     </message>
     <message>
         <source>Remove Background</source>
@@ -3875,11 +4155,15 @@ Total: %8</translation>
     </message>
     <message>
         <source>&amp;Crop to the Frontmost Shape</source>
-        <translation>&amp;Recortar pelo objeto da frente</translation>
+        <translation>Re&amp;cortar pelo objeto da frente</translation>
     </message>
     <message>
-        <source>&amp;Trim Margins</source>
+        <source>Tri&amp;m Margins</source>
         <translation>&amp;Aparar margens</translation>
+    </message>
+    <message>
+        <source>Resample and C&amp;ompress…</source>
+        <translation>Rea&amp;mostrar e comprimir…</translation>
     </message>
     <message>
         <source>Real &amp;Size from Two Points…</source>
@@ -3895,11 +4179,11 @@ Total: %8</translation>
     </message>
     <message>
         <source>&amp;Greyscale</source>
-        <translation>&amp;Tons de cinza</translation>
+        <translation>T&amp;ons de cinza</translation>
     </message>
     <message>
         <source>Black and &amp;White…</source>
-        <translation>Preto e &amp;branco…</translation>
+        <translation>Pr&amp;eto e branco…</translation>
     </message>
     <message>
         <source>Black and White</source>
@@ -3912,10 +4196,6 @@ Total: %8</translation>
     <message>
         <source>&amp;Negative</source>
         <translation>&amp;Negativo</translation>
-    </message>
-    <message>
-        <source>Re&amp;sample and Compress…</source>
-        <translation>Rea&amp;mostrar e comprimir…</translation>
     </message>
     <message>
         <source>Image &amp;Information</source>
@@ -3966,6 +4246,10 @@ Total: %8</translation>
         <translation>O BorbaDraw fechou sem salvar um desenho. Recuperar?</translation>
     </message>
     <message>
+        <source>BorbaDraw closed without saving %1 drawings. Recover the latest? The others are offered the next times BorbaDraw starts.</source>
+        <translation>O BorbaDraw fechou sem salvar %1 desenhos. Recuperar o mais recente? Os outros são oferecidos nas próximas vezes que o BorbaDraw abrir.</translation>
+    </message>
+    <message>
         <source>Drawing recovered; save it to keep it.</source>
         <translation>Desenho recuperado; salve para mantê-lo.</translation>
     </message>
@@ -3999,7 +4283,7 @@ Total: %8</translation>
     </message>
     <message>
         <source>Generate &amp;Part…</source>
-        <translation>Gerar &amp;peça…</translation>
+        <translation>Ge&amp;rar peça…</translation>
     </message>
     <message>
         <source>&amp;QR Code…</source>
@@ -4131,19 +4415,27 @@ Total: %8</translation>
     </message>
     <message>
         <source>Com&amp;bine</source>
-        <translation>Com&amp;binar</translation>
+        <translation>Combina&amp;r</translation>
     </message>
     <message>
         <source>Ctrl+L</source>
         <translation>Ctrl+L</translation>
     </message>
     <message>
-        <source>Break &amp;Apart</source>
-        <translation>&amp;Separar</translation>
+        <source>Re&amp;duce Nodes…</source>
+        <translation>R&amp;eduzir nós…</translation>
+    </message>
+    <message>
+        <source>&amp;Fillet / Chamfer Corners…</source>
+        <translation>Arredondar / chan&amp;frar cantos…</translation>
     </message>
     <message>
         <source>Ctrl+Shift+K</source>
         <translation>Ctrl+Shift+K</translation>
+    </message>
+    <message>
+        <source>Brea&amp;k Apart</source>
+        <translation>&amp;Separar</translation>
     </message>
     <message>
         <source>&amp;Join Curves…</source>
@@ -4158,16 +4450,8 @@ Total: %8</translation>
         <translation>Maior abertura fechada (mm)</translation>
     </message>
     <message>
-        <source>&amp;Reduce Nodes…</source>
-        <translation>&amp;Reduzir nós…</translation>
-    </message>
-    <message>
         <source>Reduce Nodes</source>
         <translation>Reduzir nós</translation>
-    </message>
-    <message>
-        <source>Fillet / Chamfer &amp;Corners…</source>
-        <translation>Arredondar / chanfrar &amp;cantos…</translation>
     </message>
     <message>
         <source>Select &amp;Same</source>
