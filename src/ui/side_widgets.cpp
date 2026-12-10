@@ -31,6 +31,13 @@ constexpr double MINOR_TICK_SHARE = 0.25;
 constexpr int LABEL_OFFSET_PX = 3;
 constexpr double QUARTER_TURN_DEGREES = 90.0;
 constexpr int SWATCH_PX = 22;
+/// The overflow chevrons: drawn on a square this wide, in strokes this thick, with this share
+/// of the side left free at each edge, and their tips this far down.
+constexpr int OVERFLOW_ICON_PX = 16;
+constexpr double OVERFLOW_STROKE_PX = 2.0;
+constexpr double OVERFLOW_MARGIN_SHARE = 0.2;
+constexpr double OVERFLOW_FIRST_CHEVRON_SHARE = 0.15;
+constexpr double OVERFLOW_SECOND_CHEVRON_SHARE = 0.45;
 constexpr int PALETTE_SPACING_PX = 4;
 constexpr int PALETTE_MARGIN_PX = 6;
 constexpr int ICON_PX = 32;
@@ -360,6 +367,29 @@ QIcon tool_icon(ToolKind kind) {
     icon.addPixmap(icon_pixmap(kind, domain::brand::WHITE), QIcon::Normal, QIcon::On);
     icon.addPixmap(icon_pixmap(kind, domain::brand::GREY), QIcon::Disabled);
     return icon;
+}
+
+QIcon overflow_icon() {
+    QPixmap pixmap{OVERFLOW_ICON_PX, OVERFLOW_ICON_PX};
+    pixmap.fill(Qt::transparent);
+    QPainter painter{&pixmap};
+    painter.setRenderHint(QPainter::Antialiasing);
+    QPen pen{theme::qt(domain::brand::WHITE), OVERFLOW_STROKE_PX};
+    pen.setCapStyle(Qt::SquareCap);
+    pen.setJoinStyle(Qt::MiterJoin);
+    painter.setPen(pen);
+    const double side = OVERFLOW_ICON_PX;
+    const double left = side * OVERFLOW_MARGIN_SHARE;
+    const double right = side - left;
+    const double middle = side / 2.0;
+    for (const double top :
+         {side * OVERFLOW_FIRST_CHEVRON_SHARE, side * OVERFLOW_SECOND_CHEVRON_SHARE}) {
+        const std::array chevron{
+            QPointF{left, top}, QPointF{middle, top + (middle - left)}, QPointF{right, top}};
+        painter.drawPolyline(chevron.data(), static_cast<int>(chevron.size()));
+    }
+    painter.end();
+    return QIcon{pixmap};
 }
 
 QIcon application_icon() {

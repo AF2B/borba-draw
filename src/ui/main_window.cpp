@@ -20,6 +20,7 @@
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolBar>
+#include <QToolButton>
 
 #include "borba/draw/infra/document_format.hpp"
 #include "borba/draw/infra/exporter.hpp"
@@ -556,6 +557,13 @@ void MainWindow::build_tools() {
     palette->setMovable(false);
     palette->addWidget(new PaletteBar{controller_, palette});
     addToolBar(Qt::RightToolBarArea, palette);
+    // The button Qt adds to a bar that does not fit a short window: in its plain look it
+    // vanished into the dark bar; the style sheet paints it in the accent colour.
+    for (QToolButton* more :
+         findChildren<QToolButton*>(QString::fromLatin1(OVERFLOW_BUTTON_NAME))) {
+        more->setIcon(overflow_icon());
+        more->setToolTip(tr("Show what this bar has no room for"));
+    }
 }
 
 void MainWindow::build_docks() {
