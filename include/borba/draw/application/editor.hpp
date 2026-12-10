@@ -434,6 +434,18 @@ public:
     /// @param path its new outline, in its own coordinates
     EditResult<> set_path(domain::ShapeId id, domain::Path path);
 
+    /// Gives a path shape a new outline and takes another shape's outline into it, joining the
+    /// open ends that meet: a node of one line dragged onto the end of another connects them.
+    /// The shape keeps its style and stays selected; the other shape goes. Fails with
+    /// `NotAPath` when `id` is not a path, `EmptyResult` when `path` is empty, and
+    /// `ShapeNotFound` when either shape is missing or `other` has no outline.
+    /// @param id the path shape whose node was dragged
+    /// @param path its new outline, in its own coordinates
+    /// @param other the shape whose end the node reached
+    /// @param tolerance largest gap between two ends that still join, in the shape's own units
+    EditResult<>
+    join_path_with(domain::ShapeId id, domain::Path path, domain::ShapeId other, double tolerance);
+
     /// @param id a text shape
     /// @param content the new lines
     /// @param font the new typeface

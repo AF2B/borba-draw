@@ -191,6 +191,53 @@ TEST_CASE("the bracket keys resize the eraser and the size is kept", "[ui][canva
     QSettings{}.remove(size_key);
 }
 
+TEST_CASE("an end dragged onto the end of another line joins it", "[ui][canvas][nodes]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Pen);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {200, 300});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {300, 300});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {400, 300});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {500, 300});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    REQUIRE(canvas.controller().document().layers().front().shapes.size() == 2);
+    canvas.set_tool(ui::ToolKind::Node);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {250, 300});
+    drag(canvas, {300, 300}, {402, 302});
+    const auto layers = canvas.controller().document().layers();
+    const auto& shapes = layers.front().shapes;
+    REQUIRE(shapes.size() == 1);
+    const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
+    REQUIRE(path.subpaths.size() == 1);
+    REQUIRE(path.subpaths.front().segments.size() == 2);
+}
+
+TEST_CASE("an end dragged onto the other end of its line closes it", "[ui][canvas][nodes]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Pen);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {200, 200});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {350, 200});
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {350, 350});
+    QTest::keyClick(&canvas, Qt::Key_Return);
+    canvas.set_tool(ui::ToolKind::Node);
+    QTest::mouseClick(&canvas, Qt::LeftButton, Qt::NoModifier, {275, 200});
+    drag(canvas, {350, 350}, {203, 202});
+    const auto layers = canvas.controller().document().layers();
+    const auto& shapes = layers.front().shapes;
+    REQUIRE(shapes.size() == 1);
+    const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
+    REQUIRE(path.subpaths.size() == 1);
+    REQUIRE(path.subpaths.front().closure == domain::Closure::Closed);
+}
+
 TEST_CASE("a screenshot of a sample drawing can be taken", "[ui][screenshot]") {
     const QByteArray target = qgetenv(SCREENSHOT_VARIABLE);
     if (target.isEmpty()) {

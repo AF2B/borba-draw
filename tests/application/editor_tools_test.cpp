@@ -272,3 +272,31 @@ TEST_CASE("the eraser removes shapes it covers entirely", "[editor][erase]") {
     REQUIRE(fixture.editor.erase(swipe, 4.0));
     REQUIRE(fixture.editor.next_undo() == EditAction::Erase);
 }
+
+TEST_CASE("a line dragged onto the end of another becomes one line with it", "[editor][join]") {
+    Fixture fixture;
+    const auto first = fixture.editor.add(line({0, 0}, {40, 0}));
+    const auto second = fixture.editor.add(line({50, 0}, {90, 0}));
+    REQUIRE(first);
+    REQUIRE(second);
+    const domain::Path moved{
+        {domain::SubPath{{0, 0}, {domain::LineSegment{{50, 0}}}, domain::Closure::Open}}};
+    REQUIRE(fixture.editor.join_path_with(*first, moved, *second, 1e-4));
+    REQUIRE(fixture.count() == 1);
+    REQUIRE(fixture.editor.next_undo() == EditAction::JoinCurves);
+    const auto& joined = std::get<domain::PathGeometry>(fixture.shape(*first).geometry).path;
+    REQUIRE(joined.subpaths.size() == 1);
+    REQUIRE(joined.subpaths.front().segments.size() == 2);
+    REQUIRE(joined.subpaths.front().closure == domain::Closure::Open);
+    REQUIRE(fixture.editor.selection().size() == 1);
+}
+
+TEST_CASE("joining a line to a missing shape or to itself fails", "[editor][join]") {
+    Fixture fixture;
+    const auto first = fixture.editor.add(line({0, 0}, {40, 0}));
+    REQUIRE(first);
+    const domain::Path same = std::get<domain::PathGeometry>(fixture.shape(*first).geometry).path;
+    REQUIRE_FALSE(fixture.editor.join_path_with(*first, same, *first, 1e-4));
+    REQUIRE_FALSE(fixture.editor.join_path_with(*first, same, domain::ShapeId{9'999}, 1e-4));
+    REQUIRE(fixture.count() == 1);
+}

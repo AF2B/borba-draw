@@ -1073,6 +1073,45 @@ EditResult<> Editor::join_curves(double tolerance) {
     return outcome;
 }
 
+EditResult<>
+Editor::join_path_with(ShapeId id, domain::Path path, ShapeId other, double tolerance) {
+    const auto kept = document().find(id);
+    const auto absorbed = document().find(other);
+    if (!kept || !absorbed || id == other) {
+        return std::unexpected(EditError{DocumentError::ShapeNotFound});
+    }
+    if (domain::kind_of(kept->get().geometry) != domain::ShapeKind::Path) {
+        return fail(EditFailure::NotAPath);
+    }
+    if (path.empty()) {
+        return fail(EditFailure::EmptyResult);
+    }
+    const std::optional<domain::Path> outline = outline_in_parent(absorbed->get());
+    const std::optional<domain::Transform> to_kept = kept->get().transform.inverted();
+    if (!outline || !to_kept) {
+        return std::unexpected(EditError{DocumentError::ShapeNotFound});
+    }
+    domain::Path merged = domain::joined(
+        domain::concatenated(std::move(path), domain::transformed(*outline, *to_kept)), tolerance);
+    auto outcome = commit(EditAction::JoinCurves, [&](Document& next) -> EditResult<> {
+        if (const auto changed = next.update(
+                id,
+                [&merged](Shape& shape) {
+                    shape.geometry = domain::PathGeometry{std::move(merged)};
+                });
+            !changed) {
+            return lift(changed);
+        }
+        const std::array gone{other};
+        return lift(next.remove(gone));
+    });
+    if (outcome) {
+        const std::array chosen{id};
+        selection_.set(chosen);
+    }
+    return outcome;
+}
+
 EditResult<> Editor::break_apart_selection() {
     const auto outlines = selected_outlines();
     if (outlines.empty()) {

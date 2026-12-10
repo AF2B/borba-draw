@@ -114,9 +114,22 @@ private:
     [[nodiscard]] std::optional<HeldSegment>
     segment_at(const Target& current, domain::Point document) const;
 
+    /// An open end that the end being dragged reaches, and joins once released.
+    struct JoinTarget {
+        /// The shape whose end it is; none for an end of the outline being edited.
+        std::optional<domain::ShapeId> other;
+        domain::Point at; ///< Where that end lies, in page coordinates.
+    };
+
+    /// The open end near a screen point, when the node dragged is itself an open end: one of
+    /// the outline being edited (not the dragged one) or of another path.
+    [[nodiscard]] std::optional<JoinTarget>
+    end_near(const Target& current, domain::NodeRef dragged, QPointF screen) const;
+
     std::optional<domain::NodeRef> dragged_node_;
     std::optional<domain::HandleRef> dragged_handle_;
     std::optional<HeldSegment> held_segment_;
+    std::optional<JoinTarget> join_;
     std::vector<domain::NodeRef> selected_;
     std::optional<domain::Path> edited_;
     domain::Point last_local_;
