@@ -1,5 +1,18 @@
 # Changelog
 
+## v9
+
+- An update started from BorbaDraw on Windows replaces the program at once: the installer waits
+  for every BorbaDraw to quit, where before Windows could postpone the change to the next
+  restart and open the old version again.
+- After an update BorbaDraw says which version is running, and says so plainly when the update
+  did not finish instead of announcing the old version as installed. Whoever is still on v7
+  after updating restarts Windows or installs v9 from the release page.
+- Checking for updates when the latest release is running hides the update button and names
+  the version running; the button's tooltip shows the version running and the one released.
+- Turning automatic checks on looks for a release at once, no check starts while an update
+  downloads, and downloaded installers no longer pile up in the temporary folder.
+
 ## v8
 
 - The BorbaDraw mark shows on the Windows taskbar and on the desktop and Start menu shortcuts,
