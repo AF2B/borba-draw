@@ -58,6 +58,9 @@ Q_SIGNALS:
     void found();
     /// The latest release is the one running, or older.
     void up_to_date();
+    /// Part of the package has arrived.
+    /// @param percent how much of it, from 0 to 100
+    void download_progress(int percent);
     /// The package is on disk, checked.
     /// @param path where it is
     void downloaded(const QString& path);
