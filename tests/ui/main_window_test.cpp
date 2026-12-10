@@ -175,8 +175,11 @@ TEST_CASE("the eraser cuts a rectangle in two shapes", "[ui][canvas][erase]") {
 }
 
 TEST_CASE("the bracket keys resize the eraser and the size is kept", "[ui][canvas][erase]") {
+    // Settings of its own: the suite also runs in another language alongside.
+    const QString suite_name = QApplication::applicationName();
+    QApplication::setApplicationName(
+        suite_name + QStringLiteral("-eraser-") + QString::number(QApplication::applicationPid()));
     const QString size_key = QStringLiteral("tools/eraserSizePx");
-    QSettings{}.remove(size_key);
     ui::MainWindow window;
     ui::Canvas& canvas = canvas_of(window);
     canvas.set_tool(ui::ToolKind::Eraser);
@@ -188,7 +191,8 @@ TEST_CASE("the bracket keys resize the eraser and the size is kept", "[ui][canva
     REQUIRE(bigger > smaller);
     ui::EraserTool again{canvas};
     REQUIRE(std::abs(again.size_px() - smaller) < 1e-9);
-    QSettings{}.remove(size_key);
+    QSettings{}.clear();
+    QApplication::setApplicationName(suite_name);
 }
 
 TEST_CASE("an end dragged onto the end of another line joins it", "[ui][canvas][nodes]") {

@@ -29,3 +29,8 @@ target_link_libraries(borba_infra_tests PRIVATE Catch2::Catch2 Qt6::Widgets)
 
 borba_test_suite(ui borba_draw_ui "${CMAKE_SOURCE_DIR}/tests/support/ui_main.cpp")
 target_link_libraries(borba_ui_tests PRIVATE Catch2::Catch2 Qt6::Test)
+# The interface suite once more in Brazilian Portuguese, in one run: a translated text that no
+# longer fits, or a test that reads English text, shows up here.
+add_test(NAME ui.pt_BR COMMAND borba_ui_tests)
+set_tests_properties(ui.pt_BR
+    PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;BORBADRAW_LANGUAGE=pt_BR")

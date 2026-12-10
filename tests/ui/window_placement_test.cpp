@@ -15,7 +15,7 @@ namespace {
 
 constexpr QRect SCREEN{0, 0, 1366, 728};
 constexpr QRect SECOND_SCREEN{1366, 0, 1920, 1040};
-constexpr QSize LEFT_SIZE{640, 480};
+constexpr QSize LEFT_SIZE{720, 480};
 // How far the frame the system draws around a window may push its inside past a screen edge.
 constexpr int FRAME_SLACK = 8;
 
