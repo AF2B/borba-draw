@@ -1,5 +1,26 @@
 # Changelog
 
+## v10
+
+- The eraser that cuts a shape in two leaves two separate shapes, as the knife does; inside a
+  group the pieces stay members of the group.
+- The eraser grows with ] and shrinks with [, from 4 to 240 px, and keeps its size for the next
+  time.
+- In the shape tool, an end dragged onto another open end sticks to it and joins it: the line
+  closes on itself, or the two lines become one.
+- Ctrl, like Shift, keeps lines, Bézier segments, dimensions, knife cuts and measures in 15°
+  steps, keeps a moved selection straight across or down, and keeps a dragged node in line with
+  its neighbour.
+- A right click with the Pick tool shows what can be done with the selection: cut, copy, paste,
+  group, convert to curves, shaping, align, order, flip, rotate, and the bitmap commands for
+  pictures; on empty space, undo, paste and select all.
+- Help > Check for Updates always answers in a box of its own: already up to date, a newer
+  release ready to install, or the update server out of reach.
+- The button that shows the tools a short window has no room for is as deep as a tool and drawn
+  in Electric Blue, where before it was a thin dark strip.
+- The Windows Start menu, desktop and taskbar shortcuts take the BorbaDraw mark from the program
+  itself; a shortcut pinned before this version is unpinned and pinned again to show it.
+
 ## v9
 
 - An update started from BorbaDraw on Windows replaces the program at once: the installer waits
