@@ -457,18 +457,27 @@ private:
 /// Erases the area swept by a round pen from shapes.
 class EraserTool final : public Tool {
 public:
-    using Tool::Tool;
+    /// @param host the canvas; the eraser keeps the size it was last given
+    explicit EraserTool(ToolHost& host);
 
     void press(const PointerEvent& event) override;
     void move(const PointerEvent& event) override;
     void release(const PointerEvent& event) override;
+    /// `]` makes the eraser bigger and `[` smaller; the size is kept for the next time.
+    bool key(const QKeyEvent& event) override;
     void paint(QPainter& painter) const override;
     void cancel() override;
     [[nodiscard]] QString hint() const override;
 
+    /// The eraser's width on screen, in pixels.
+    [[nodiscard]] double size_px() const {
+        return size_px_;
+    }
+
 private:
     [[nodiscard]] double width() const;
 
+    double size_px_;
     std::vector<domain::Point> points_;
     QPointF hover_;
 };

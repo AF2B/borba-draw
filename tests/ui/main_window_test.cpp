@@ -1,6 +1,7 @@
 #include <QApplication>
 #include <QMenuBar>
 #include <QPlainTextEdit>
+#include <QSettings>
 #include <QTabBar>
 #include <QTest>
 #include <cmath>
@@ -10,6 +11,7 @@
 #include "borba/draw/ui/canvas.hpp"
 #include "borba/draw/ui/main_window.hpp"
 #include "borba/draw/ui/theme.hpp"
+#include "borba/draw/ui/tools/tools.hpp"
 #include "borba/draw/ui/wordmark.hpp"
 
 using namespace borba::draw;
@@ -155,6 +157,38 @@ TEST_CASE("dragging a straight segment with the shape tool bends it", "[ui][canv
     const auto& path = std::get<domain::PathGeometry>(shapes.front().geometry).path;
     REQUIRE(path.subpaths.front().segments.size() == 1);
     REQUIRE(std::holds_alternative<domain::CubicSegment>(path.subpaths.front().segments.front()));
+}
+
+TEST_CASE("the eraser cuts a rectangle in two shapes", "[ui][canvas][erase]") {
+    ui::MainWindow window;
+    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
+    window.show();
+    REQUIRE(QTest::qWaitForWindowExposed(&window));
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Rectangle);
+    drag(canvas, {200, 200}, {400, 300});
+    canvas.controller().editor().clear_selection();
+    canvas.set_tool(ui::ToolKind::Eraser);
+    drag(canvas, {300, 150}, {300, 350});
+    const auto layers = canvas.controller().document().layers();
+    REQUIRE(layers.front().shapes.size() == 2);
+}
+
+TEST_CASE("the bracket keys resize the eraser and the size is kept", "[ui][canvas][erase]") {
+    const QString size_key = QStringLiteral("tools/eraserSizePx");
+    QSettings{}.remove(size_key);
+    ui::MainWindow window;
+    ui::Canvas& canvas = canvas_of(window);
+    canvas.set_tool(ui::ToolKind::Eraser);
+    QTest::keyClick(&canvas, Qt::Key_BracketRight);
+    const double bigger = QSettings{}.value(size_key).toDouble();
+    QTest::keyClick(&canvas, Qt::Key_BracketLeft);
+    QTest::keyClick(&canvas, Qt::Key_BracketLeft);
+    const double smaller = QSettings{}.value(size_key).toDouble();
+    REQUIRE(bigger > smaller);
+    ui::EraserTool again{canvas};
+    REQUIRE(std::abs(again.size_px() - smaller) < 1e-9);
+    QSettings{}.remove(size_key);
 }
 
 TEST_CASE("a screenshot of a sample drawing can be taken", "[ui][screenshot]") {
